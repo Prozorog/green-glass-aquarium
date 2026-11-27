@@ -37,6 +37,8 @@ async function run(){
       out.boxes[name]=await page.evaluate(()=>window.__aq.tankBox());console.log(name,out.boxes[name]);
     }
     out.frame=await stats();
+  }else if(task==='carpet'){
+    await open('?capture=1');await at(0);await photo('carpet-close');await at(4);await shot('stills/carpet-close.png');
   }else if(task==='stills'){
     await open('?capture=1');
     for(const [name,t] of [['carpet-close',4],['moss-shrimp',1.1],['school-inside',4],['follow-rasbora',5],['night',5]]){
