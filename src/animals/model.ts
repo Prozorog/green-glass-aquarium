@@ -1,0 +1,177 @@
+import * as T from 'three';
+import {MeshData,TAU,clamp,geometry,mix,vec} from '../shared';
+import {Species,axial,contour} from './spec';
+import {bitmapTexture,causticFunction,clock,night} from '../lighting';
+
+class AnimalMesh extends MeshData{
+  parts:number[]=[];part=0;
+  override vertex(p:T.Vector3,n:T.Vector3,u:number,v:number,c:number|T.Color=1){this.parts.push(this.part);return super.vertex(p,n,u,v,c);}
+}
+export interface Skin {skin:ImageBitmap;ir:ImageBitmap}
+const tone=(hex:number)=>new T.Color(hex);
+const signedPower=(n:number,p:number)=>Math.sign(n)*Math.abs(n)**p;
+function sidePoint(s:Species,u:number,a:number) {
+  const top=contour(s.profile,u,1),bottom=contour(s.profile,u,2),wid=contour(s.profile,u,3);
+  const exponent=s.id==='corydoras'?.83:.94;
+  return vec(axial(s,u),(top+bottom)*.5+(top-bottom)*.5*signedPower(Math.sin(a),exponent),wid*signedPower(Math.cos(a),exponent));
+}
+function ellipsoid(d:AnimalMesh,center:T.Vector3,r:T.Vector3,col:number,part:number,seg:number){
+  const first=d.p.length/3,nr=Math.max(5,Math.round(seg*.69));d.part=part;const color=tone(col);
+  for(let j=0;j<=nr;j++)for(let i=0;i<=seg;i++){
+    const a=TAU*i/seg,b=Math.PI*j/nr,n=vec(Math.cos(a)*Math.sin(b),Math.cos(b),Math.sin(a)*Math.sin(b));
+    const p=n.clone().multiply(r).add(center);d.vertex(p,n.clone().divide(r).normalize(),i/seg,j/nr,color);
+    if(i&&j){const k=first+j*(seg+1)+i;d.quad(k-seg-2,k-seg-1,k,k-1);}
+  }
+}
+function filament(d:AnimalMesh,list:T.Vector3[],width:number,col:number,part:number,seg=6){
+  const c=new T.CatmullRomCurve3(list),frames=c.computeFrenetFrames(seg,false),first=d.p.length/3,color=tone(col),sides=5;d.part=part;
+  for(let i=0;i<=seg;i++)for(let j=0;j<=sides;j++){
+    const t=i/seg,a=j/sides*TAU,n=frames.normals[i].clone().multiplyScalar(Math.cos(a)).addScaledVector(frames.binormals[i],Math.sin(a));
+    d.vertex(c.getPointAt(t).addScaledVector(n,width*(1-t*.81)),n,t,j/sides,color);
+    if(i&&j){const k=first+i*(sides+1)+j;d.quad(k-sides-2,k-sides-1,k,k-1);}
+  }
+}
+function membrane(d:AnimalMesh,root:(s:number)=>T.Vector3,tip:(s:number)=>T.Vector3,part:number,tint:number,hi:boolean,arch=.012){
+  const rows=hi?5:3,cols=hi?20:10,first=d.p.length/3,color=tone(tint);d.part=part;
+  const point=(u:number,v:number)=>{const p=root(u).lerp(tip(u),v);p.z+=Math.sin(u*Math.PI)*Math.sin(v*Math.PI)*arch;return p;};
+  for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
+    const u=i/cols,v=j/rows,p=point(u,v),n=point(u+.001,v).sub(p).cross(point(u,v+.001).sub(p)).normalize();
+    d.vertex(p,n,u,v,color);
+    if(i&&j){const k=first+j*(cols+1)+i;d.quad(k-cols-2,k-cols-1,k,k-1);}
+  }
+}
+const curvePoints=(v:T.Vector3[])=>{const curve=new T.CatmullRomCurve3(v);return (u:number)=>curve.getPoint(clamp(u,0,1));};
+function fishFins(d:AnimalMesh,s:Species,hi:boolean){
+  const end=s.bodyEnd,tailH=s.id==='honey-gourami'?.128:s.id==='glass-catfish'?.099:.136;
+  const root=(u:number)=>vec(end+.018,mix(-.029,.030,u),0);
+  const outer=curvePoints([vec(-.505,-tailH,0),vec(-.47,-tailH*.64,0),vec(-.505+s.fork,0,0),vec(-.47,tailH*.66,0),vec(-.50,tailH*1.03,0)]);
+  membrane(d,root,outer,1,s.fin,hi);
+  function crest(ventral:boolean,defs:[number,number,number],small=false){
+    const [a,b,h]=defs,sign=ventral?-1:1,axis=ventral?2:1;
+    const base=(t:number)=>{const u=mix(a,b,t);return vec(axial(s,u),contour(s.profile,u,axis)-sign*.009,0);};
+    const front=base(0),mid=base(.40),back=base(1),long=b-a>.44;
+    const edge=curvePoints([front.clone(),front.clone().add(vec(long?-.046:-.07,sign*h,0)),mid.clone().add(vec(-.052,sign*h*(long?.88:.68),0)),back.clone().add(vec(long?-.043:-.017,sign*h*(long?.44:.15),0)),back.clone()]);
+    const tint=s.id==='corydoras'&&!ventral?0x655b49:s.fin;
+    membrane(d,base,edge,small?10:2,tint,hi);
+  }
+  crest(false,s.dorsal);crest(true,s.anal);
+  if(s.adipose)crest(false,[.78,.865,.035],true);
+  for(const side of [-1,1]){
+    const w=contour(s.profile,.256,3),base=vec(axial(s,.25),-.029,w*.90*side);
+    membrane(d,t=>base.clone().add(vec(-t*.032,-t*.023,0)),curvePoints([
+      base.clone(),base.clone().add(vec(-.052,-.026,side*.082)),base.clone().add(vec(-.113,-.073,side*.119)),
+      base.clone().add(vec(-.077,-.080,side*.077)),base.clone().add(vec(-.027,-.022,side*.012))
+    ]),3,s.fin,hi,side*.007);
+    const pelvic=vec(axial(s,.40),contour(s.profile,.40,2)*.83,side*w*.39);
+    if(s.id==='honey-gourami'){
+      filament(d,[pelvic,pelvic.clone().add(vec(-.048,-.14,side*.030)),pelvic.clone().add(vec(-.17,-.29,side*.043)),pelvic.clone().add(vec(-.33,-.36,side*.079))],.0068,0xd4c8a0,9,hi?17:7);
+    }else{
+      membrane(d,t=>pelvic.clone().add(vec(-t*.028,0,0)),curvePoints([pelvic.clone(),pelvic.clone().add(vec(-.055,-.07,side*.035)),pelvic.clone().add(vec(-.113,-.082,side*.056)),pelvic.clone().add(vec(-.028,-.006,0))]),3,s.fin,hi);
+    }
+    if(s.id==='glass-catfish'||s.id==='corydoras'){
+      const count=s.id==='corydoras'?3:1;
+      for(let k=0;k<count;k++){
+        const p=vec(.472-k*.018,s.id==='corydoras'?-.075:.015,side*(.022+k*.009)),len=count===1?.31:.09+k*.012;
+        filament(d,[p,p.clone().add(vec(len*.30,-.015,side*len*.17)),p.clone().add(vec(len*.68,-len*.27,side*len*.37)),p.clone().add(vec(len,-len*.28,side*len*.53))],count===1?.0043:.0058,0xc1bd9f,9,hi?12:6);
+      }
+    }
+  }
+}
+function shrimpLimbs(d:AnimalMesh,s:Species,hi:boolean){
+  for(const side of [-1,1]){
+    for(let i=0;i<5;i++){
+      const p=vec(.37-i*.062,-.047,side*.066),tip=p.clone().add(vec(.09-i*.047,-.151,side*(.09+i*.013)));
+      filament(d,[p,p.clone().add(vec(-.022,-.050,side*.069)),tip.clone().add(vec(-.017,.059,side*.023)),tip],.0076,0xa3a68b,8,hi?8:4);
+      if(i<2)filament(d,[tip.clone(),tip.clone().add(vec(.019,-.003,side*.004)),tip.clone().add(vec(.035,.014,0))],.006,0xbac1a1,8,5);
+    }
+    for(let i=0;i<4;i++){const p=vec(.013-i*.061,-.049,side*.031);
+      membrane(d,t=>p.clone().add(vec(-t*.019,0,0)),curvePoints([p.clone(),p.clone().add(vec(-.043,-.059,side*.035)),p.clone().add(vec(-.070,-.077,side*.028)),p.clone().add(vec(-.025,-.019,0))]),3,0xb1baa1,hi);}
+    for(let i=0;i<2;i++){
+      const p=vec(.463,.028,side*.026),len=i?.27:.69;
+      filament(d,[p,p.clone().add(vec(len*.26,.055,side*.043)),p.clone().add(vec(len*.67,.091,side*len*.24)),p.clone().add(vec(len,.055-i*.12,side*len*.48))],i?.0047:.0036,0xb3b8a6,9,hi?16:7);
+    }
+  }
+  for(let i=-2;i<=2;i++){
+    const a=i*.30,p=vec(s.bodyEnd+.023,-.044,i*.008);
+    membrane(d,u=>p.clone().add(vec(0,0,(u-.5)*.017)),u=>p.clone().add(vec(-(.153+.04*Math.sin(Math.PI*u))*Math.cos(a),(u-.5)*.042-.014,Math.sin(a)*.153+(u-.5)*.064)),1,i%2?0x91acae:0xb2c3af,hi,.004);
+  }
+}
+export function animalGeometry(s:Species,hi:boolean){
+  const d=new AnimalMesh();
+  if(s.id==='glass-catfish'){
+    filament(d,[vec(.39,.018,0),vec(.24,.028,0),vec(-.02,.022,0),vec(s.bodyEnd,0,0)],.009,0xebe8d9,7,hi?25:12);
+    for(let i=0;i<(hi?16:9);i++){const u=.26+i*(hi?.040:.072),x=axial(s,u);
+      for(const side of [-1,1])filament(d,[vec(x,.025,0),vec(x-.012,.002,side*.020),vec(x-.027,contour(s.profile,u,2)*.68,side*.011)],.0027,0xc5c8b9,7,3);
+    }
+  }
+  const first=d.p.length/3,rings=hi?49:19,sides=hi?32:14;d.part=0;
+  for(let i=0;i<=rings;i++)for(let k=0;k<=sides;k++){
+    const u=i/rings,a=k/sides*TAU,p=sidePoint(s,u,a),around=sidePoint(s,u,a+.003).sub(sidePoint(s,u,a-.003));
+    const along=sidePoint(s,Math.min(1,u+.001),a).sub(sidePoint(s,Math.max(0,u-.001),a)),n=around.cross(along).normalize();
+    if(s.id==='amano-shrimp'&&u>.42){const shell=1+.035*Math.sin((u-.42)*TAU*10.2);p.z*=shell;p.y*=shell;}
+    d.vertex(p,n,u,k/sides);
+    if(i&&k){const id=first+i*(sides+1)+k;d.quad(id-sides-2,id-sides-1,id,id-1);}
+  }
+  for(const [i,nx] of [[0,1],[rings,-1]]){
+    const center=sidePoint(s,i/rings,0);center.z=0;
+    const c=d.vertex(center,vec(nx,0,0),i/rings,.5);
+    for(let j=0;j<sides;j++){const a=first+i*(sides+1)+j;d.ix.push(c,a+(i?0:1),a+(i?1:0));}
+  }
+  if(s.id==='amano-shrimp')shrimpLimbs(d,s,hi);else fishFins(d,s,hi);
+  const [u,ey,rad]=s.eye,ex=axial(s,u);
+  for(const side of [-1,1]){
+    const z=contour(s.profile,u,3)*.87+(s.id==='amano-shrimp'?.025:0);
+    ellipsoid(d,vec(ex,ey,z*side),vec(rad,rad*.99,rad*.59),s.iris,4,hi?20:10);
+    ellipsoid(d,vec(ex+rad*.073,ey,z*side+rad*.40*side),vec(rad*.64,rad*.66,rad*.29),0x0e1110,5,hi?16:8);
+    ellipsoid(d,vec(ex,ey,z*side+rad*.28*side),vec(rad*.92,rad*.93,rad*.51),0xd1dad7,6,hi?18:8);
+    ellipsoid(d,vec(ex+rad*.22,ey+rad*.33,z*side+rad*.72*side),vec(rad*.128,rad*.108,rad*.05),0xf5f4e7,11,hi?9:6);
+  }
+  const g=geometry(d.pack());g.setAttribute('part',new T.Float32BufferAttribute(d.parts,1));
+  g.scale(s.length,s.length,s.length);return g;
+}
+const animFunctions=[
+  'attribute vec4 gait;attribute vec2 traits;attribute float part;varying float kind;varying float tint;varying vec2 trait;varying vec2 aqUV;varying vec3 animalWorld;',
+  'uniform float sizeCm;uniform float speciesNo;uniform float aqClock;',
+  'float wave(float u){float amp=pow(clamp(u,0.,1.10),2.0);return amp*(sin(gait.x-u*5.8)*(.040+.033*min(gait.y,2.))+gait.z*.16);}'
+].join('\n');
+export function fishMaterial(s:Species,index:number,skin:Skin){
+  const map=bitmapTexture(skin.skin,false),ir=bitmapTexture(skin.ir,false);ir.colorSpace=T.NoColorSpace;
+  const mat=new T.MeshPhysicalMaterial({map,vertexColors:true,transparent:true,side:T.DoubleSide,roughness:.39,metalness:.10,clearcoat:.75,clearcoatRoughness:.23,iridescence:.51,iridescenceMap:ir,iridescenceIOR:1.27,iridescenceThicknessRange:[135,297],envMapIntensity:.56});
+  mat.forceSinglePass=true;
+  mat.onBeforeCompile=sh=>{
+    Object.assign(sh.uniforms,{sizeCm:{value:s.length},speciesNo:{value:index},aqClock:clock,night});
+    sh.vertexShader=animFunctions+'\n'+sh.vertexShader;
+    sh.vertexShader=sh.vertexShader.replace('#include <begin_vertex>',[
+      '#include <begin_vertex>','kind=part;tint=gait.w;trait=traits;aqUV=uv;float longitudinal=.50-position.x/sizeCm;',
+      'float waveScale=speciesNo>4.5?.22:1.;transformed.z+=sizeCm*wave(longitudinal)*waveScale;',
+      'if(part>.5&&part<3.5){float f=uv.y;if(part<1.5)transformed.z+=sizeCm*sin(gait.x-6.4)*f*.035;else if(part>2.5){transformed.z+=sizeCm*cos(gait.x*1.48+sign(position.z))*f*.018;transformed.x+=sizeCm*sin(gait.x*1.48)*f*.020;}else transformed.z+=sizeCm*sin(gait.x-longitudinal*6.)*f*.010;}',
+      'if(part>7.5&&part<9.5){float reach=part<8.5?clamp(-position.y/sizeCm*6.,0.,1.):uv.x;transformed.y+=sizeCm*reach*.012*sin(gait.x*1.3+position.x*2.);transformed.z+=sizeCm*reach*.012*cos(gait.x+position.x);}',
+      'if(part<.5&&longitudinal<.14&&position.y<.015*sizeCm)transformed.y-=traits.y*.021*sizeCm*(1.-smoothstep(0.,.14,longitudinal));'
+    ].join('\n'));
+    sh.vertexShader=sh.vertexShader.replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\nfloat ax=.5-position.x/sizeCm;objectNormal.x+=objectNormal.z*(wave(ax+.006)-wave(ax-.006))/.012*(speciesNo>4.5?.22:1.);');
+    sh.vertexShader=sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nanimalWorld=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;');
+    sh.fragmentShader='varying float kind;varying float tint;varying vec2 trait;varying vec2 aqUV;varying vec3 animalWorld;uniform float speciesNo;uniform float aqClock;uniform float night;\n'+causticFunction+'\n'+sh.fragmentShader;
+    sh.fragmentShader=sh.fragmentShader.replace('#include <map_fragment>',[
+      'if(kind<.5){vec4 skin=texture2D(map,aqUV);diffuseColor*=skin;',
+      'if(speciesNo>2.5&&speciesNo<3.5&&trait.x>.5){float yy=sin(aqUV.y*6.283185);diffuseColor.rgb=mix(vec3(.66,.261,.040),vec3(.035,.050,.057),smoothstep(.0,.66,-yy)*(1.-smoothstep(.28,.83,aqUV.x)));}',
+      'if(speciesNo<.5)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.28,.58,.14))),night*.43);',
+      '}else if((kind>.5&&kind<3.5)||abs(kind-10.)<.4){float rays=.5+.5*cos(aqUV.x*6.283185*(kind<1.5?15.:11.)+sin(aqUV.y*2.1+aqUV.x*4.)*.49);float ray=smoothstep(.73,.98,rays);',
+      'diffuseColor.a=(.28+.19*ray+.07*(1.-aqUV.y))*(.72+.28*smoothstep(0.,.18,aqUV.y));diffuseColor.rgb*=.76+.38*ray;',
+      'if(speciesNo<.5&&kind>1.5&&kind<2.5)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.91,.92,.84),smoothstep(.68,.96,aqUV.y)*.65);',
+      '}else if(abs(kind-6.)<.4)diffuseColor.a=.10;else if(abs(kind-9.)<.4)diffuseColor.a=.78;',
+      'diffuseColor.rgb*=tint;'
+    ].join('\n'));
+    sh.fragmentShader=sh.fragmentShader.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nif(kind>3.5&&kind<6.5)roughnessFactor=.18;');
+    sh.fragmentShader=sh.fragmentShader.replace('#include <opaque_fragment>','outgoingLight*=1.+waterLight(animalWorld,aqClock)*smoothstep(.0,.87,sin(aqUV.y*6.28318))*(1.-night);if(kind>10.5)outgoingLight+=vec3(.28);\n#include <opaque_fragment>');
+  };
+  mat.customProgramCacheKey=()=> 'animal-v1';return mat;
+}
+export function fishBatch(s:Species,index:number,skin:Skin,hi:boolean,capacity:number,material?:T.MeshPhysicalMaterial){
+  const geo=animalGeometry(s,hi),mat=material??fishMaterial(s,index,skin);
+  const motion=new T.InstancedBufferAttribute(new Float32Array(capacity*4),4).setUsage(T.DynamicDrawUsage);
+  const traits=new T.InstancedBufferAttribute(new Float32Array(capacity*2),2).setUsage(T.DynamicDrawUsage);
+  geo.setAttribute('gait',motion);geo.setAttribute('traits',traits);
+  const mesh=new T.InstancedMesh(geo,mat,capacity);mesh.frustumCulled=false;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.name=s.id;mesh.count=0;mesh.renderOrder=2;
+  return {mesh,motion,traits};
+}
+export type FishBatch=ReturnType<typeof fishBatch>;
