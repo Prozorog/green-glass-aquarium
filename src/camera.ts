@@ -37,7 +37,7 @@ export class Cameras{
   }
   wheel(d:number){
     this.idle=0;this.still=null;
-    if(this.mode==='Tank')this.zoom=clamp(this.zoom*Math.exp(d*.00088),.16,1.29);
+    if(this.mode==='Tank')this.zoom=clamp(this.zoom*Math.exp(d*.00088),.006,1.29);
     if(this.mode==='Swim in')this.speed=clamp(this.speed*Math.exp(-d*.0013),1.2,14);
   }
   private safeMove(end:T.Vector3,snap=false){
@@ -55,12 +55,14 @@ export class Cameras{
     side.set(-a.dir.z,0,a.dir.x).normalize();if(side.z<0)side.negate();
     if(Math.abs(a.dir.x)<.06)side.set(1,0,0);
     let best=-1e6;const chosen=vec();
-    for(const sign of [1,-1])for(const lift of [.15,.45]){
-      const p=a.p.clone().addScaledVector(side,dist*sign).addScaledVector(a.dir,-dist*.21);p.y+=dist*lift;
+    for(const sign of [1,-1])for(const lift of (a.kind===5?[.18,.52,.86]:[.15,.45])){
+      const p=a.p.clone().addScaledVector(side,dist*sign).addScaledVector(a.dir,dist*(lift>.50?.24:-.21));p.y+=dist*lift;
       this.life.field.safe(p,2.25);
       let clear=9;
       for(let i=2;i<=7;i++){v.lerpVectors(a.p,p,i/7);clear=Math.min(clear,this.life.field.at(v.x,v.y,v.z));}
-      const score=Math.min(clear,2.4)*2+(sign===1?2.15:0)-(lift-.15)*1.2-Math.abs(p.distanceTo(a.p)-dist)*.19-p.distanceTo(this.camera.position)*.04;
+      const head=a.p.clone().addScaledVector(a.dir,len*.38);
+      const blocked=(!this.life.scape.visibleFrom(p,head)?13:0)+(!this.life.scape.visibleFrom(p,a.p)?9:0);
+      const score=Math.min(clear,2.4)*2+(sign===1?2.15:0)-(lift-.15)*1.2-Math.abs(p.distanceTo(a.p)-dist)*.19-p.distanceTo(this.camera.position)*.04-blocked;
       if(score>best){best=score;chosen.copy(p);}
     }
     this.focusDistance=this.camera.position.distanceTo(target);return chosen;
@@ -74,15 +76,16 @@ export class Cameras{
       if(prev>.19&&this.entering<=.19)this.ripple=1;
       this.look.lerp(vec(this.entryAim.x,21,-4),1-Math.exp(-dt*7));c.lookAt(this.look);return;
     }
-    let cfov=this.mode==='Tank'?24:this.mode==='Follow'?38:61;
-    if(this.still==='carpet-close')cfov=49;
+    let cfov=this.mode==='Tank'?10.4:this.mode==='Follow'?38:61;
+    if(this.still==='carpet-close')cfov=56;
     if(this.still==='school-inside')cfov=54;
     if(Math.abs(c.fov-cfov)>.02){c.fov=snap?cfov:T.MathUtils.damp(c.fov,cfov,8,dt);c.updateProjectionMatrix();}
     if(this.mode==='Tank'){
       const extra=this.idle>20&&!this.capture?Math.sin((this.idle-20)*.049)*.075:0;
       const halfH=Math.max(45/((this.capture?.93:.822)*c.aspect),this.capture?24.8:29.0);
-      const d=22.5+(halfH/Math.tan(T.MathUtils.degToRad(c.fov*.5)))*this.zoom;
-      const y=this.capture?22.1:22.4;
+      const phi=this.yaw+extra,edge=Math.min(45/Math.max(.0001,Math.abs(Math.sin(phi))),22.5/Math.max(.0001,Math.abs(Math.cos(phi))));
+      const d=Math.max((edge+1.1)/Math.cos(this.pitch),22.5+(halfH/Math.tan(T.MathUtils.degToRad(c.fov*.5)))*this.zoom);
+      const y=this.capture?23.5:24.5;
       target.set(0,y,0);to.set(Math.sin(this.yaw+extra)*Math.cos(this.pitch)*d,y+Math.sin(this.pitch)*d,Math.cos(this.yaw+extra)*Math.cos(this.pitch)*d);
       if(snap)c.position.copy(to);else c.position.lerp(to,1-Math.exp(-dt*7));
       this.focusDistance=d;this.look.lerp(target,snap?1:1-Math.exp(-dt*6));c.lookAt(this.look);return;
@@ -93,7 +96,13 @@ export class Cameras{
       this.safeMove(pos,snap);this.look.lerp(target,snap?1:1-Math.exp(-dt*7.5));c.lookAt(this.look);this.focusDistance=c.position.distanceTo(this.look);return;
     }
     if(this.still){
-      if(this.still==='carpet-close'){const a=this.life.groups[4][2];target.copy(a.p).add(vec(-1,-.16,0));to.copy(a.p).add(vec(4.7,2.55,8.6));}
+      if(this.still==='carpet-close'){
+        const bottom=this.life.groups[4].filter(a=>a.p.y<floorY(a.p.x,a.p.z)+3);
+        const nearest=bottom.sort((a,b)=>Math.abs(a.p.x+6)-Math.abs(b.p.x+6));
+        const a=nearest[0]??this.life.groups[4][2],b=nearest[1]??a;
+        target.lerpVectors(a.p,b.p,.41);target.z-=.54;
+        to.set(target.x+1.25,target.y+Math.max(8.5,a.p.distanceTo(b.p)*.77),19.40);
+      }
       else if(this.still==='school-inside'){this.life.school(0,this.life.time,target);to.copy(target).add(vec(-5.1,.90,13.6));}
       else{target.set(-17.4,13.7,3.2);to.set(-14,15.8,12.5);}
       this.safeMove(to,true);this.look.copy(target);c.lookAt(this.look);this.focusDistance=c.position.distanceTo(target);return;

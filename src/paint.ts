@@ -9,14 +9,25 @@ export function barkMap(){
   for(let y=0;y<640;y++)for(let x=0;x<512;x++){
     const a=x/512*TAU,b=y/640*TAU;
     const warp=.11*Math.sin(b+2*Math.sin(a))+.046*Math.sin(b*2+a*3)+.023*Math.cos(b*5+a*2);
-    const grain=a+warp;
+    const grain=a+warp+.028*Math.sin(3*b+2*Math.cos(4*a-b));
     const vein=.5+.5*Math.sin(grain*32+Math.sin(a*7+b)*2.3);
     const thin=.5+.5*Math.cos(grain*90+Math.sin(5*a-b)*3);
     const worn=clamp((Math.sin(grain*5+Math.sin(b))+.6*Math.cos(a*3-b)-.38)*1.4,0,1);
-    const val=46+36*vein+17*thin+30*worn-31*vein**7+15*(r()-.5)+10*Math.cos(a*3+b);
+    const flake=noise(x*.065+warp*4,y*.028+13),fracture=noise(x*.19,y*.056);
+    const val=30+40*vein+14*thin+43*worn*flake-29*vein**7+18*(r()-.5)+10*Math.cos(a*3+b)+18*fracture;
     const i=(y*512+x)*4;im.data[i]=val*1.08;im.data[i+1]=val*.99;im.data[i+2]=val*.90;im.data[i+3]=255;
   }
-  ctx.putImageData(im,0,0);return canvas.transferToImageBitmap();
+  ctx.putImageData(im,0,0);
+  for(let i=0;i<520;i++){
+    const x=r()*512,y=r()*640,len=4+r()**2*96,width=.45+r()**2*2.9,bend=(r()-.5)*3.6;
+    for(const dy of [0,-640]){
+      const yy=y+dy;
+      ctx.lineWidth=width;ctx.strokeStyle=r()>.29?'rgba(21,20,17,.68)':'rgba(165,154,131,.48)';
+      ctx.beginPath();ctx.moveTo(x,yy);ctx.bezierCurveTo(x+bend*1.1,yy+len*.25,x-bend*.3,yy+len*.62,x+bend,yy+len);ctx.stroke();
+      if(width>1.7){ctx.lineWidth=.63;ctx.strokeStyle='rgba(182,166,145,.54)';ctx.beginPath();ctx.moveTo(x+width*.65,yy+len*.11);ctx.quadraticCurveTo(x+bend+width*.5,yy+len*.57,x+bend+.6,yy+len*.83);ctx.stroke();}
+    }
+  }
+  return canvas.transferToImageBitmap();
 }
 export function soilMap(){
   const {canvas,ctx}=surface(512,512),r=random(2011);
@@ -37,11 +48,21 @@ export function soilMap(){
 export function slateMap(){
   const {canvas,ctx}=surface(384,384),im=ctx.createImageData(384,384),r=random(472);
   for(let y=0;y<384;y++)for(let x=0;x<384;x++){
-    const a=x/384*TAU,b=y/384*TAU;
-    const warped=b*11+4*Math.sin(a)+1.3*Math.sin(a*3+b)+1.8*Math.cos(a-b);
-    const seam=Math.max(0,Math.cos(warped))**13;
-    const v=83+6*Math.sin(a*5+b*8)+9*Math.cos(warped*.0+a-b)+14*seam+(r()-.5)*19+8*noise(x*.1,y*.1);
+    const cloud=noise(x*.020+4,y*.020+6),grain=noise(x*.15,y*.15),fracture=noise(x*.048+cloud,y*.055);
+    const slip=y*.047+x*.009+noise(x*.013,y*.01)*2.2+fracture*.33;
+    const seam=Math.max(0,1-Math.abs((slip%1)-.5)*17)*Math.max(0,cloud-.37);
+    const v=61+30*cloud+12*grain+12*fracture+27*seam+(r()-.5)*19;
     const i=(y*384+x)*4;im.data[i]=v*.91;im.data[i+1]=v*.97;im.data[i+2]=v*1.015;im.data[i+3]=255;
   }
   ctx.putImageData(im,0,0);return canvas.transferToImageBitmap();
+}
+export function mossUnderlay(){
+  const {canvas,ctx}=surface(192,192),rnd=random(7862);
+  ctx.fillStyle='#56624c';ctx.fillRect(0,0,192,192);
+  for(let i=0;i<7400;i++){
+    const x=rnd()*192,y=rnd()*192,a=rnd()*TAU,l=.6+rnd()*5.4,v=Math.round(93+rnd()*127);
+    ctx.strokeStyle='rgb('+[v*.92,v,v*.84].join(',')+')';ctx.lineWidth=.55+rnd()*.9;
+    ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+Math.cos(a+.3)*l*.53,y+Math.sin(a+.3)*l*.50,x+Math.cos(a)*l,y+Math.sin(a)*l);ctx.stroke();
+  }
+  return canvas.transferToImageBitmap();
 }
