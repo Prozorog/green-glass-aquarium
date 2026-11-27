@@ -2,7 +2,7 @@ import * as T from 'three';
 import {AquariumLife} from './life';
 import {Cameras} from './camera';
 import {clamp,random,TAU,vec} from './shared';
-import {disturb} from './waves';
+import {disturb,bubbleWakes,waterSwitch} from './waves';
 import {night} from './lighting';
 
 export class WaterSound{
@@ -31,7 +31,7 @@ export class WaterSound{
 export function effects(scene:T.Scene,life:AquariumLife,sound:WaterSound){
   const r=random(801),dummy=new T.Object3D();
   const bubbleMat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{night},vertexShader:'varying vec3 n;varying vec3 v;void main(){vec4 p=instanceMatrix*vec4(position,1.);n=normalize(mat3(instanceMatrix)*normal);v=cameraPosition-p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
-    fragmentShader:'varying vec3 n;varying vec3 v;uniform float night;void main(){vec3 N=normalize(n);float rim=pow(1.-abs(dot(N,normalize(v))),2.5);float glint=pow(max(0.,dot(N,normalize(vec3(-.45,.73,.54)))),21.);gl_FragColor=vec4(mix(vec3(.81,.84,.77),vec3(.43,.55,.72),night),.025+.31*rim+.70*glint);}'});
+    fragmentShader:'varying vec3 n;varying vec3 v;uniform float night;void main(){vec3 N=normalize(n);float rim=pow(1.-abs(dot(N,normalize(v))),2.5);float glint=pow(max(0.,dot(N,normalize(vec3(-.45,.73,.54)))),21.);gl_FragColor=vec4(mix(vec3(.81,.84,.77),vec3(.43,.55,.72),night),.025+.59*rim+.80*glint);}'});
   const bubbles=new T.InstancedMesh(new T.SphereGeometry(1,8,6),bubbleMat,44);bubbles.frustumCulled=false;bubbles.renderOrder=3;scene.add(bubbles);
   const seeds=Array.from({length:44},(_,i)=>({seed:r(),x:i<26?36.7:mixR(-35,34),z:i<26?-17.7:mixR(-3,12),base:i<26?35.5:9+r()*5,radius:i<26?.055+r()*.095:.035+r()*.078}));
   function mixR(a:number,b:number){return a+(b-a)*r();}
@@ -40,6 +40,7 @@ export function effects(scene:T.Scene,life:AquariumLife,sound:WaterSound){
   const rippleMat=new T.MeshBasicMaterial({color:0xe6ecda,transparent:true,opacity:0,side:T.DoubleSide,depthWrite:false});
   const ring=new T.Mesh(new T.RingGeometry(.975,1,72),rippleMat);ring.visible=false;ring.renderOrder=8;scene.add(ring);
   let tapAt=-100,bubbleBeat=-1;
+  const pops=seeds.map(()=>({x:0,z:0,time:0,strength:0}));
   life.onBite=()=>sound.play('bite');
   return {
     tap(at:T.Vector3){tapAt=life.time;disturb(at.x,21.7,life.time,.20);ring.position.set(at.x,at.y,22.63);ring.quaternion.identity();ring.visible=true;life.tap(at);sound.play('tap');},
@@ -49,8 +50,10 @@ export function effects(scene:T.Scene,life:AquariumLife,sound:WaterSound){
         const phase=(b.seed+t*(i<26?.24:.115))%1,range=42.85-b.base;
         const x=b.x+(i<26?-phase*1.7:0)+Math.sin(phase*11+b.seed*30)*(.11+phase*.14);
         dummy.position.set(x,b.base+range*phase,b.z+Math.cos(phase*8+b.seed*51)*.27);
-        dummy.scale.setScalar(b.radius*(.55+phase*.68));dummy.quaternion.identity();dummy.updateMatrix();bubbles.setMatrixAt(i,dummy.matrix);
-      });bubbles.instanceMatrix.needsUpdate=true;
+        const size=b.radius*(.55+phase*.68);dummy.scale.set(size*(1.+.08*Math.sin(t*5+b.seed)),size*.94,size);
+        const pop=pops[i];pop.x=b.x+(i<26?-1.7:0)+Math.sin(11+b.seed*30)*.25;pop.z=b.z+Math.cos(8+b.seed*51)*.27;pop.time=t-phase/(i<26?.24:.115);pop.strength=i<26?.056:.038;dummy.quaternion.identity();dummy.updateMatrix();bubbles.setMatrixAt(i,dummy.matrix);
+      });bubbles.instanceMatrix.needsUpdate=true;bubbles.visible=waterSwitch.value>.5;
+      const recent=pops.slice().sort((a,b)=>b.time-a.time);for(let i=0;i<bubbleWakes.length;i++){const p=recent[i];bubbleWakes[i].set(p.x,p.z,p.time,p.strength);}
       const beat=Math.floor(t*.53);if(beat!==bubbleBeat){if(bubbleBeat>=0)sound.play('bubble');bubbleBeat=beat;}
       let n=0;for(const f of life.flakes){
         if(f.gone||n>=180)continue;dummy.position.copy(f.p);dummy.rotation.set(f.seed+Math.sin(t*2.2+f.seed)*.8,f.seed+t*.25,Math.cos(t*1.6+f.seed)*.34);
