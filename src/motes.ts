@@ -1,0 +1,42 @@
+import * as T from 'three';
+import {random} from './shared';
+import {clock,night} from './lighting';
+import {waveSample,waveTexture,waterSwitch} from './waves';
+
+export function suspendedMatter(scene:T.Scene){
+  const rng=random(47199),count=2000,positions=new Float32Array(count*3),seed=new Float32Array(count*2);
+  for(let i=0;i<count;i++){
+    positions.set([(rng()-.5)*87,4+rng()*38.7,(rng()-.5)*43],i*3);
+    seed.set([rng()*100,.02+.04*rng()],i*2);
+  }
+  const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.BufferAttribute(positions,3));
+  geometry.setAttribute('grain',new T.BufferAttribute(seed,2));
+  const uniforms={waveMap:waveTexture,clock,night,enabled:waterSwitch,pixels:{value:1080},focus:{value:10},inside:{value:0}};
+  const material=new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false,
+    vertexShader:waveSample+`
+      attribute vec2 grain;uniform float clock,night,enabled,pixels,focus,inside;
+      varying float brightness;
+      void main(){
+        float k=grain.x,t=clock;vec3 p=position;
+        float outflow=exp(-pow((p.z+15.)/9.,2.)-pow((p.y-35.)/7.,2.));
+        p.x=mod(p.x+43.5-t*(.13+.62*outflow)+.4*sin(t*.44+k),87.)-43.5;
+        p.z=mod(p.z+21.45+.72*sin(t*.22+k)+.35*sin(t*.53+k*2.),42.9)-21.45;
+        p.y+=.44*sin(t*.28+k*.71)+.16*cos(t*.67+k);
+        vec4 eye=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*eye;
+        float lens=pixels*.5*projectionMatrix[1][1]/max(.3,-eye.z);
+        float diameter=grain.y*lens;
+        float bokeh=inside*clamp(abs(-eye.z-focus)/max(1.,-eye.z)*2.6,0.,4.);
+        gl_PointSize=clamp(diameter+1.2+bokeh,1.35,19.);
+        float coverage=min(1.,diameter*diameter/(gl_PointSize*gl_PointSize));
+        float sky=smoothstep(5.,39.,p.y),beam=.52+.48*wavesAt(p.xz).a;
+        brightness=enabled*(.036+.47*sky)*beam*coverage*(1.-.72*night);
+        if(p.y<6.6-.127*p.z||p.y>42.85)brightness=0.;
+      }`,fragmentShader:`
+      varying float brightness;void main(){
+        float radius=length(gl_PointCoord-.5)*2.;
+        float disc=exp(-radius*radius*2.25)*(1.-smoothstep(.64,1.,radius));
+        gl_FragColor=vec4(vec3(.80,.86,.70),disc*brightness);
+      }`});
+  const points=new T.Points(geometry,material);points.frustumCulled=false;points.renderOrder=4;scene.add(points);
+  return (height:number,focus:number,inside:boolean)=>{uniforms.pixels.value=height;uniforms.focus.value=focus;uniforms.inside.value=inside?1:0;};
+}

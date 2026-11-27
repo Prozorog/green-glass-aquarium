@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {waveField,waveTexture,waveSample,fullTriangle,fullVertex,waterSwitch} from './waves';
 import {tankMirror} from './water-mirrors';
+import {suspendedMatter} from './motes';
 import {shaftGLSL} from './water-light';
 import {paneMirrors,paneGLSL} from './water-panes';
 import {surfaceGLSL} from './water-surface';
@@ -34,7 +35,7 @@ export function studioEnvironment(renderer:T.WebGLRenderer,scene:T.Scene){
 export function optics(renderer:T.WebGLRenderer,scene:T.Scene,house:Housing,lite:boolean){
   const main=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,samples:4,minFilter:T.LinearFilter,magFilter:T.LinearFilter});
   main.depthTexture=new T.DepthTexture(1,1,T.UnsignedIntType);
-  const bakeWaves=waveField(renderer);
+  const bakeWaves=waveField(renderer),motes=suspendedMatter(scene);
   const top=tankMirror(renderer,scene,vec(0,1,0),vec(0,43,0),lite?384:512);
   const panes=paneMirrors(renderer,scene,lite?384:512);
   const post=new T.Scene(),cam=new T.Camera();
@@ -59,7 +60,7 @@ export function optics(renderer:T.WebGLRenderer,scene:T.Scene,house:Housing,lite
     main.setSize(screen.x,screen.y);fx.uniforms.px.value.set(1/screen.x,1/screen.y);
   }
   function draw(camera:T.PerspectiveCamera,inside:boolean,focus:number,ripple:number,force=false){
-    renderer.info.reset();const time=clock.value;
+    renderer.info.reset();const time=clock.value;motes(screen.y,focus,inside);
     if(force||Math.abs(time-shadowed)>(inside?.7:1.5)){renderer.shadowMap.needsUpdate=true;shadowed=time;}
     bakeWaves();house.group.visible=false;if(force||frame%3===0)top.update(camera);panes.update(camera,frame,force);house.group.visible=true;frame++;
     renderer.setRenderTarget(main);renderer.clear();renderer.render(scene,camera);

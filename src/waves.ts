@@ -4,6 +4,7 @@ import {clock} from './lighting';
 export const waterSwitch={value:1};
 export const waveTexture:{value:T.Texture|null}={value:null};
 const drops=Array.from({length:8},()=>new T.Vector4(0,0,-100,.0));
+export const bubbleWakes=Array.from({length:6},()=>new T.Vector4(0,0,-100,0));
 let cursor=0;
 export function disturb(x:number,z:number,time:number,amplitude:number){
   drops[cursor].set(x,z,time,amplitude);cursor=(cursor+1)%drops.length;
@@ -23,8 +24,8 @@ export function fullTriangle(material:T.Material){
 export function waveField(renderer:T.WebGLRenderer){
   const target=new T.WebGLRenderTarget(384,192,{type:T.HalfFloatType,depthBuffer:false});
   waveTexture.value=target.texture;
-  const material=new T.ShaderMaterial({uniforms:{t:clock,drops:{value:drops}},toneMapped:false,depthTest:false,depthWrite:false,vertexShader:fullVertex,fragmentShader:`
-    uniform float t;uniform vec4 drops[8];varying vec2 q;
+  const material=new T.ShaderMaterial({uniforms:{t:clock,drops:{value:drops},wakes:{value:bubbleWakes}},toneMapped:false,depthTest:false,depthWrite:false,vertexShader:fullVertex,fragmentShader:`
+    uniform float t;uniform vec4 drops[8],wakes[6];varying vec2 q;
     void wave(inout vec4 f,vec2 p,vec2 dir,float k,float amplitude,float phase){
       vec2 gradient=k*normalize(dir);float u=dot(p,gradient)+phase-t*k*2.55;
       f+=amplitude*vec4(sin(u),gradient*cos(u),-k*k*sin(u));
@@ -42,7 +43,7 @@ export function waveField(renderer:T.WebGLRenderer){
       float envelope=exp(-d*.072)*(.45+.55*smoothstep(-.4,.82,dot(normalize(from+vec2(.001)),normalize(vec2(-.78,.42)))));
       float u=d*2.03-t*6.;f+=vec4(sin(u),from/max(d,.08)*2.03*cos(u),-4.12*sin(u))*.17*envelope;
       for(int i=0;i<8;i++)ring(f,p,drops[i].xy,t-drops[i].z,drops[i].w);
-      for(int i=0;i<3;i++){float k=floor(t*1.6)-float(i);float age=t-k/1.6;vec2 pos=vec2(35.,-17.7)+vec2(sin(k*4.1)*.65,cos(k*3.7)*.42);ring(f,p,pos,age,.035);}
+      for(int i=0;i<6;i++)ring(f,p,wakes[i].xy,t-wakes[i].z,wakes[i].w);
       gl_FragColor=vec4(f.xyz,smoothstep(.035,.275,-f.w));
     }`});
   const scene=new T.Scene(),camera=new T.Camera();scene.add(fullTriangle(material));
