@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {acceleratedRaycast,computeBoundsTree} from 'three-mesh-bvh';
 import {Batch,LeafKind,MeshData,WorldData,floorY,geometry,vec} from './shared';
+import {waveTexture,waterSwitch} from './waves';
 import {bitmapTexture,causticFunction,clock,evening,night,wet} from './lighting';
 
 function leafGeometry(kind:LeafKind){
@@ -39,7 +40,7 @@ const lod={value:0};
 function leafMaterial(tex:T.Texture,kind:LeafKind){
   const moss=kind==='moss',carpet=kind==='carpet';
   return new T.ShaderMaterial({
-    uniforms:{atlas:{value:tex},clock,night,evening,lod},side:T.DoubleSide,alphaToCoverage:true,
+    uniforms:{waveMap:waveTexture,waterEnabled:waterSwitch,atlas:{value:tex},clock,night,evening,lod},side:T.DoubleSide,alphaToCoverage:true,
     vertexShader:[
       'uniform float clock;uniform float lod;varying vec2 vUv;varying vec3 col;varying vec3 w;varying vec3 norm;',
       'void main(){vUv=uv;vec3 root=instanceMatrix[3].xyz;vec3 leaf=position;vec3 leafNormal=normal;',
@@ -62,7 +63,7 @@ function leafMaterial(tex:T.Texture,kind:LeafKind){
       'float glint=pow(max(0.,dot(faceforward(n,-eye,n),normalize(l+eye))),19.)*.037;',
       'float pocket=.67+.33*smoothstep(6.,30.,w.y);vec3 val=col*(.19+.96*tex.rgb)*shade*vec3(.78,.98,.83)*pocket+col*glint*.7;',
       ['sword','crypt','fern'].includes(kind)?'float fold=smoothstep(.45,.54,vUv.x);float ridge=exp(-abs(vUv.x-.50)*74.);val*=.71+.28*fold+.22*ridge+.06*sin(vUv.y*42.+abs(vUv.x-.5)*10.);':'',
-      'val=mix(val,vec3(dot(val,vec3(.24,.67,.09))),.030);val*=1.+waterLight(w,clock)*(.48+.52*incidence);val=mix(val,val*vec3(1.12,.79,.55),evening);',
+      'val=mix(val,vec3(dot(val,vec3(.24,.67,.09))),.030);val*=1.+waterLight(w,clock)*smoothstep(.0,.74,n.y)*(1.-night);val=mix(val,val*vec3(1.12,.79,.55),evening);',
       'val=mix(val,dot(val,vec3(.22,.70,.08))*vec3(.082,.16,.32)+vec3(.0013,.0027,.0054),night);gl_FragColor=vec4(val,a);',
       '#include <tonemapping_fragment>','#include <colorspace_fragment>','}'].join('\n')
   });

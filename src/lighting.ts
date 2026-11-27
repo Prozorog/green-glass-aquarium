@@ -1,17 +1,12 @@
 import * as T from 'three';
+import {causticGLSL} from './water-light';
+import {waveTexture,waterSwitch} from './waves';
 import {clamp} from './shared';
 export const clock={value:0}, night={value:0}, evening={value:0};
-export const causticFunction=[
-  'float waterLight(vec3 p, float t){',
-  'vec2 q=p.xz*.70 + p.y*vec2(.06,.04);',
-  'q+=vec2(sin(q.y*.56+t*.33),cos(q.x*.64-t*.31))*.8;',
-  'float a=sin(q.x*1.17+q.y*.77+t*.44)+sin(q.y*1.78-q.x*.39-t*.38);',
-  'float b=sin(q.x*.94-q.y*1.07-t*.29)+cos(q.y*.75+q.x*.65+t*.35);',
-  'return .108*smoothstep(.36,1.72,a*.76+b*.46); }'
-].join('\n');
+export const causticFunction=causticGLSL;
 export function wet<TM extends T.MeshStandardMaterial>(mat:TM):TM {
   mat.onBeforeCompile=shader=>{
-    shader.uniforms.aqClock=clock;shader.uniforms.aqNight=night;
+    shader.uniforms.waveMap=waveTexture;shader.uniforms.waterEnabled=waterSwitch;shader.uniforms.aqClock=clock;shader.uniforms.aqNight=night;
     shader.vertexShader='varying vec3 aqWorld; varying float aqUp;\n'+shader.vertexShader;
     shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>',[
       '#include <project_vertex>','vec4 aqPoint=vec4(transformed,1.); vec3 aqN=objectNormal;',
@@ -20,7 +15,7 @@ export function wet<TM extends T.MeshStandardMaterial>(mat:TM):TM {
     ].join('\n'));
     shader.fragmentShader='varying vec3 aqWorld;varying float aqUp;uniform float aqClock;uniform float aqNight;\n'+causticFunction+'\n'+shader.fragmentShader;
     shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',
-      'outgoingLight*=1.+waterLight(aqWorld,aqClock)*smoothstep(-.1,.8,aqUp)*(1.-aqNight);\n#include <opaque_fragment>');
+      'outgoingLight+=reflectedLight.directDiffuse*waterLight(aqWorld,aqClock)*smoothstep(.0,.77,aqUp)*(1.-aqNight);outgoingLight*=mix(1.,depthLight(aqWorld.y),waterEnabled);\n#include <opaque_fragment>');
   };
   return mat;
 }
