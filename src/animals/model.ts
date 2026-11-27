@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {MeshData,TAU,clamp,geometry,mix,smooth,vec} from '../shared';
 import {Species,axial,contour} from './spec';
+import {waveTexture,waterSwitch} from '../waves';
 import {bitmapTexture,causticFunction,clock,night} from '../lighting';
 
 class AnimalMesh extends MeshData{
@@ -147,7 +148,7 @@ export function fishMaterial(s:Species,index:number,skin:Skin){
   const mat=new T.MeshPhysicalMaterial({map,vertexColors:true,transparent:true,side:T.DoubleSide,roughness:.45,metalness:.075,clearcoat:.70,clearcoatRoughness:.29,iridescence:.51,iridescenceMap:ir,iridescenceIOR:1.27,iridescenceThicknessRange:[135,297],envMapIntensity:.49});
   mat.forceSinglePass=true;
   mat.onBeforeCompile=sh=>{
-    Object.assign(sh.uniforms,{sizeCm:{value:s.length},speciesNo:{value:index},aqClock:clock,night});
+    Object.assign(sh.uniforms,{waveMap:waveTexture,waterEnabled:waterSwitch,sizeCm:{value:s.length},speciesNo:{value:index},aqClock:clock,night});
     sh.vertexShader=animFunctions+'\n'+sh.vertexShader;
     sh.vertexShader=sh.vertexShader.replace('#include <begin_vertex>',[
       '#include <begin_vertex>','kind=part;tint=gait.w;trait=traits;aqUV=uv;float longitudinal=.50-position.x/sizeCm;',
@@ -171,7 +172,7 @@ export function fishMaterial(s:Species,index:number,skin:Skin){
       'diffuseColor.rgb*=tint;'
     ].join('\n'));
     sh.fragmentShader=sh.fragmentShader.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nif(kind>3.5&&kind<6.5)roughnessFactor=.18;');
-    sh.fragmentShader=sh.fragmentShader.replace('#include <opaque_fragment>','outgoingLight*=1.+waterLight(animalWorld,aqClock)*smoothstep(.0,.87,sin(aqUV.y*6.28318))*(1.-night);if(kind>10.5)outgoingLight+=vec3(.28);\n#include <opaque_fragment>');
+    sh.fragmentShader=sh.fragmentShader.replace('#include <opaque_fragment>','outgoingLight+=reflectedLight.directDiffuse*waterLight(animalWorld,aqClock)*smoothstep(.0,.82,sin(aqUV.y*6.28318))*(1.-night);if(kind>10.5)outgoingLight+=vec3(.28);\n#include <opaque_fragment>');
   };
   mat.customProgramCacheKey=()=> 'animal-v1';return mat;
 }
