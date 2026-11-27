@@ -1,4 +1,7 @@
-"""Look metrics for the front wide shot of the planted tank.
+"""Look metrics for the front wide shot of the planted tank. Version 1.1 (2026-11-28).
+
+v1.1: dark_share is now MUST_PASS with a lower bound of .21, and lum_sd needs at least .16.
+The phase 1 build passed v1.0 at the very edge (dark .19, lum_sd .142) and looked flat-lit.
 
 Usage:
   python -I measure_aquarium.py STILL.png --box x0,y0,x1,y1 [STILL2.png --box ...]
@@ -24,9 +27,9 @@ from PIL import Image
 BOUNDS = {
     "green_share":     (0.22, 0.38, True),   # lit plants
     "openwater_share": (0.18, 0.42, True),   # clear water seen against the neutral room (not a packed jungle)
-    "dark_share":      (0.17, 0.37, False),  # depth between plants, wood, soil shadows
+    "dark_share":      (0.21, 0.37, True),   # depth between plants, wood, soil shadows (v1.1: raised, MUST)
     "lum_mean":        (0.26, 0.40, False),
-    "lum_sd":          (0.14, 0.23, True),   # light contrast
+    "lum_sd":          (0.16, 0.23, True),   # light contrast (v1.1: raised from .14)
     "green_hue":       (86.0, 110.0, True),  # yellow-green plants, not teal, not olive
     "green_sat":       (0.48, 0.74, False),
     "green_val":       (0.35, 0.53, False),
