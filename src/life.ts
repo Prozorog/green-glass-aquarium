@@ -1,0 +1,171 @@
+import * as T from 'three';
+import {species} from './animals/catalog';
+import {FishBatch,Skin,fishBatch} from './animals/model';
+import {DistanceField} from './field';
+import {ScapeView} from './scape-view';
+import {WorldData,TAU,clamp,floorY,mix,random,vec} from './shared';
+import {night} from './lighting';
+
+export interface Creature {kind:number;index:number;p:T.Vector3;dir:T.Vector3;offset:T.Vector3;home:T.Vector3;phase:number;speed:number;seed:number;variation:number;turn:number;bite:number;gulp:number;surface:number}
+export interface Flake {p:T.Vector3;home:T.Vector3;born:number;seed:number;sink:number;wait:number;floor:number;gone:boolean;carried:Creature|null}
+const desired=vec(),forward=vec(),gradient=vec(),aim=vec(),away=vec(),scratch=vec(),nose=vec(),anchor=vec();
+const q=new T.Quaternion(),euler=new T.Euler(),mat=new T.Matrix4(),unit=vec(1,1,1);
+export class AquariumLife {
+  animals:Creature[]=[];flakes:Flake[]=[];groups:Creature[][]=species.map(()=>[]);
+  batches:{high:FishBatch;low:FishBatch}[]=[];shadows:T.InstancedMesh;
+  field:DistanceField;time=0;private rng=random(5721);
+  private alarmAt=-100;private alarm=vec();lastFeed=-99;foodAim=vec();
+  onBite:()=>void=()=>{};private shadowDummy=new T.Object3D();
+  constructor(scene:T.Scene,readonly data:WorldData,readonly scape:ScapeView,skins:Skin[]){
+    this.field=new DistanceField(data.field);
+    species.forEach((s,i)=>{
+      const high=fishBatch(s,i,skins[i],true,s.count),low=fishBatch(s,i,skins[i],false,s.count,high.mesh.material as T.MeshPhysicalMaterial);
+      high.mesh.receiveShadow=low.mesh.receiveShadow=true;high.mesh.castShadow=low.mesh.castShadow=true;
+      scene.add(high.mesh,low.mesh);this.batches.push({high,low});
+    });
+    const sm=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{},
+      vertexShader:'varying vec2 v;varying float strength;void main(){v=uv;strength=instanceColor.r;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}',
+      fragmentShader:'varying vec2 v;varying float strength;void main(){float a=1.-smoothstep(.03,.5,length(v-.5));gl_FragColor=vec4(.012,.016,.008,a*strength*.36);}'});
+    this.shadows=new T.InstancedMesh(new T.PlaneGeometry(1,1),sm,57);this.shadows.frustumCulled=false;this.shadows.renderOrder=1;scene.add(this.shadows);
+    this.reset();
+  }
+  reset(){
+    this.time=0;this.lastFeed=-99;this.alarmAt=-100;this.rng=random(5721);this.flakes=[];this.animals=[];this.groups=species.map(()=>[]);
+    species.forEach((s,k)=>{for(let i=0;i<s.count;i++){
+      const r=this.rng,seed=r()*TAU;let offset=vec((r()-.5)*17,(r()-.5)*6.7,(r()-.5)*8);
+      let p=vec();this.school(k,0,p);p.add(offset);
+      if(k===2){p.set(8+i*3.5,31+r()*6,-9+r()*8);}
+      if(k===3){p.set([-30,-10,16,34][i],27+r()*10,-9+r()*11);}
+      if(k===4){p.set(-30+i*10+r()*3,0,12+r()*5);p.y=floorY(p.x,p.z)+.86;}
+      if(k===5){const sites=[[-17.4,3.2],[12.2,6],[23.8,0],[-30.2,5],[-9.8,8.2],[4,9]];const [x,z]=sites[i];const hit=this.scape.surface(x,z);p.set(x,(hit?.point.y??floorY(x,z))+.66,z);}
+      if(k<4)this.field.safe(p,s.length*.29+.35);
+      offset=k<2?offset:vec();
+      const a:Creature={kind:k,index:i,p,dir:vec(k===1||k===2?-1:1,k===2?.08:0,(r()-.5)*.28).normalize(),offset,home:p.clone(),phase:seed,speed:s.speed,seed,variation:.95+.10*r(),turn:0,bite:0,gulp:62+r()*109,surface:p.y};
+      this.groups[k].push(a);this.animals.push(a);
+    }});
+  }
+  school(k:number,t:number,out:T.Vector3){
+    if(k===0)return out.set(3+Math.sin(t*.091+.12)*13,21.7+Math.sin(t*.13)*2.8,8.2+Math.sin(t*.108)*3);
+    return out.set(-13+Math.sin(t*.078+2.8)*9,26.5+Math.sin(t*.1+.8)*2.3,1+Math.sin(t*.083)*3.4);
+  }
+  feed(x:number,z:number){
+    this.lastFeed=this.time;this.foodAim.set(clamp(x,-38,38),42.10,clamp(z,-15,17));
+    const r=this.rng,n=12+Math.floor(r()*9);
+    for(let i=0;i<n;i++){
+      const a=r()*TAU,rad=Math.sqrt(r())*3.4,p=this.foodAim.clone().add(vec(Math.cos(a)*rad,(r()-.5)*.24,Math.sin(a)*rad));
+      this.flakes.push({p,home:p.clone(),born:this.time,seed:r()*TAU,sink:i%6===0?5.2:mix(.9,3.0,r()),wait:mix(.65,3.4,r()),floor:this.scape.surface(p.x,p.z)?.point.y??floorY(p.x,p.z),gone:false,carried:null});
+    }
+    if(this.flakes.length>180)this.flakes.splice(0,this.flakes.length-180);
+  }
+  tap(p:T.Vector3){this.alarm.copy(p);this.alarmAt=this.time;}
+  private foodFor(a:Creature){
+    if(this.time-this.lastFeed<.35+(a.seed/TAU)*1.1)return null;
+    let nearest:Flake|null=null,best=Infinity;
+    for(const f of this.flakes){
+      if(f.gone||f.carried)continue;
+      if(a.kind===5&&f.p.y>f.floor+1.1)continue;
+      if(a.kind===4&&f.p.y>f.floor+3.7)continue;
+      if(a.kind===2&&f.p.y<a.p.y-2)continue;
+      const d=a.p.distanceToSquared(f.p);if(d<best){best=d;nearest=f;}
+    }
+    return nearest;
+  }
+  step(dt:number,camera?:T.Vector3){
+    this.time+=dt;const t=this.time,n=night.value;
+    for(const f of this.flakes){
+      if(f.gone)continue;const age=t-f.born;if(age>60){f.gone=true;continue;}
+      if(f.carried){f.p.copy(f.carried.p).addScaledVector(f.carried.dir,.9);if(age>42)f.gone=true;continue;}
+      const fall=Math.max(0,age-f.wait);
+      f.p.set(f.home.x+Math.sin(age*1.7+f.seed)*.38+Math.sin(age*.42)*.7,Math.max(f.floor+.12,f.home.y-fall*f.sink+Math.sin(age*2+f.seed)*.07),f.home.z+Math.sin(age*1.23+f.seed)*.53);
+    }
+    for(const a of this.animals){
+      const k=a.kind,s=species[k],food=this.foodFor(a),ripple=t-this.alarmAt,alarm=ripple<4.7?Math.max(0,1-a.p.distanceTo(this.alarm)/22)*(1-ripple/4.7):0;
+      let speed=s.speed,desiredPitch=0;a.bite=Math.max(0,a.bite-dt*3.7);
+      if(k===5){
+        const hop=(t+a.seed*7)%27,travel=hop<1.5?Math.sin(hop/1.5*Math.PI):0;
+        aim.set(a.home.x+Math.sin(t*.075+a.seed)*1.8,0,a.home.z+Math.sin(t*.093+a.seed)*1.15);
+        if(food&&food.p.distanceTo(a.p)<10){aim.x=food.p.x;aim.z=food.p.z;}
+        desired.set(aim.x-a.p.x,0,aim.z-a.p.z);const dist=desired.length();
+        if(dist>.03){desired.divideScalar(dist);a.dir.lerp(desired,1-Math.exp(-dt*2)).normalize();a.p.addScaledVector(a.dir,Math.min(dist,dt*(travel?2.5:food?.78:.35)));}
+        if((Math.floor((t-dt)*7+a.index)!==Math.floor(t*7+a.index))||t<=dt){a.surface=this.scape.surface(a.p.x,a.p.z,a.surface+3.1)?.point.y??floorY(a.p.x,a.p.z);}
+        a.p.y=mix(a.p.y,a.surface+.62+travel*.86,1-Math.exp(-dt*12));a.speed=.35+travel;
+        if(food&&a.p.distanceTo(food.p)<1.9){food.carried=a;a.bite=1;this.onBite();}
+        a.phase+=dt*(5+travel*4);continue;
+      }
+      if(k<2){
+        this.school(k,t,anchor);
+        const offScale=1-alarm*.55;aim.copy(anchor).addScaledVector(a.offset,offScale);
+        if(k===0&&n>.02){aim.y=mix(aim.y,10.6+Math.sin(a.seed)*1.5,n);speed*=1-.65*n;}
+        aim.x+=Math.sin(t*.38+a.seed)*1.5;aim.y+=Math.sin(t*.46+a.seed)*1.25;aim.z+=Math.cos(t*.27+a.seed)*1.36;
+        desired.copy(aim).sub(a.p).multiplyScalar(.72);
+        for(const other of this.groups[k]){
+          if(other===a)continue;away.copy(a.p).sub(other.p);const dist2=away.lengthSq();
+          if(dist2<12&&dist2>.001)desired.addScaledVector(away,(12-dist2)/((dist2+.15)*4));
+          else if(dist2<64)desired.addScaledVector(other.dir,.13);
+        }
+        speed*=.68+.45*(.5+.5*Math.sin(t*.91+a.seed))**2;
+        if(desired.lengthSq()<4)desired.addScaledVector(a.dir,2.2);
+      }else if(k===2){
+        aim.copy(a.home).add(vec(Math.sin(t*.14+a.seed)*1.7,Math.sin(t*.25+a.seed)*.64,Math.cos(t*.16+a.seed)*.68));
+        desired.copy(aim).sub(a.p).add(vec(.68,.06,-.03));speed=.20+.25*Math.min(desired.length(),2);desiredPitch=.075;
+      }else if(k===3){
+        aim.copy(a.home).add(vec(Math.sin(t*.11+a.seed)*3.8,Math.sin(t*.17+a.seed)*2.2,Math.cos(t*.095+a.seed)*2.4));
+        desired.copy(aim).sub(a.p);speed*=.5+.55*(.5+.5*Math.sin(t*.57+a.seed));
+      }else{
+        const gulp=(t+a.gulp)%132,up=gulp<3.6,down=gulp>=3.6&&gulp<8.5;
+        aim.set(a.home.x+Math.sin(t*.12+a.seed)*4.2,0,a.home.z+Math.sin(t*.18+a.seed)*1.5);
+        aim.y=up?40.4:floorY(a.p.x,a.p.z)+.87+.09*Math.cos(t*5+a.seed);
+        desired.copy(aim).sub(a.p);speed=up||down?11:1.18+n*.90;desiredPitch=up?.48:down?-.46:-.13;
+      }
+      if(food){
+        desired.copy(food.p).sub(a.p);desired.y-=k===4?-.67:.28;
+        speed=k===2?2.35:k===3?8.5:k===4?3.8:8.6+(k===0?2.4:0);
+        if(k===3&&food.p.y>39)desiredPitch=.20;
+        nose.copy(a.p).addScaledVector(a.dir,s.length*.37);
+        if(nose.distanceTo(food.p)<1.45 || a.p.distanceTo(food.p)<1.3){food.gone=true;a.bite=1;this.onBite();}
+      }
+      if(alarm>.025){away.copy(a.p).sub(this.alarm).normalize();desired.addScaledVector(away,alarm*24);speed+=alarm*13;}
+      if(camera&&a.p.distanceToSquared(camera)<4.8){away.copy(a.p).sub(camera).normalize();desired.addScaledVector(away,9);speed+=3;}
+      for(const [px,pz,rx,rz,h] of this.data.plants.volumes){
+        if(a.p.y>h||k===4)continue;const dx=(a.p.x-px)/rx,dz=(a.p.z-pz)/rz,ds=dx*dx+dz*dz;if(ds<1.22)desired.add(vec(dx*.85,.12,dz*1.5).multiplyScalar((1.23-ds)*3));
+      }
+      const margin=k===4?.72:s.length*.21+.24,forwardDist=s.length*.50+speed*.34;
+      forward.copy(a.p).addScaledVector(a.dir,forwardDist);
+      const clearance=this.field.at(forward.x,forward.y,forward.z);
+      if(clearance<margin+1.2){
+        this.field.grad(forward,gradient);if(k===4&&gradient.y>.7)gradient.y*=.17;
+        desired.addScaledVector(gradient,(margin+1.2-clearance)*4.6);
+      }
+      if(desired.lengthSq()<.0001)desired.copy(a.dir);
+      desired.normalize();
+      const oldX=a.dir.x,oldZ=a.dir.z;
+      a.dir.lerp(desired,1-Math.exp(-dt*(food?2.9:k===2?1.2:2.0))).normalize();
+      a.speed=mix(a.speed,speed,1-Math.exp(-dt*2.8));a.p.addScaledVector(a.dir,dt*a.speed);
+      this.field.safe(a.p,margin);
+      if(k!==4||a.p.y>floorY(a.p.x,a.p.z)+2.4){
+        for(const side of [-.40,.43]){nose.copy(a.p).addScaledVector(a.dir,s.length*side);scratch.copy(nose);this.field.safe(scratch,margin*.73);a.p.add(scratch.sub(nose));}
+      }
+      if(k===4&&a.p.y<floorY(a.p.x,a.p.z)+1.9&&!food){a.dir.y=mix(a.dir.y,desiredPitch,dt*3);a.dir.normalize();}
+      if(k===2&&!food){a.dir.y=mix(a.dir.y,desiredPitch,dt*2);a.dir.normalize();}
+      a.turn=mix(a.turn,clamp((oldX*a.dir.z-oldZ*a.dir.x)/Math.max(dt,.001),-1,1),1-Math.exp(-dt*6));
+      a.phase+=dt*(k===2?4.1:3.2+a.speed*(k===0?1.48:.98));
+    }
+  }
+  render(camera:T.Camera,follow:Creature|null){
+    const amounts=this.batches.map(()=>[0,0]),shadow=this.shadowDummy;
+    this.animals.forEach((a,i)=>{
+      const s=species[a.kind],dist=a.p.distanceTo(camera.position),hi=dist<31||a===follow;
+      const b=hi?this.batches[a.kind].high:this.batches[a.kind].low,idx=amounts[a.kind][hi?0:1]++;
+      const yaw=Math.atan2(-a.dir.z,a.dir.x),pitch=Math.asin(clamp(a.dir.y,-.92,.92))+.045*a.bite;
+      q.setFromEuler(euler.set(-a.turn*.13,yaw,pitch,'YZX'));
+      b.mesh.setMatrixAt(idx,mat.compose(a.p,q,unit));
+      b.motion.setXYZW(idx,a.phase,a.speed/s.speed,a.turn,a.variation);b.traits.setXY(idx,a.kind===3&&a.index===1?1:0,a.bite);
+      const height=a.p.y-floorY(a.p.x,a.p.z);
+      shadow.position.set(a.p.x+.10*height,floorY(a.p.x,a.p.z)+.13,a.p.z-.10*height);
+      shadow.rotation.set(-Math.PI/2,0,yaw);shadow.scale.set(s.length*(1+height*.022),s.length*(.37+height*.015),1);shadow.updateMatrix();this.shadows.setMatrixAt(i,shadow.matrix);
+      this.shadows.setColorAt(i,new T.Color().setScalar(Math.max(.07,1-height/26)));
+    });
+    this.batches.forEach((g,i)=>[g.high,g.low].forEach((b,j)=>{b.mesh.count=amounts[i][j];b.mesh.visible=b.mesh.count>0;b.mesh.instanceMatrix.needsUpdate=b.motion.needsUpdate=b.traits.needsUpdate=true;}));
+    this.shadows.instanceMatrix.needsUpdate=true;if(this.shadows.instanceColor)this.shadows.instanceColor.needsUpdate=true;
+  }
+}
