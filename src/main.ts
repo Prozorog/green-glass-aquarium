@@ -1,5 +1,6 @@
 import * as T from 'three';
 import './style.css';
+import {resetRipples,waterSwitch} from './waves';
 import {WorldData} from './shared';
 import {clock,lighting,modeWeights} from './lighting';
 import {housing} from './housing';
@@ -44,7 +45,7 @@ async function run(){
   }
   function draw(force=false){camera.updateMatrixWorld();life.render(camera,rig.follow);fx.draw(life.time);pipeline.draw(camera,rig.inside,rig.focusDistance,rig.ripple,force);}
   let carry=0,last=performance.now(),latest:number[]=[];const sample:number[]=[];
-  function reset(){const id=rig.follow?[rig.follow.kind,rig.follow.index]:null;life.reset();if(id)rig.follow=life.groups[id[0]][id[1]];carry=0;elapsed=0;clock.value=0;}
+  function reset(){const id=rig.follow?[rig.follow.kind,rig.follow.index]:null;life.reset();resetRipples();if(id)rig.follow=life.groups[id[0]][id[1]];carry=0;elapsed=0;clock.value=0;}
   function setTime(t:number){
     if(!Number.isFinite(t)||t<0)return;fixed=true;const name=mode;
     if(t<life.time-.00001||t===0){reset();chooseLight(name,true);}
@@ -56,7 +57,7 @@ async function run(){
     setTime,advance:(dt:number)=>setTime(life.time+dt),resume:()=>{fixed=false;last=performance.now();},freeze:()=>{fixed=true;},
     ...(capture?{waterProof:()=>{rig.photo('school-inside');draw(true);return pipeline.waterProof();}}:{}),
     tankBox:()=>rig.tankBox(canvas.width,canvas.height),
-    photo:(name:string)=>{if(name==='night')chooseLight('Night',true);else chooseLight('Day',true);rig.photo(name);if(name==='feed-frenzy')life.feed(4,6);ui.sync();draw(true);},
+    photo:(name:string)=>{waterSwitch.value=name==='water-off'?0:1;if(name==='water-on'||name==='water-off')name='school-inside';if(name==='night')chooseLight('Night',true);else chooseLight('Day',true);rig.photo(name);if(name==='feed-frenzy')fx.feed(4,6);ui.sync();draw(true);},
     light:(name:string,snap=false)=>{chooseLight(name,snap);ui.sync();draw(true);},
     feed:(x=0,z=6)=>{fx.feed(x,z);draw();},tap:(x=0,y=22)=>{fx.tap(new T.Vector3(x,y,22));draw();},
     view:(name:string,id='cardinal-tetra',index=0)=>{if(name==='Tank')rig.tank(true);else if(name==='Follow'){const g=life.groups[speciesIndex(id)];rig.followFish(g[index%g.length],true);}else{rig.swim(true);if(name==='Glide')rig.setGlide(true);}ui.sync();draw(true);},
