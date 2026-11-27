@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {vec,TAU} from './shared';
-import {clock,night,evening} from './lighting';
+import {night,evening} from './lighting';
 
 function box(parent:T.Object3D,size:number[],position:number[],material:T.Material){
   const m=new T.Mesh(new T.BoxGeometry(size[0],size[1],size[2]),material);
@@ -71,18 +71,6 @@ export function housing(scene:T.Scene){
   const bell=new T.Mesh(new T.LatheGeometry([new T.Vector2(.39,0),new T.Vector2(.44,.7),new T.Vector2(.68,1.55),new T.Vector2(1.05,2.2),new T.Vector2(1.18,2.35)],24),tubing);
   bell.position.set(39,37.5,-18.5);bell.rotation.z=Math.PI*.57;group.add(bell);
   for(let i=0;i<6;i++){const ring=new T.Mesh(new T.TorusGeometry(.44,.05,5,12,TAU),polished);ring.rotation.x=Math.PI/2;ring.position.set(35,25+i*.38,-18.5);group.add(ring);}
-  const glassScene=new T.Scene();
-  const glass=new T.ShaderMaterial({uniforms:{source:{value:null},res:{value:new T.Vector2(1,1)},aqClock:clock},
-    transparent:true,depthWrite:false,vertexShader:'varying vec3 w;varying vec3 n;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;n=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*viewMatrix*p;}',
-    fragmentShader:[
-      'uniform sampler2D source;uniform vec2 res;varying vec3 w;varying vec3 n;void main(){',
-      'vec3 eye=normalize(cameraPosition-w);float f=pow(1.-abs(dot(eye,normalize(n))),2.4);',
-      'vec2 uv=gl_FragCoord.xy/res;vec2 shift=(n.xz*.0017+eye.xy*.001)*f;',
-      'vec3 c=texture2D(source,clamp(uv+shift,.001,.999)).rgb;',
-      'gl_FragColor=vec4(mix(c,vec3(.48,.52,.46),f*.095),.10+f*.65);',
-      '#include <tonemapping_fragment>','#include <colorspace_fragment>','}'].join('\n')});
-  const pane=(x:number,z:number,rot:number,width:number)=>{const m=new T.Mesh(new T.PlaneGeometry(width,45),glass);m.position.set(x,22.5,z);m.rotation.y=rot;glassScene.add(m);};
-  pane(0,22.5,0,90);pane(-45,0,-Math.PI/2,45);pane(45,0,Math.PI/2,45);
   const white=new T.Color(2.6,2.72,2.62),amber=new T.Color(2.1,1.18,.59),moon=new T.Color(.045,.115,.40);
-  return {group,glass,glassScene,illuminate:(n:number,e:number)=>{emitter.color.copy(white).lerp(amber,e).lerp(moon,n);waterline.opacity=.53-.39*n;}};
+  return {group,illuminate:(n:number,e:number)=>{emitter.color.copy(white).lerp(amber,e).lerp(moon,n);waterline.opacity=.53-.39*n;}};
 }
