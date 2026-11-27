@@ -2,6 +2,7 @@ import * as T from 'three';
 import {AquariumLife} from './life';
 import {Cameras} from './camera';
 import {clamp,random,TAU,vec} from './shared';
+import {disturb} from './waves';
 import {night} from './lighting';
 
 export class WaterSound{
@@ -41,8 +42,8 @@ export function effects(scene:T.Scene,life:AquariumLife,sound:WaterSound){
   let tapAt=-100,bubbleBeat=-1;
   life.onBite=()=>sound.play('bite');
   return {
-    tap(at:T.Vector3){tapAt=life.time;ring.position.set(at.x,at.y,22.63);ring.quaternion.identity();ring.visible=true;life.tap(at);sound.play('tap');},
-    feed(x:number,z:number){life.feed(x,z);sound.play('feed');},
+    tap(at:T.Vector3){tapAt=life.time;disturb(at.x,21.7,life.time,.20);ring.position.set(at.x,at.y,22.63);ring.quaternion.identity();ring.visible=true;life.tap(at);sound.play('tap');},
+    feed(x:number,z:number){life.feed(x,z);disturb(x,z,life.time,.29);sound.play('feed');},
     draw(t:number){
       seeds.forEach((b,i)=>{
         const phase=(b.seed+t*(i<26?.24:.115))%1,range=42.85-b.base;

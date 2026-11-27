@@ -1,0 +1,50 @@
+import * as T from 'three';
+import {clock} from './lighting';
+
+export const waterSwitch={value:1};
+export const waveTexture:{value:T.Texture|null}={value:null};
+const drops=Array.from({length:8},()=>new T.Vector4(0,0,-100,.0));
+let cursor=0;
+export function disturb(x:number,z:number,time:number,amplitude:number){
+  drops[cursor].set(x,z,time,amplitude);cursor=(cursor+1)%drops.length;
+}
+export function resetRipples(){for(const d of drops)d.z=-100;cursor=0;}
+
+export const waveSample=`
+uniform sampler2D waveMap;
+vec2 waveUV(vec2 p){return clamp(p/vec2(89.,44.)+.5,.001,.999);}
+vec4 wavesAt(vec2 p){return texture2D(waveMap,waveUV(p));}
+`;
+export const fullVertex='varying vec2 q;void main(){q=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}';
+export function fullTriangle(material:T.Material){
+  const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));
+  const mesh=new T.Mesh(geometry,material);mesh.frustumCulled=false;return mesh;
+}
+export function waveField(renderer:T.WebGLRenderer){
+  const target=new T.WebGLRenderTarget(384,192,{type:T.HalfFloatType,depthBuffer:false});
+  waveTexture.value=target.texture;
+  const material=new T.ShaderMaterial({uniforms:{t:clock,drops:{value:drops}},toneMapped:false,depthTest:false,depthWrite:false,vertexShader:fullVertex,fragmentShader:`
+    uniform float t;uniform vec4 drops[8];varying vec2 q;
+    void wave(inout vec4 f,vec2 p,vec2 dir,float k,float amplitude,float phase){
+      vec2 gradient=k*normalize(dir);float u=dot(p,gradient)+phase-t*k*2.55;
+      f+=amplitude*vec4(sin(u),gradient*cos(u),-k*k*sin(u));
+    }
+    void ring(inout vec4 f,vec2 p,vec2 center,float age,float amplitude){
+      if(age<0.||age>3.5)return;vec2 rad=p-center;float k=2.85,d=length(rad),delta=d-age*5.2;
+      float env=exp(-delta*delta*.30-age*.95)*amplitude;
+      float s=sin(delta*k),c=cos(delta*k);f+=vec4(s,rad/max(.09,d)*(k*c-.60*delta*s),-k*k*s)*env;
+    }
+    void main(){
+      vec2 p=(q-.5)*vec2(89.,44.);vec4 f=vec4(0.);
+      wave(f,p,vec2(.91,.40),.77,.115,.7);wave(f,p,vec2(-.26,.96),1.22,.062,2.3);
+      wave(f,p,vec2(.82,-.48),1.84,.037,sin(t*.29)*.5);wave(f,p,vec2(.48,.71),2.6,.016,2.7);
+      vec2 from=p-vec2(37.4,-17.8);float d=length(from);
+      float envelope=exp(-d*.072)*(.45+.55*smoothstep(-.4,.82,dot(normalize(from+vec2(.001)),normalize(vec2(-.78,.42)))));
+      float u=d*2.03-t*6.;f+=vec4(sin(u),from/max(d,.08)*2.03*cos(u),-4.12*sin(u))*.17*envelope;
+      for(int i=0;i<8;i++)ring(f,p,drops[i].xy,t-drops[i].z,drops[i].w);
+      for(int i=0;i<3;i++){float k=floor(t*1.6)-float(i);float age=t-k/1.6;vec2 pos=vec2(35.,-17.7)+vec2(sin(k*4.1)*.65,cos(k*3.7)*.42);ring(f,p,pos,age,.035);}
+      gl_FragColor=vec4(f.xyz,smoothstep(.035,.275,-f.w));
+    }`});
+  const scene=new T.Scene(),camera=new T.Camera();scene.add(fullTriangle(material));
+  return ()=>{renderer.setRenderTarget(target);renderer.render(scene,camera);};
+}
