@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {MeshData,TAU,clamp,geometry,mix,vec} from '../shared';
+import {MeshData,TAU,clamp,geometry,mix,smooth,vec} from '../shared';
 import {Species,axial,contour} from './spec';
 import {bitmapTexture,causticFunction,clock,night} from '../lighting';
 
@@ -13,7 +13,8 @@ const signedPower=(n:number,p:number)=>Math.sign(n)*Math.abs(n)**p;
 function sidePoint(s:Species,u:number,a:number) {
   const top=contour(s.profile,u,1),bottom=contour(s.profile,u,2),wid=contour(s.profile,u,3);
   const exponent=s.id==='corydoras'?.83:.94;
-  return vec(axial(s,u),(top+bottom)*.5+(top-bottom)*.5*signedPower(Math.sin(a),exponent),wid*signedPower(Math.cos(a),exponent));
+  const taper=1-.28*smooth(.965,1,u);
+  return vec(axial(s,u),(top+bottom)*.5+(top-bottom)*.5*signedPower(Math.sin(a),exponent)*taper,wid*signedPower(Math.cos(a),exponent)*taper);
 }
 function ellipsoid(d:AnimalMesh,center:T.Vector3,r:T.Vector3,col:number,part:number,seg:number){
   const first=d.p.length/3,nr=Math.max(5,Math.round(seg*.69));d.part=part;const color=tone(col);
@@ -78,6 +79,9 @@ function fishFins(d:AnimalMesh,s:Species,hi:boolean){
   }
 }
 function shrimpLimbs(d:AnimalMesh,s:Species,hi:boolean){
+  const beak=vec(.42,.069,0);
+  membrane(d,u=>beak.clone().add(vec(u*.051,-u*.031,0)),u=>vec(.57+.045*Math.sin(u*Math.PI),.088-u*.024,0),10,0xa9ab86,hi,.001);
+  filament(d,[beak,vec(.49,.080,0),vec(.558,.097,0),vec(.62,.092,0)],.0078,0x9ba086,9,hi?12:6);
   for(const side of [-1,1]){
     for(let i=0;i<5;i++){
       const p=vec(.37-i*.062,-.047,side*.066),tip=p.clone().add(vec(.09-i*.047,-.151,side*(.09+i*.013)));
@@ -92,12 +96,16 @@ function shrimpLimbs(d:AnimalMesh,s:Species,hi:boolean){
     }
   }
   for(let i=-2;i<=2;i++){
-    const a=i*.30,p=vec(s.bodyEnd+.023,-.044,i*.008);
-    membrane(d,u=>p.clone().add(vec(0,0,(u-.5)*.017)),u=>p.clone().add(vec(-(.153+.04*Math.sin(Math.PI*u))*Math.cos(a),(u-.5)*.042-.014,Math.sin(a)*.153+(u-.5)*.064)),1,i%2?0x91acae:0xb2c3af,hi,.004);
+    const a=i*.34,p=vec(s.bodyEnd+.023,-.032-Math.abs(i)*.007,i*.012);
+    membrane(d,u=>p.clone().add(vec(0,0,(u-.5)*.013)),u=>p.clone().add(vec(-(.151+.043*Math.sin(Math.PI*u))*Math.cos(a),(u-.5)*.025-.021-Math.abs(i)*.011,Math.sin(a)*.17+(u-.5)*.046)),1,i%2?0x91acae:0xb2c3af,hi,.003);
   }
 }
 export function animalGeometry(s:Species,hi:boolean){
   const d=new AnimalMesh();
+  if(s.id==='amano-shrimp'){
+    ellipsoid(d,vec(.264,.038,0),vec(.088,.045,.037),0x878671,7,hi?15:8);
+    filament(d,[vec(.27,.045,0),vec(.09,.079,0),vec(-.12,.067,0),vec(-.31,-.024,0)],.006,0xaeab8d,7,hi?17:8);
+  }
   if(s.id==='glass-catfish'){
     filament(d,[vec(.39,.018,0),vec(.24,.028,0),vec(-.02,.022,0),vec(s.bodyEnd,0,0)],.009,0xebe8d9,7,hi?25:12);
     for(let i=0;i<(hi?16:9);i++){const u=.26+i*(hi?.040:.072),x=axial(s,u);
@@ -120,7 +128,7 @@ export function animalGeometry(s:Species,hi:boolean){
   if(s.id==='amano-shrimp')shrimpLimbs(d,s,hi);else fishFins(d,s,hi);
   const [u,ey,rad]=s.eye,ex=axial(s,u);
   for(const side of [-1,1]){
-    const z=contour(s.profile,u,3)*.87+(s.id==='amano-shrimp'?.025:0);
+    const z=contour(s.profile,u,3)*.81+(s.id==='amano-shrimp'?.025:0);
     ellipsoid(d,vec(ex,ey,z*side),vec(rad,rad*.99,rad*.59),s.iris,4,hi?20:10);
     ellipsoid(d,vec(ex+rad*.073,ey,z*side+rad*.40*side),vec(rad*.64,rad*.66,rad*.29),0x0e1110,5,hi?16:8);
     ellipsoid(d,vec(ex,ey,z*side+rad*.28*side),vec(rad*.92,rad*.93,rad*.51),0xd1dad7,6,hi?18:8);
@@ -136,7 +144,7 @@ const animFunctions=[
 ].join('\n');
 export function fishMaterial(s:Species,index:number,skin:Skin){
   const map=bitmapTexture(skin.skin,false),ir=bitmapTexture(skin.ir,false);ir.colorSpace=T.NoColorSpace;
-  const mat=new T.MeshPhysicalMaterial({map,vertexColors:true,transparent:true,side:T.DoubleSide,roughness:.39,metalness:.10,clearcoat:.75,clearcoatRoughness:.23,iridescence:.51,iridescenceMap:ir,iridescenceIOR:1.27,iridescenceThicknessRange:[135,297],envMapIntensity:.56});
+  const mat=new T.MeshPhysicalMaterial({map,vertexColors:true,transparent:true,side:T.DoubleSide,roughness:.45,metalness:.075,clearcoat:.70,clearcoatRoughness:.29,iridescence:.51,iridescenceMap:ir,iridescenceIOR:1.27,iridescenceThicknessRange:[135,297],envMapIntensity:.49});
   mat.forceSinglePass=true;
   mat.onBeforeCompile=sh=>{
     Object.assign(sh.uniforms,{sizeCm:{value:s.length},speciesNo:{value:index},aqClock:clock,night});
@@ -155,8 +163,9 @@ export function fishMaterial(s:Species,index:number,skin:Skin){
       'if(kind<.5){vec4 skin=texture2D(map,aqUV);diffuseColor*=skin;',
       'if(speciesNo>2.5&&speciesNo<3.5&&trait.x>.5){float yy=sin(aqUV.y*6.283185);diffuseColor.rgb=mix(vec3(.66,.261,.040),vec3(.035,.050,.057),smoothstep(.0,.66,-yy)*(1.-smoothstep(.28,.83,aqUV.x)));}',
       'if(speciesNo<.5)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.28,.58,.14))),night*.43);',
-      '}else if((kind>.5&&kind<3.5)||abs(kind-10.)<.4){float rays=.5+.5*cos(aqUV.x*6.283185*(kind<1.5?15.:11.)+sin(aqUV.y*2.1+aqUV.x*4.)*.49);float ray=smoothstep(.73,.98,rays);',
-      'diffuseColor.a=(.28+.19*ray+.07*(1.-aqUV.y))*(.72+.28*smoothstep(0.,.18,aqUV.y));diffuseColor.rgb*=.76+.38*ray;',
+      '}else if((kind>.5&&kind<3.5)||abs(kind-10.)<.4){bool fan=speciesNo>4.5&&kind<1.5;float count=fan?5.:(kind<1.5?15.:11.);float angle=aqUV.x*6.283185*count+sin(aqUV.y*2.1+aqUV.x*4.)*.49;float rays=.5+.5*cos(angle);float ray=mix(smoothstep(.73,.98,rays),.25,smoothstep(.55,2.5,fwidth(angle)));',
+      'diffuseColor.a=(.28+(fan?.075:.19)*ray+.07*(1.-aqUV.y))*(.72+.28*smoothstep(0.,.18,aqUV.y));diffuseColor.rgb*=.81+(fan?.13:.32)*ray;',
+      'if(kind<1.5&&speciesNo<1.5){vec3 rootHue=speciesNo<.5?vec3(.51,.023,.024):vec3(.58,.19,.074);diffuseColor.rgb=mix(diffuseColor.rgb,rootHue,(1.-smoothstep(.03,.32,aqUV.y))*.82);}',
       'if(speciesNo<.5&&kind>1.5&&kind<2.5)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.91,.92,.84),smoothstep(.68,.96,aqUV.y)*.65);',
       '}else if(abs(kind-6.)<.4)diffuseColor.a=.10;else if(abs(kind-9.)<.4)diffuseColor.a=.78;',
       'diffuseColor.rgb*=tint;'

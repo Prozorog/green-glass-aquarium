@@ -12,12 +12,13 @@ for(const s of species){
       const detail=smooth(.21,.30,u)*(1-smooth(.88,1,u));
       const gill=.211+.042*Math.cos(y*2.3)+y*.033;
       if(s.id!=='amano-shrimp'){
-        p.add(0x574e42,Math.exp(-((u-gill)**2)/.000026)*band(y,-.71,.71,.18)*.43);
+        p.add(0x655e4e,Math.exp(-((u-gill)**2)/.000035)*band(y,-.71,.54,.22)*.28);
         const mouth=-.18+(s.id==='honey-gourami'?.24:0)+u*.8;
-        p.add(0x514a3d,(1-smooth(.045,.110,u))*Math.exp(-((y-mouth)**2)/.006)*.77);
+        p.add(0x655e50,(1-smooth(.034,.098,u))*Math.exp(-((y-mouth)**2)/.0042)*.53);
         p.add(0xc3bcaa,.097*detail*Math.exp(-((y+.095)**2)/.002));
       }
-      const offset=scale*detail*(s.id==='glass-catfish'?1:3.5)+2.1*Math.sin(u*9+y*4);
+      const cheek=band(u,.055,.27,.055)*band(y,-.65,.57,.23);
+      const offset=scale*detail*(s.id==='glass-catfish'?1:2.65)+2.1*Math.sin(u*9+y*4)+cheek*(2.1*Math.sin(u*165+y*7)+1.6*Math.cos(y*53-u*79));
       im.data[k]=p.r+offset;im.data[k+1]=p.g+offset;im.data[k+2]=p.b+offset;im.data[k+3]=255*clamp(p.a,0,1);
       if(i%4===0&&j%4===0){const m=(j/4*256+i/4)*4;mi.data[m]=mi.data[m+1]=mi.data[m+2]=p.ir*255;mi.data[m+3]=255;}
     }

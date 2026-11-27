@@ -34,7 +34,9 @@ function portraits(renderer:T.WebGLRenderer,batches:FishBatch[],environment:T.Te
     if(shot==='Head'){dir.set(.27,.12,1);half=L*(isShrimp?.30:.245);focus.set(L*.313,L*.022,0);}
     if(turn!==undefined)dir.set(Math.sin(turn),.14,Math.cos(turn));
     if(thumbnail){half=L*(isShrimp?.78:.57);stage.background=new T.Color(0xdbdfd2);}else stage.background=new T.Color(0xb9bab3);
-    half=Math.max(half,L*.25*ratio);camera.left=-half;camera.right=half;camera.top=half/ratio;camera.bottom=-camera.top;
+    if(shot!=='Head'&&shot!=='Top'&&!thumbnail){const vertical=i===3?.405:i===4?.30:.22;half=Math.max(half,L*vertical*ratio);if(i===3)focus.y=-.105*L;if(i===4)focus.y=.115*L;}
+    if(shot==='Head'&&i===4)focus.y=.036*L;
+    camera.left=-half;camera.right=half;camera.top=half/ratio;camera.bottom=-camera.top;
     camera.position.copy(focus).addScaledVector(dir.normalize(),L*3.6);camera.up.set(0,1,0);if(shot==='Top')camera.up.set(0,0,-1);
     camera.lookAt(focus);camera.updateProjectionMatrix();camera.updateMatrixWorld();
     renderer.setRenderTarget(null);renderer.setPixelRatio(1);renderer.setSize(w,h,false);renderer.clear();renderer.render(stage,camera);

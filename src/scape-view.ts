@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {acceleratedRaycast,computeBoundsTree} from 'three-mesh-bvh';
-import {Batch,LeafKind,MeshData,WorldData,geometry,vec} from './shared';
+import {Batch,LeafKind,MeshData,WorldData,floorY,geometry,vec} from './shared';
 import {bitmapTexture,causticFunction,clock,evening,night,wet} from './lighting';
 
 function leafGeometry(kind:LeafKind){
@@ -22,7 +22,11 @@ function leafGeometry(kind:LeafKind){
       blade(vec(ph*.37-.38,.06+ph*.023,Math.sin(ph*1.7)*.11),side*1.43+ph*.52,.65+ph*.14,.43,.53+ph*.032,.27,2);
     }
     blade(vec(-.45,-.02,0),Math.PI/2,Math.PI/2,.045,1.12,-.04,2);
-  }else blade(vec(),0,0,1,1,kind==='moss'?.23:kind==='sword'?.25:kind==='crypt'?.31:.18,kind==='moss'?3:kind==='stem'?3:9);
+  }else if(kind==='moss'){
+    blade(vec(),0,.06,.80,1,.32,3);
+    blade(vec(0,.12,.015),2.05,.74,.55,.71,.28,2);
+    blade(vec(.018,.23,-.02),-1.15,.68,.46,.60,.31,2);
+  }else blade(vec(),0,0,1,1,kind==='sword'?.25:kind==='crypt'?.31:.18,kind==='stem'?3:9);
   return geometry(data.pack());
 }
 function batch(geo:T.BufferGeometry,material:T.Material,records:Batch){
@@ -38,31 +42,36 @@ function leafMaterial(tex:T.Texture,kind:LeafKind){
     uniforms:{atlas:{value:tex},clock,night,evening,lod},side:T.DoubleSide,alphaToCoverage:true,
     vertexShader:[
       'uniform float clock;uniform float lod;varying vec2 vUv;varying vec3 col;varying vec3 w;varying vec3 norm;',
-      'void main(){vUv=uv;vec4 wp=instanceMatrix*vec4(position,1.);vec3 root=instanceMatrix[3].xyz;',
+      'void main(){vUv=uv;vec3 root=instanceMatrix[3].xyz;vec3 leaf=position;vec3 leafNormal=normal;',
+      ['sword','crypt','fern'].includes(kind)?'float ar=length(instanceMatrix[1].xyz)/length(instanceMatrix[2].xyz);float twist=(.36+.35*sin(root.x*3.+root.z))*uv.y;mat2 tw=mat2(cos(twist),sin(twist),-sin(twist),cos(twist));leaf.xz=tw*leaf.xz;leaf.z+=(ar-1.)*.26*uv.y*uv.y;leaf.x+=sin(uv.y*4.7+root.x)*uv.y*.095;leafNormal.xz=tw*leafNormal.xz;':'',
+      'vec4 wp=instanceMatrix*vec4(leaf,1.);',
       'float tip=uv.y;float d=length(wp.xyz-root);float phase=root.x*.18+root.z*.22;',
       'wp.x+=sin(clock*.73+phase)*d*tip*.026;wp.z+=cos(clock*.46+phase*.9)*d*tip*.014;',
-      'w=wp.xyz;norm=normalize(mat3(instanceMatrix)*normal);col=instanceColor;',
+      'if(abs(wp.x)>40.)wp.x=sign(wp.x)*(40.+3.95*(1.-exp(-(abs(wp.x)-40.)/3.95)));if(abs(wp.z)>18.)wp.z=sign(wp.z)*(18.+3.64*(1.-exp(-(abs(wp.z)-18.)/3.64)));wp.y=min(wp.y,42.66);',
+      'w=wp.xyz;norm=normalize(mat3(normalize(instanceMatrix[0].xyz),normalize(instanceMatrix[1].xyz),normalize(instanceMatrix[2].xyz))*leafNormal);col=instanceColor;',
       'gl_Position=projectionMatrix*viewMatrix*wp;',
       moss||carpet?'if(lod>.5 && distance(root,cameraPosition)>53. && fract(root.x*12.77+root.z*2.74) < .33*lod)gl_Position=vec4(2.,2.,2.,1.);':'',
       '}'].join('\n'),
     fragmentShader:[
       'uniform sampler2D atlas;uniform float clock;uniform float night;uniform float evening;varying vec2 vUv;varying vec3 col;varying vec3 w;varying vec3 norm;',
       causticFunction,
-      'void main(){vec4 tex=texture2D(atlas,vUv);float a=smoothstep(.23,.64,tex.a);if(a<.045)discard;',
+      'void main(){vec4 tex=texture2D(atlas,vUv);float a='+ (moss?'smoothstep(.060,.46,tex.a)':'smoothstep(.23,.64,tex.a)')+';if(a<.035)discard;',
       'vec3 n=normalize(norm);vec3 l=normalize(vec3(-.30,.92,.35));vec3 eye=normalize(cameraPosition-w);',
       'float incidence=abs(dot(n,l));float shade=.56+.56*incidence+.13*max(0.,dot(-n,l));',
       moss?'shade*=.72+.46*vUv.y;':carpet?'shade*=.89+.16*vUv.y;':'shade*=.72+.38*vUv.y;',
       'float glint=pow(max(0.,dot(faceforward(n,-eye,n),normalize(l+eye))),19.)*.037;',
-      'vec3 val=col*(.39+.84*tex.rgb)*shade+col*glint;',
-      'val*=1.+waterLight(w,clock)*(.48+.52*incidence);val=mix(val,val*vec3(1.12,.79,.55),evening);',
-      'val=mix(val,val*vec3(.054,.096,.19)+vec3(.0006,.0011,.0021),night);gl_FragColor=vec4(val,a);',
+      'float pocket=.67+.33*smoothstep(6.,30.,w.y);vec3 val=col*(.19+.96*tex.rgb)*shade*vec3(.78,.98,.83)*pocket+col*glint*.7;',
+      ['sword','crypt','fern'].includes(kind)?'float fold=smoothstep(.45,.54,vUv.x);float ridge=exp(-abs(vUv.x-.50)*74.);val*=.71+.28*fold+.22*ridge+.06*sin(vUv.y*42.+abs(vUv.x-.5)*10.);':'',
+      'val=mix(val,vec3(dot(val,vec3(.24,.67,.09))),.030);val*=1.+waterLight(w,clock)*(.48+.52*incidence);val=mix(val,val*vec3(1.12,.79,.55),evening);',
+      'val=mix(val,dot(val,vec3(.22,.70,.08))*vec3(.082,.16,.32)+vec3(.0013,.0027,.0054),night);gl_FragColor=vec4(val,a);',
       '#include <tonemapping_fragment>','#include <colorspace_fragment>','}'].join('\n')
   });
 }
 export function addScape(scene:T.Scene,data:WorldData,lite:boolean) {
   const solids:T.Mesh[]=[], counts:Record<string,number>={};
   for(const key of ['soil','rock','wood'] as const){
-    const mat=wet(new T.MeshStandardMaterial({map:bitmapTexture(data.maps[key]),vertexColors:true,side:T.DoubleSide,roughness:key==='wood'?.74:.87,metalness:key==='rock'?.055:0}));
+    const tex=bitmapTexture(data.maps[key]);
+    const mat=wet(new T.MeshStandardMaterial({map:tex,bumpMap:tex,bumpScale:key==='wood'?.19:key==='rock'?.12:.055,vertexColors:true,side:T.DoubleSide,roughness:key==='wood'?.79:.87,metalness:key==='rock'?.055:0}));
     const geo=geometry(data.hard[key]),mesh=new T.Mesh(geo,mat);
     computeBoundsTree.call(geo);mesh.raycast=acceleratedRaycast;mesh.castShadow=key!=='soil';mesh.receiveShadow=true;mesh.name=key;
     scene.add(mesh);solids.push(mesh);
@@ -71,14 +80,32 @@ export function addScape(scene:T.Scene,data:WorldData,lite:boolean) {
   const granules=batch(new T.IcosahedronGeometry(1,0),gMat,data.plants.grains);granules.receiveShadow=true;scene.add(granules);
   counts.granules=granules.count;
   const stems=new T.Mesh(geometry(data.plants.stalks),wet(new T.MeshStandardMaterial({vertexColors:true,roughness:.7})));scene.add(stems);
+  const underlay=bitmapTexture(data.maps.underlay);
+  const cushions=new T.Mesh(geometry(data.plants.cushions),wet(new T.MeshStandardMaterial({map:underlay,bumpMap:underlay,bumpScale:.038,vertexColors:true,roughness:.96,side:T.DoubleSide})));cushions.receiveShadow=true;scene.add(cushions);
   for(const key of Object.keys(data.plants.batches) as LeafKind[]){
     const tex=bitmapTexture(data.maps[key],false),mat=leafMaterial(tex,key),inst=batch(leafGeometry(key),mat,data.plants.batches[key]);
     inst.name=key;scene.add(inst);counts[key]=inst.count;
   }
   lod.value=lite?1:0;
   const ray=new T.Raycaster();(ray as T.Raycaster & {firstHitOnly:boolean}).firstHitOnly=true;
+  const sight=new T.Raycaster();(sight as T.Raycaster & {firstHitOnly:boolean}).firstHitOnly=true;const line=vec();
+  function visibleFrom(from:T.Vector3,target:T.Vector3){line.copy(target).sub(from);sight.far=Math.max(.01,line.length()-.15);sight.set(from,line.normalize());return !sight.intersectObjects(solids,false).length;}
   const down=vec(0,-1,0);
   function surface(x:number,z:number,maxY=44){ray.set(vec(x,maxY,z),down);return ray.intersectObjects(solids,false)[0];}
-  return {solids,counts,surface,reduceFar:()=>{lod.value=1;}};
+  const mossBins=new Map<number,number[][]>(),moss=data.plants.batches.moss.matrices;
+  const cell=(x:number,z:number)=>Math.floor((x+45)/2)*32+Math.floor((z+23)/2);
+  for(let i=0;i<moss.length;i+=16){
+    const x=moss[i+12]+moss[i+4]*.68,y=moss[i+13],z=moss[i+14]+moss[i+6]*.68,bin=cell(x,z);
+    if(!mossBins.has(bin))mossBins.set(bin,[]);mossBins.get(bin)!.push([x,y,z,y+Math.max(.12,moss[i+5])*.87]);
+  }
+  function walkHeight(x:number,z:number,maxY=44){
+    const base=surface(x,z,maxY)?.point.y??floorY(x,z);let height=base;
+    for(const dx of [-2,0,2])for(const dz of [-2,0,2])for(const tip of mossBins.get(cell(x+dx,z+dz))??[]){
+      const d2=(tip[0]-x)**2+(tip[2]-z)**2;
+      if(d2<.64&&Math.abs(tip[1]-base)<1.16)height=Math.max(height,base+(tip[3]-base)*(1-d2/.64));
+    }
+    return height;
+  }
+  return {solids,counts,surface,walkHeight,visibleFrom,reduceFar:()=>{lod.value=1;}};
 }
 export type ScapeView=ReturnType<typeof addScape>;

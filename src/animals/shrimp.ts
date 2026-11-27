@@ -8,7 +8,7 @@ export const shrimp:Species={
     p.set(0xa1a795).add(0x757d65,smooth(.2,.85,y)*.45).add(0xd2ccac,smooth(.80,.99,y)*.87);
     const part=u>.39?Math.sin((u-.39)*Math.PI*2*10.2+y*.62):0;
     p.add(0x7c806b,smooth(.82,1,part)*.55);
-    const row=(yy:number,off:number)=>{const dx=((u*13+off+Math.sin(u*21)*.13)%1+1)%1-.5;return 1-smooth(.45,1.05,(dx/.255)**2+((y-yy)/.100)**2);};
+    const row=(yy:number,off:number)=>{const lane=u*13+off+Math.sin(u*21)*.17,dx=(lane%1+1)%1-.5,variation=Math.sin(Math.floor(lane)*9.47+off*7);return 1-smooth(.40,1.12,(dx/(.19+.073*variation))**2+((y-yy-.046*variation)/.092)**2);};
     p.add(0x805943,(row(-.18,.2)+row(.20,.64)*.8)*band(u,.16,.94,.04));
     p.a=.49+.27*(1-smooth(.30,.54,u))+.15*Math.max(0,y);p.ir=.055;
   }

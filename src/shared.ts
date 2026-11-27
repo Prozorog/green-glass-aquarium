@@ -52,7 +52,7 @@ export interface Anchor {p:P3; r:number; tag:'wood'|'moss'|'rock'}
 export interface Hardscape {wood:Surface; rock:Surface; soil:Surface; caps:Capsule[]; stones:Stone[]; anchors:Anchor[]}
 export type LeafKind='stem'|'sword'|'crypt'|'fern'|'moss'|'carpet';
 export interface Batch { matrices:Float32Array; colors:Float32Array }
-export interface PlantSet {batches:Record<LeafKind,Batch>; stalks:Surface; grains:Batch; volumes:[number,number,number,number,number][]}
+export interface PlantSet {batches:Record<LeafKind,Batch>; stalks:Surface; cushions:Surface; grains:Batch; volumes:[number,number,number,number,number][]}
 export const GRID={x:61,y:31,z:31,step:1.5};
 export interface WorldData {hard:Hardscape; plants:PlantSet; field:Float32Array; maps:Record<string,ImageBitmap>}
 export const packBatch=(m:number[],c:number[]):Batch=>({matrices:new Float32Array(m),colors:new Float32Array(c)});

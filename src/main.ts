@@ -12,7 +12,7 @@ import {interfaceUI} from './ui';
 import {fishStudio,makeThumbnails,skinWorker} from './studio';
 import {speciesIndex} from './animals/catalog';
 
-const start=performance.now(),query=new URLSearchParams(location.search);
+const query=new URLSearchParams(location.search);
 const canvas=document.querySelector<HTMLCanvasElement>('#water')!,root=document.querySelector<HTMLElement>('#interface')!;
 const capture=query.get('capture')==='1';if(capture)document.body.classList.add('capture');
 const loading=document.createElement('div');loading.className='loading';loading.textContent='Filling the aquarium';document.body.append(loading);
@@ -29,14 +29,18 @@ async function run(){
   const [data,skins]=await assets,scape=addScape(scene,data,lite),life=new AquariumLife(scene,data,scape,skins),rig=new Cameras(camera,life,capture);
   const sound=new WaterSound(),fx=effects(scene,life,sound);
   let mode='Day',n=0,e=0,fromN=0,fromE=0,blend=3,fixed=capture,elapsed=0;
-  const chooseLight=(name:string,snap=false)=>{if(!['Day','Evening','Night','Auto'].includes(name))return;fromN=n;fromE=e;blend=snap?3:0;mode=name;if(snap){[n,e]=modeWeights(mode,life.time);setLights(n,e);}};
+  const dayReflection=new T.Color(.145,.140,.125),nightReflection=new T.Color(.018,.030,.055);
+  const illuminate=()=>{setLights(n,e);house.illuminate(n,e);scene.environmentIntensity=.40*(1-.68*n);(scene.background as T.Color).copy(dayReflection).lerp(nightReflection,n);};
+  const chooseLight=(name:string,snap=false)=>{if(!['Day','Evening','Night','Auto'].includes(name))return;fromN=n;fromE=e;blend=snap?3:0;mode=name;if(snap){[n,e]=modeWeights(mode,life.time);illuminate();}};
   const ui=interfaceUI(root,rig,life,sound,()=>mode,chooseLight);bindTank(canvas,rig,life,fx,sound,ui);
   function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();pipeline.resize(innerWidth,innerHeight,capture||lite?1:Math.min(1.5,devicePixelRatio));rig.update(0,true);}
   resize();
+  let audit:{camera:number;fish:number[];samples:number}|null=null,auditTick=0;
   function step(dt:number){
     blend=Math.min(3,blend+dt);const f=blend/3,sm=f*f*(3-2*f),w=modeWeights(mode,life.time);
-    n=T.MathUtils.lerp(fromN,w[0],sm);e=T.MathUtils.lerp(fromE,w[1],sm);setLights(n,e);
+    n=T.MathUtils.lerp(fromN,w[0],sm);e=T.MathUtils.lerp(fromE,w[1],sm);illuminate();
     life.step(dt,rig.inside?camera.position:undefined);rig.update(dt);elapsed+=dt;clock.value=life.time;
+    if(audit&&++auditTick%3===0){audit.samples++;if(rig.inside)audit.camera=Math.min(audit.camera,life.field.at(camera.position.x,camera.position.y,camera.position.z));life.inspectClearance(audit.fish);}
   }
   function draw(force=false){camera.updateMatrixWorld();life.render(camera,rig.follow);fx.draw(life.time);pipeline.draw(camera,rig.inside,rig.focusDistance,rig.ripple,force);}
   let carry=0,last=performance.now(),latest:number[]=[];const sample:number[]=[];
@@ -56,12 +60,16 @@ async function run(){
     feed:(x=0,z=6)=>{fx.feed(x,z);draw();},tap:(x=0,y=22)=>{fx.tap(new T.Vector3(x,y,22));draw();},
     view:(name:string,id='cardinal-tetra',index=0)=>{if(name==='Tank')rig.tank(true);else if(name==='Follow'){const g=life.groups[speciesIndex(id)];rig.followFish(g[index%g.length],true);}else{rig.swim(true);if(name==='Glide')rig.setGlide(true);}ui.sync();draw(true);},
     resetSamples:()=>{sample.length=0;},samples:()=>sample.slice(),
+    beginAudit:()=>{audit={camera:99,fish:[99,99,99,99,99],samples:0};auditTick=0;},
+    endAudit:()=>{const result=audit;audit=null;return result;},
     stats:()=>({gpu,mode:rig.mode,glide:rig.glide,lighting:mode,lightBlend:[n,e],time:life.time,elapsed,triangles:renderer.info.render.triangles,drawCalls:renderer.info.render.calls,instances:scape.counts,animals:life.animals.length,flakes:life.flakes.filter(f=>!f.gone).length,position:camera.position.toArray(),clearance:rig.inside?life.field.at(camera.position.x,camera.position.y,camera.position.z):null,fishMargins:life.animals.filter(a=>a.kind<5).map(a=>life.field.at(a.p.x,a.p.y,a.p.z)),fishPhases:life.animals.map(a=>a.phase)})
   };
-  setLights(0,0);if(capture)rig.photo('front-wide');draw(true);
-  api.firstFrameMs=Math.round(performance.now()-start);Object.assign(window,{__aq:api});
+  illuminate();if(capture)rig.photo('front-wide');draw(true);
+  api.firstFrameMs=Math.round(performance.now());Object.assign(window,{__aq:api});
   loading.classList.add('ready');setTimeout(()=>loading.remove(),600);
-  const thumbs=makeThumbnails(renderer,life.batches.map(b=>b.high),environment.texture);ui.thumbs(thumbs);resize();draw(true);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    const thumbs=makeThumbnails(renderer,life.batches.map(b=>b.high),environment.texture);ui.thumbs(thumbs);resize();draw(true);
+  }));
   window.addEventListener('resize',()=>{resize();draw(true);});
   last=performance.now();renderer.setAnimationLoop((now:number)=>{
     const ms=now-last;last=now;if(fixed)return;

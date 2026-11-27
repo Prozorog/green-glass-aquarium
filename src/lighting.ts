@@ -34,10 +34,10 @@ export function lighting(scene:T.Scene) {
   const fill=new T.DirectionalLight(0xffe7cc,.52);fill.position.set(-35,34,55);scene.add(fill);
   return (n:number,e:number)=>{
     night.value=n;evening.value=e;
-    led.color.set(0xf5f9ff).lerp(new T.Color(0xffb06e),e*.85).lerp(new T.Color(0x789fe6),n);
-    led.intensity=(2.75-.74*e)*(1-.91*n);sky.intensity=(.77-.18*e)*(1-.91*n);
+    led.color.set(0xf5f9ff).lerp(new T.Color(0xffb06e),e*.85).lerp(new T.Color(0x93b5f6),n);
+    led.intensity=(2.75-.74*e)*(1-.76*n);sky.intensity=(.77-.18*e)*(1-.76*n);
     sky.color.set(0xecf0f4).lerp(new T.Color(0xa3beed),n);
-    fill.intensity=(.49+.04*e)*(1-.94*n);
+    fill.intensity=(.49+.04*e)*(1-.83*n);
   };
 }
 export function bitmapTexture(image:ImageBitmap,repeat=true){

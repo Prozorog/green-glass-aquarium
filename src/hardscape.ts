@@ -96,9 +96,25 @@ function growRocks(anchors:Anchor[]){
       const wn=n.clone().divide(size).normalize(),wp=world(orig);
       planes.push([wn.x,wn.y,wn.z,-wn.dot(wp)]);
       if(polygon.length<3)return;
-      const first=data.p.length/3,shade=mix(.70,1.08,rng());
-      polygon.forEach(p=>{const q=world(p);data.vertex(q,wn,q.dot(s)*.22,q.dot(v)*.22,shade*(.78+.22*(p.y+1)/2));});
-      for(let j=1;j<polygon.length-1;j++)data.ix.push(first,first+j,first+j+1);
+      const shade=mix(.67,1.10,rng()),divisions=6;
+      const chip=(p:T.Vector3)=>{
+        const q=world(p),stratum=q.y*1.3+q.x*.23+noise(q.x*.27,q.z*.23)*.64;
+        const shift=(noise(q.x*.80+q.y*.36,q.z*.68)-.5)*.32+(noise(q.x*2.2,q.y*1.9+q.z)-.5)*.15+Math.sin(stratum*5.6)*.042;
+        return q.addScaledVector(q.clone().sub(center).normalize(),shift);
+      };
+      for(let fan=1;fan<polygon.length-1;fan++){
+        const pa=polygon[0],pb=polygon[fan],pc=polygon[fan+1],ab=pb.clone().sub(pa),ac=pc.clone().sub(pa);
+        const ids:number[][]=[];
+        for(let j=0;j<=divisions;j++){ids[j]=[];for(let i=0;i<=divisions-j;i++){
+          const p=pa.clone().addScaledVector(ab,i/divisions).addScaledVector(ac,j/divisions),q=chip(p);
+          const micro=chip(p.clone().addScaledVector(s,.022)).sub(q).cross(chip(p.clone().addScaledVector(v,.022)).sub(q)).normalize().lerp(wn,.50).normalize();
+          let edge=10;for(const other of planesLocal)if(other!==face)edge=Math.min(edge,other.d-p.dot(other.n));
+          const worn=1+.18*Math.exp(-Math.max(0,edge)*38),mottle=.91+.14*noise(q.x*.57+q.y*.44,q.z*.61);
+          ids[j][i]=data.vertex(q,micro,q.dot(s)*.27,q.dot(v)*.27,worn*mottle*shade*(.77+.23*(p.y+1)/2));
+          if(j&&i)data.ix.push(ids[j-1][i],ids[j][i],ids[j][i-1]);
+          if(j)data.ix.push(ids[j-1][i],ids[j-1][i+1],ids[j][i]);
+        }}
+      }
     });
     stones.push({center:array3(center),planes,radius:Math.max(w,h,d)});
     anchors.push({p:[x-w*.27,center.y+h*.22,z+d*.25],r:w*.28,tag:'rock'});
