@@ -12,7 +12,7 @@ export class Cameras{
   constructor(readonly camera:T.PerspectiveCamera,readonly life:AquariumLife,readonly capture:boolean){
     this.tank(true);
   }
-  get inside(){return this.mode!=='Tank'&&!this.entering;}
+  get inside(){return this.mode!=='Tank'&&!this.entering&&this.still!=='carpet-close';}
   tank(snap=false){
     this.mode='Tank';this.follow=null;this.glide=false;this.entering=0;this.still=null;this.idle=0;
     if(snap)this.update(0,true);
@@ -77,9 +77,17 @@ export class Cameras{
       this.look.lerp(vec(this.entryAim.x,21,-4),1-Math.exp(-dt*7));c.lookAt(this.look);return;
     }
     let cfov=this.mode==='Tank'?10.4:this.mode==='Follow'?38:61;
-    if(this.still==='carpet-close')cfov=56;
+    if(this.still==='carpet-close')cfov=33;
     if(this.still==='school-inside')cfov=54;
     if(Math.abs(c.fov-cfov)>.02){c.fov=snap?cfov:T.MathUtils.damp(c.fov,cfov,8,dt);c.updateProjectionMatrix();}
+    if(this.still==='carpet-close'){
+      const bottom=this.life.groups[4].filter(a=>a.p.y<floorY(a.p.x,a.p.z)+3);
+      const nearest=bottom.sort((a,b)=>Math.abs(a.p.x+6)-Math.abs(b.p.x+6));
+      const a=nearest[0]??this.life.groups[4][2],b=nearest[1]??a;
+      target.lerpVectors(a.p,b.p,.42);target.z-=.5;
+      c.position.set(target.x+2.8,target.y+7.0,36.0);this.look.copy(target);c.lookAt(target);
+      this.focusDistance=c.position.distanceTo(target);return;
+    }
     if(this.mode==='Tank'){
       const extra=this.idle>20&&!this.capture?Math.sin((this.idle-20)*.049)*.075:0;
       const halfH=Math.max(45/((this.capture?.93:.822)*c.aspect),this.capture?24.8:29.0);
@@ -96,14 +104,7 @@ export class Cameras{
       this.safeMove(pos,snap);this.look.lerp(target,snap?1:1-Math.exp(-dt*7.5));c.lookAt(this.look);this.focusDistance=c.position.distanceTo(this.look);return;
     }
     if(this.still){
-      if(this.still==='carpet-close'){
-        const bottom=this.life.groups[4].filter(a=>a.p.y<floorY(a.p.x,a.p.z)+3);
-        const nearest=bottom.sort((a,b)=>Math.abs(a.p.x+6)-Math.abs(b.p.x+6));
-        const a=nearest[0]??this.life.groups[4][2],b=nearest[1]??a;
-        target.lerpVectors(a.p,b.p,.41);target.z-=.54;
-        to.set(target.x+1.25,target.y+Math.max(8.5,a.p.distanceTo(b.p)*.77),19.40);
-      }
-      else if(this.still==='school-inside'){this.life.school(0,this.life.time,target);to.copy(target).add(vec(-5.1,.90,13.6));}
+      if(this.still==='school-inside'){this.life.school(0,this.life.time,target);to.copy(target).add(vec(-5.1,.90,13.6));}
       else{target.set(-17.4,13.7,3.2);to.set(-14,15.8,12.5);}
       this.safeMove(to,true);this.look.copy(target);c.lookAt(this.look);this.focusDistance=c.position.distanceTo(target);return;
     }
