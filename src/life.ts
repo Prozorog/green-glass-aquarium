@@ -12,6 +12,7 @@ export interface Flake {p:T.Vector3;home:T.Vector3;born:number;seed:number;sink:
 const desired=vec(),forward=vec(),gradient=vec(),aim=vec(),away=vec(),scratch=vec(),nose=vec(),anchor=vec();
 const q=new T.Quaternion(),euler=new T.Euler(),mat=new T.Matrix4(),unit=vec(1,1,1);
 const oldPoint=vec(),oldHeading=vec(),sideAxis=vec(),upAxis=vec(),samplePoint=vec(),deepest=vec(),pushOut=vec();
+const bodyChecks=[-.40,.43];
 const probes=species.map(s=>[.02,.20,.38,.65,.97].flatMap(u=>{
   const x=axial(s,u)*s.length,high=contour(s.profile,u,1)*s.length,low=contour(s.profile,u,2)*s.length,w=contour(s.profile,u,3)*s.length;
   return [vec(x,high,0),vec(x,low,0),vec(x,(high+low)*.5,w),vec(x,(high+low)*.5,-w)];
@@ -22,17 +23,22 @@ export class AquariumLife {
   field:DistanceField;time=0;private rng=random(5721);
   private alarmAt=-100;private alarm=vec();lastFeed=-99;foodAim=vec();
   onBite:()=>void=()=>{};private shadowDummy=new T.Object3D();
-  constructor(scene:T.Scene,readonly data:WorldData,readonly scape:ScapeView,skins:Skin[]){
+  private counts=new Uint8Array(species.length*2);private ordered:Creature[][]=species.map(()=>[]);
+  private renderEye=vec();private shadowColor=new T.Color();
+  private backToFront=(a:Creature,b:Creature)=>b.p.distanceToSquared(this.renderEye)-a.p.distanceToSquared(this.renderEye);
+  constructor(scene:T.Scene,readonly data:WorldData,readonly scape:ScapeView,skins:Skin[],private lite:boolean){
     this.field=new DistanceField(data.field);
     species.forEach((s,i)=>{
       const high=fishBatch(s,i,skins[i],true,s.count),low=fishBatch(s,i,skins[i],false,s.count,high.mesh.material as T.MeshPhysicalMaterial);
-      high.mesh.receiveShadow=low.mesh.receiveShadow=true;high.mesh.castShadow=low.mesh.castShadow=true;
+      high.mesh.receiveShadow=low.mesh.receiveShadow=true;
       scene.add(high.mesh,low.mesh);this.batches.push({high,low});
     });
     const sm=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{},
       vertexShader:'varying vec2 v;varying float strength;void main(){v=uv;strength=instanceColor.r;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}',
       fragmentShader:'varying vec2 v;varying float strength;void main(){float a=1.-smoothstep(.03,.5,length(v-.5));gl_FragColor=vec4(.012,.016,.008,a*strength*.36);}'});
-    this.shadows=new T.InstancedMesh(new T.PlaneGeometry(1,1),sm,57);this.shadows.frustumCulled=false;this.shadows.renderOrder=1;scene.add(this.shadows);
+    this.shadows=new T.InstancedMesh(new T.PlaneGeometry(1,1),sm,57);this.shadows.frustumCulled=false;this.shadows.renderOrder=1;
+    this.shadows.setColorAt(0,this.shadowColor);
+    if(lite)scene.add(this.shadows);
     this.reset();
   }
   reset(){
@@ -50,6 +56,7 @@ export class AquariumLife {
       const a:Creature={kind:k,index:i,p,dir:vec(heading,k===2?.08:k===4?-.11:0,(r()-.5)*(k>2?.95:.58)).normalize(),offset,home:p.clone(),phase:seed,speed:s.speed,seed,variation:.95+.10*r(),turn:0,bite:0,gulp:62+r()*109,surface:p.y,slope:0};
       if(k<5)this.protect(a);this.groups[k].push(a);this.animals.push(a);
     }});
+    this.ordered=this.groups.map((group,k)=>k===2||k===5?group.slice():group);
   }
   school(k:number,t:number,out:T.Vector3){
     if(k===0)return out.set(3+Math.sin(t*.091+.12)*13,21.7+Math.sin(t*.13)*2.8,8.2+Math.sin(t*.108)*3);
@@ -119,10 +126,10 @@ export class AquariumLife {
         speed*=.68+.45*(.5+.5*Math.sin(t*.91+a.seed))**2;
         if(desired.lengthSq()<4)desired.addScaledVector(a.dir,2.2);
       }else if(k===2){
-        aim.copy(a.home).add(vec(Math.sin(t*.14+a.seed)*1.7,Math.sin(t*.25+a.seed)*.64,Math.cos(t*.16+a.seed)*.68));
-        desired.copy(aim).sub(a.p).add(vec(.68,.06,-.03));speed=.20+.25*Math.min(desired.length(),2);desiredPitch=.075;
+        aim.copy(a.home).add(scratch.set(Math.sin(t*.14+a.seed)*1.7,Math.sin(t*.25+a.seed)*.64,Math.cos(t*.16+a.seed)*.68));
+        desired.copy(aim).sub(a.p).add(scratch.set(.68,.06,-.03));speed=.20+.25*Math.min(desired.length(),2);desiredPitch=.075;
       }else if(k===3){
-        aim.copy(a.home).add(vec(Math.sin(t*.11+a.seed)*3.8,Math.sin(t*.17+a.seed)*2.2,Math.cos(t*.095+a.seed)*2.4));
+        aim.copy(a.home).add(scratch.set(Math.sin(t*.11+a.seed)*3.8,Math.sin(t*.17+a.seed)*2.2,Math.cos(t*.095+a.seed)*2.4));
         desired.copy(aim).sub(a.p);speed*=.5+.55*(.5+.5*Math.sin(t*.57+a.seed));
       }else{
         const gulp=(t+a.gulp)%132,up=gulp<3.6,down=gulp>=3.6&&gulp<8.5;
@@ -140,7 +147,7 @@ export class AquariumLife {
       if(alarm>.025){away.copy(a.p).sub(this.alarm).normalize();desired.addScaledVector(away,alarm*24);speed+=alarm*13;}
       if(camera&&a.p.distanceToSquared(camera)<4.8){away.copy(a.p).sub(camera).normalize();desired.addScaledVector(away,9);speed+=3;}
       for(const [px,pz,rx,rz,h] of this.data.plants.volumes){
-        if(a.p.y>h||k===4)continue;const dx=(a.p.x-px)/rx,dz=(a.p.z-pz)/rz,ds=dx*dx+dz*dz;if(ds<1.22)desired.add(vec(dx*.85,.12,dz*1.5).multiplyScalar((1.23-ds)*3));
+        if(a.p.y>h||k===4)continue;const dx=(a.p.x-px)/rx,dz=(a.p.z-pz)/rz,ds=dx*dx+dz*dz;if(ds<1.22)desired.addScaledVector(scratch.set(dx*.85,.12,dz*1.5),(1.23-ds)*3);
       }
       const margin=k===4?.72:s.length*.21+.24,forwardDist=s.length*.50+speed*.34;
       forward.copy(a.p).addScaledVector(a.dir,forwardDist);
@@ -158,7 +165,7 @@ export class AquariumLife {
       a.speed=mix(a.speed,speed,1-Math.exp(-dt*2.8));a.p.addScaledVector(a.dir,dt*a.speed);
       this.field.safe(a.p,margin);
       if(k!==4||a.p.y>floorY(a.p.x,a.p.z)+2.4){
-        for(const side of [-.40,.43]){nose.copy(a.p).addScaledVector(a.dir,s.length*side);scratch.copy(nose);this.field.safe(scratch,margin*.73);a.p.add(scratch.sub(nose));}
+        for(const side of bodyChecks){nose.copy(a.p).addScaledVector(a.dir,s.length*side);scratch.copy(nose);this.field.safe(scratch,margin*.73);a.p.add(scratch.sub(nose));}
       }
       if(k===4&&a.p.y<floorY(a.p.x,a.p.z)+1.9&&!food){a.dir.y=mix(a.dir.y,desiredPitch,dt*3);a.dir.normalize();}
       if(k===2&&!food){a.dir.y=mix(a.dir.y,desiredPitch,dt*2);a.dir.normalize();}
@@ -183,22 +190,28 @@ export class AquariumLife {
     return this.skinClearance(a)>.12;
   }
   render(camera:T.Camera,follow:Creature|null){
-    const amounts=this.batches.map(()=>[0,0]),shadow=this.shadowDummy;
-    const ordered=this.groups.flatMap((group,k)=>k===2||k===5?group.slice().sort((a,b)=>b.p.distanceToSquared(camera.position)-a.p.distanceToSquared(camera.position)):group);
-    ordered.forEach((a,i)=>{
-      const s=species[a.kind],dist=a.p.distanceTo(camera.position),hi=dist<31||a===follow;
-      const b=hi?this.batches[a.kind].high:this.batches[a.kind].low,idx=amounts[a.kind][hi?0:1]++;
+    const amounts=this.counts,shadow=this.shadowDummy;amounts.fill(0);
+    this.renderEye.copy(camera.position);this.ordered[2].sort(this.backToFront);this.ordered[5].sort(this.backToFront);
+    let shadowIndex=0;
+    for(const group of this.ordered)for(const a of group){
+      const s=species[a.kind],hi=a.p.distanceToSquared(camera.position)<31*31||a===follow;
+      const b=hi?this.batches[a.kind].high:this.batches[a.kind].low,idx=amounts[a.kind*2+(hi?0:1)]++;
       const yaw=Math.atan2(-a.dir.z,a.dir.x),pitch=Math.asin(clamp(a.dir.y,-.92,.92))+.045*a.bite;
       q.setFromEuler(euler.set(-a.turn*.13,yaw,pitch,'YZX'));
       b.mesh.setMatrixAt(idx,mat.compose(a.p,q,unit));
       b.motion.setXYZW(idx,a.phase,a.speed/s.speed,a.turn,a.variation);b.traits.setXY(idx,a.kind===3&&a.index===1?1:0,a.bite);
-      const height=a.p.y-floorY(a.p.x,a.p.z);
-      shadow.position.set(a.p.x+.10*height,floorY(a.p.x,a.p.z)+.13,a.p.z-.10*height);
-      shadow.rotation.set(-Math.PI/2,0,yaw);shadow.scale.set(s.length*(1+height*.022),s.length*(.37+height*.015),1);shadow.updateMatrix();this.shadows.setMatrixAt(i,shadow.matrix);
-      this.shadows.setColorAt(i,new T.Color().setScalar(Math.max(.07,1-height/26)));
-    });
-    this.batches.forEach((g,i)=>[g.high,g.low].forEach((b,j)=>{b.mesh.count=amounts[i][j];b.mesh.visible=b.mesh.count>0;b.mesh.instanceMatrix.needsUpdate=b.motion.needsUpdate=b.traits.needsUpdate=true;}));
-    this.shadows.instanceMatrix.needsUpdate=true;if(this.shadows.instanceColor)this.shadows.instanceColor.needsUpdate=true;
+      if(this.lite){
+        const floor=floorY(a.p.x,a.p.z),height=a.p.y-floor;
+        shadow.position.set(a.p.x+.10*height,floor+.13,a.p.z-.10*height);
+        shadow.rotation.set(-Math.PI/2,0,yaw);shadow.scale.set(s.length*(1+height*.022),s.length*(.37+height*.015),1);shadow.updateMatrix();this.shadows.setMatrixAt(shadowIndex,shadow.matrix);
+        this.shadows.setColorAt(shadowIndex++,this.shadowColor.setScalar(Math.max(.07,1-height/26)));
+      }
+    }
+    for(let i=0;i<this.batches.length;i++)for(let j=0;j<2;j++){
+      const b=j?this.batches[i].low:this.batches[i].high;b.mesh.count=amounts[i*2+j];b.mesh.visible=b.mesh.count>0;
+      b.mesh.instanceMatrix.needsUpdate=b.motion.needsUpdate=b.traits.needsUpdate=true;
+    }
+    if(this.lite){this.shadows.instanceMatrix.needsUpdate=true;this.shadows.instanceColor!.needsUpdate=true;}
   }
   inspectClearance(minima:number[]){
     for(const a of this.animals){

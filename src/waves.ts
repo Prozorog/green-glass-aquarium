@@ -21,8 +21,8 @@ export function fullTriangle(material:T.Material){
   const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));
   const mesh=new T.Mesh(geometry,material);mesh.frustumCulled=false;return mesh;
 }
-export function waveField(renderer:T.WebGLRenderer){
-  const target=new T.WebGLRenderTarget(384,192,{type:T.HalfFloatType,depthBuffer:false});
+export function waveField(renderer:T.WebGLRenderer,lite:boolean){
+  const target=new T.WebGLRenderTarget(lite?256:384,lite?128:192,{type:T.HalfFloatType,depthBuffer:false});
   waveTexture.value=target.texture;inAquarium.value=1;
   const material=new T.ShaderMaterial({uniforms:{t:clock,drops:{value:drops},wakes:{value:bubbleWakes}},toneMapped:false,depthTest:false,depthWrite:false,vertexShader:fullVertex,fragmentShader:`
     uniform float t;uniform vec4 drops[8],wakes[6];varying vec2 q;
@@ -47,5 +47,6 @@ export function waveField(renderer:T.WebGLRenderer){
       gl_FragColor=vec4(f.xyz,smoothstep(.035,.275,-f.w));
     }`});
   const scene=new T.Scene(),camera=new T.Camera();scene.add(fullTriangle(material));
-  return ()=>{renderer.setRenderTarget(target);renderer.render(scene,camera);};
+  function draw(){renderer.setRenderTarget(target);renderer.render(scene,camera);}
+  return Object.assign(draw,{async prepare(){renderer.setRenderTarget(target);await renderer.compileAsync(scene,camera);}});
 }

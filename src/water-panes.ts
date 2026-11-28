@@ -14,16 +14,17 @@ export function paneMirrors(renderer:T.WebGLRenderer,scene:T.Scene,size:number){
   });
   const uniforms:Record<string,T.IUniform>={};
   for(const m of mirrors){uniforms['pane'+m.name]={value:m.texture};uniforms['mat'+m.name]={value:m.matrix};}
-  const frustum=new T.Frustum(),vp=new T.Matrix4(),dir=new T.Vector3();
-  function update(camera:T.PerspectiveCamera,frame:number,force:boolean){
-    frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
-    camera.getWorldDirection(dir);
-    mirrors.forEach((m,i)=>{
-      if(!force && (frame+i)%3!==0)return;
-      if(!frustum.intersectsBox(m.box))return;
-      if(Math.abs(m.n.dot(dir))>.90 && Math.abs(m.n.dot(camera.position)-m.n.dot(m.p))>90)return;
+  function update(camera:T.PerspectiveCamera,frustum:T.Frustum){
+    const eye=camera.position;
+    for(const m of mirrors){
+      if(!frustum.intersectsBox(m.box))continue;
+      const normalDistance=Math.abs(m.n.dot(eye)-m.n.dot(m.p));
+      const across=m.n.x?Math.abs(eye.z)+22:Math.abs(eye.x)+44.5;
+      const vertical=Math.max(Math.abs(eye.y),Math.abs(eye.y-43));
+      // A pane viewed close to its normal cannot reach the TIR band anywhere in its bounds.
+      if(normalDistance>1.12*Math.hypot(across,vertical))continue;
       m.update(camera);
-    });
+    }
   }
   return {uniforms,update};
 }
