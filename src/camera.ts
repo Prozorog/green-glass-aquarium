@@ -136,18 +136,21 @@ export class Cameras{
       c.fov=44;c.updateProjectionMatrix();c.position.set(58.6,14.0,-41.7);this.look.set(43.2,12.0,-20.3);c.lookAt(this.look);return;
     }
     if(this.mode==='Room'){
-      let fov=49;
+      let fov=63;
       const window=this.still==='window-rain-close'||this.still==='window-night-close';
-      if(window){
+      if(this.still==='room-day'){
+        direction(.29,T.MathUtils.degToRad(25),front);
+        this.look.set(13,35,134);c.position.copy(this.look).addScaledVector(front,432);fov=78;
+      }else if(window){
         c.position.set(-179,86,166);
         this.look.set(windowFrame.x,76,134);fov=47;
       }else if(this.still==='tank-glow-night'){
-        c.position.set(81,71,337);this.look.set(-34,54,6);fov=50;
+        c.position.set(52,62,426);this.look.set(-45,42,51);fov=62;
       }else{
         this.shownRoomYaw=mix(this.shownRoomYaw,this.roomYaw,snap?1:1-Math.exp(-dt*6));
         this.shownRoomPitch=mix(this.shownRoomPitch,this.roomPitch,snap?1:1-Math.exp(-dt*6));
         c.position.copy(sofaEye);
-        direction(this.shownRoomYaw+.291,-this.shownRoomPitch+.065,front);
+        direction(this.shownRoomYaw+.312,-this.shownRoomPitch+.108,front);
         this.look.copy(c.position).addScaledVector(front,-365);
       }
       if(c.fov!==fov){c.fov=fov;c.updateProjectionMatrix();}
@@ -163,7 +166,7 @@ export class Cameras{
       target.set(0,this.capture?23.5:24.5,0).add(this.panAt);
       direction(this.orbitYaw,this.orbitPitch,front);
       const distance=orbitLimit(target,front,wanted);
-      const roomView=mix(1,2.8,T.MathUtils.smoothstep(this.orbitZoom,1.30,1.95));
+      const roomView=mix(1,4.45,T.MathUtils.smoothstep(this.orbitZoom,1.30,1.95));
       const fov=T.MathUtils.radToDeg(2*Math.atan(halfLens*Math.max(1,wanted/distance)*roomView));
       if(Math.abs(c.fov-fov)>.0001){c.fov=fov;c.updateProjectionMatrix();}
       c.position.copy(target).addScaledVector(front,distance);this.look.copy(target);c.lookAt(target);
@@ -227,8 +230,8 @@ export class Cameras{
   }
   photo(name:string){
     this.still=null;this.entering=0;
-    if(name==='room-day'||name==='room-orbit'){
-      this.orbit(name==='room-day'?-24:45,25,1.95);
+    if(name==='room-orbit'){
+      this.orbit(45,25,1.95);
     }else if(name.startsWith('room-')||name.startsWith('window-')||name==='tank-glow-night'){
       this.room();this.still=name;this.update(0,true);
     }else if(['front-wide','front-golden','three-quarter','side-glass','feed-frenzy','night','algae-front'].includes(name)){

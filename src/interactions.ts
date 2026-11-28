@@ -4,30 +4,7 @@ import {Cameras} from './camera';
 import {clamp,random,TAU,vec} from './shared';
 import {disturb,bubbleWakes,waterSwitch} from './waves';
 import {night} from './lighting';
-
-export class WaterSound{
-  private audio:AudioContext|null=null;private master:GainNode|null=null;
-  muted=false;volume=.34;private lastTick=0;
-  unlock(){
-    if(this.audio){if(this.audio.state==='suspended')void this.audio.resume();return;}
-    const a=new AudioContext();this.audio=a;this.master=a.createGain();this.master.gain.value=this.muted?0:this.volume*.36;this.master.connect(a.destination);
-    const hum=a.createOscillator(),hGain=a.createGain();hum.type='sine';hum.frequency.value=54;hGain.gain.value=.064;hum.connect(hGain).connect(this.master);hum.start();
-    const buffer=a.createBuffer(1,a.sampleRate*2,a.sampleRate),samples=buffer.getChannelData(0),r=random(612);let prev=0;
-    for(let i=0;i<samples.length;i++){prev=prev*.96+(r()*2-1)*.04;samples[i]=prev*.40+(r()*2-1)*.03;}
-    const flow=a.createBufferSource();flow.buffer=buffer;flow.loop=true;const bp=a.createBiquadFilter();bp.type='bandpass';bp.frequency.value=1120;bp.Q.value=.69;
-    flow.connect(bp).connect(this.master);flow.start();
-  }
-  level(v:number,m=this.muted){this.volume=clamp(v,0,1);this.muted=m;if(this.audio&&this.master)this.master.gain.setTargetAtTime(m?0:this.volume*.36,this.audio.currentTime,.045);}
-  play(type:'tap'|'bite'|'bubble'|'feed'){
-    const a=this.audio;if(!a||!this.master)return;const at=a.currentTime;
-    if(type==='bite'&&at-this.lastTick<.065)return;if(type==='bite')this.lastTick=at;
-    const osc=a.createOscillator(),g=a.createGain();
-    const [hz,end,length,vol]=type==='tap'?[172,69,.13,.62]:type==='bite'?[1080,635,.035,.19]:type==='feed'?[535,220,.09,.20]:[460,780,.065,.092];
-    osc.type=type==='tap'?'triangle':'sine';osc.frequency.setValueAtTime(hz,at);osc.frequency.exponentialRampToValueAtTime(end,at+length);
-    g.gain.setValueAtTime(.001,at);g.gain.linearRampToValueAtTime(vol,at+.004);g.gain.exponentialRampToValueAtTime(.0001,at+length);
-    osc.connect(g).connect(this.master);osc.start();osc.stop(at+length+.01);osc.onended=()=>{osc.disconnect();g.disconnect();};
-  }
-}
+import {WaterSound} from './sound';
 export function effects(scene:T.Scene,life:AquariumLife,sound:WaterSound){
   const r=random(801),dummy=new T.Object3D(),foodColor=new T.Color();
   const bubbleMat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{night},vertexShader:'varying vec3 n;varying vec3 v;void main(){vec4 p=instanceMatrix*vec4(position,1.);n=normalize(mat3(instanceMatrix)*normal);v=cameraPosition-p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
@@ -71,7 +48,7 @@ export function effects(scene:T.Scene,life:AquariumLife,sound:WaterSound){
   };
 }
 export type Effects=ReturnType<typeof effects>;
-export function bindTank(canvas:HTMLCanvasElement,rig:Cameras,life:AquariumLife,fx:Effects,sound:WaterSound,ui:{armed:()=>boolean;disarm:()=>void;sync:()=>void;escape:()=>boolean;dismiss:()=>boolean}){
+export function bindTank(canvas:HTMLCanvasElement,rig:Cameras,life:AquariumLife,fx:Effects,sound:WaterSound,ui:{armed:()=>boolean;disarm:()=>void;sync:()=>void;escape:()=>boolean;dismiss:()=>boolean},calm:()=>void){
   const pointers=new Map<number,{x:number;y:number}>();let ox=0,oy=0,moved=false,dragOnly=false,aimX=.5,aimY=.38;
   const ray=new T.Raycaster(),point=vec(),ndc=new T.Vector2(),plane=new T.Plane();
   const glass=new T.Box3(vec(-45.04,0,-22.54),vec(45.04,45,22.54));
@@ -120,7 +97,7 @@ export function bindTank(canvas:HTMLCanvasElement,rig:Cameras,life:AquariumLife,
   window.addEventListener('keydown',e=>{
     sound.unlock();const key=e.key.toLowerCase();if(key==='escape'){if(!ui.escape())rig.tank();ui.sync();return;}
     if((e.target as HTMLElement)?.tagName==='INPUT')return;
-    if(key==='f'&&!e.repeat){e.preventDefault();feed();return;}
+    if(key==='f'&&!e.repeat){e.preventDefault();if(e.shiftKey)feed();else calm();return;}
     if(rig.mode==='Follow'&&['arrowleft','arrowright','arrowdown','arrowup'].includes(key)){e.preventDefault();rig.next(key==='arrowleft'||key==='arrowup'?-1:1);ui.sync();return;}
     if(rig.mode==='Swim in'&&['w','a','s','d','q','e','arrowleft','arrowright','arrowup','arrowdown'].includes(key)){e.preventDefault();rig.keys.add(key);rig.glide=false;ui.sync();}
   });

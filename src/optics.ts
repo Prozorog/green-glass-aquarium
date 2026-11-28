@@ -12,6 +12,7 @@ import {vec} from './shared';
 import {motionShadows} from './motion-shadows';
 import {algae} from './algae';
 import {roomReflectionUniforms} from './room-light';
+import type {GpuTimers} from './gpu-timers';
 export type Housing=ReturnType<typeof housing>;
 export function createRenderer(canvas:HTMLCanvasElement,studio=false){
   const renderer=new T.WebGLRenderer({canvas,antialias:studio,alpha:false,powerPreference:'default',preserveDrawingBuffer:false});
@@ -35,7 +36,7 @@ export function studioEnvironment(renderer:T.WebGLRenderer,scene:T.Scene){
   const pmrem=new T.PMREMGenerator(renderer),env=pmrem.fromEquirectangular(tex);scene.environment=env.texture;scene.environmentIntensity=.40;
   tex.dispose();pmrem.dispose();return env;
 }
-export function optics(renderer:T.WebGLRenderer,scene:T.Scene,house:Housing,lite:boolean,capture:boolean,shadows?:ReturnType<typeof motionShadows>){
+export function optics(renderer:T.WebGLRenderer,scene:T.Scene,house:Housing,lite:boolean,capture:boolean,timers:GpuTimers,shadows?:ReturnType<typeof motionShadows>){
   const main=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,samples:lite?0:4,minFilter:T.LinearFilter,magFilter:T.LinearFilter});
   main.depthTexture=new T.DepthTexture(1,1,T.UnsignedIntType);
   const bakeWaves=waveField(renderer,lite),motes=suspendedMatter(renderer,main.depthTexture,lite);
@@ -105,11 +106,12 @@ export function optics(renderer:T.WebGLRenderer,scene:T.Scene,house:Housing,lite
     renderer.setRenderTarget(null);await renderer.compileAsync(post,cam);
   }
   function draw(camera:T.PerspectiveCamera,inside:boolean,focus:number,ripple:number){
-    renderer.info.reset();bakeWaves();
-    shadows?.draw(clock.value);
+    renderer.info.reset();timers.run('wave field',bakeWaves);
+    if(shadows)timers.run('moving shadows',()=>shadows.draw(clock.value));
     // Draw the opaque scene first so the initial shadow bake includes the cabinet.
-    renderer.setRenderTarget(main);renderer.render(scene,camera);
-    if(waterSwitch.value>.5){
+    renderer.setRenderTarget(main);timers.run('scene and room',()=>renderer.render(scene,camera));
+    if(waterSwitch.value>.5&&timers.includes('tank mirrors')){
+      timers.begin('tank mirrors');
       house.group.visible=false;
       frustum.setFromProjectionMatrix(clipMatrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
       visible.length=0;
@@ -122,16 +124,19 @@ export function optics(renderer:T.WebGLRenderer,scene:T.Scene,house:Housing,lite
       }else for(const mirror of visible)mirror.update(camera);
       mirrorFrame++;
       house.group.visible=true;
+      timers.end();
     }
-    motes.draw(camera,focus,inside);
+    timers.run('suspended particles',()=>motes.draw(camera,focus,inside));
     fx.uniforms.worldClip.value.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);fx.uniforms.inverseProjection.value.copy(camera.projectionMatrixInverse);fx.uniforms.cameraWorld.value.copy(camera.matrixWorld);fx.uniforms.eye.value.copy(camera.position);
     fx.uniforms.focus.value=focus;fx.uniforms.dof.value=inside?.72:0;fx.uniforms.crossing.value=ripple;
     fx.uniforms.nearFar.value.set(camera.near,camera.far);
     if(shaftTarget){
       shaftWeight.value=Number(waterSwitch.value>.5&&surfaceBounds.distanceToPoint(camera.position)<126);
-      if(shaftWeight.value){renderer.setRenderTarget(shaftTarget);renderer.render(shaftScene,cam);}
+      if(shaftWeight.value&&timers.includes('light shafts')){
+        timers.begin('light shafts');renderer.setRenderTarget(shaftTarget);renderer.render(shaftScene,cam);timers.end();
+      }
     }
-    renderer.setRenderTarget(null);renderer.render(post,cam);
+    renderer.setRenderTarget(null);timers.run('water and display',()=>renderer.render(post,cam));
 
   }
   function waterProof(){

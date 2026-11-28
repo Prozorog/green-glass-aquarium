@@ -4,12 +4,13 @@ import {cityWindow} from './city';
 import {ground,roomFurniture,windowFrame} from './room-layout';
 import {RoomLight,roomUniforms,roomLightGLSL} from './room-materials';
 import {clamp,random,vec} from './shared';
+import type {GpuTimers} from './gpu-timers';
 
 const mapWidth=512;
 const bias=new T.Matrix4().set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1);
 const initialRay=vec(.80,-.19,-.56).normalize();
 
-function sunShadows(renderer:T.WebGLRenderer){
+function sunShadows(renderer:T.WebGLRenderer,timers:GpuTimers){
   const world=new T.Scene(),camera=new T.OrthographicCamera(-180,180,150,-150,1,1055);
   const old=vec(-2,-2,-2),center=vec(windowFrame.x-12,74,113),target=vec();
   const targets=[0,1].map(()=>{
@@ -33,7 +34,9 @@ function sunShadows(renderer:T.WebGLRenderer){
     camera.position.copy(center);camera.lookAt(target.copy(center).add(dir));camera.updateMatrixWorld();
     next.matrix.multiplyMatrices(bias,camera.projectionMatrix).multiply(camera.matrixWorldInverse);
     const restore=renderer.getRenderTarget();
+    timers.begin('room sun shadow');
     renderer.setRenderTarget(next.rt);renderer.render(world,camera);renderer.setRenderTarget(restore);
+    timers.end();
     roomUniforms.sunShadow0.value=prev.rt.depthTexture;roomUniforms.sunShadow1.value=next.rt.depthTexture;
     roomUniforms.sunMatrix0.value.copy(prev.matrix);roomUniforms.sunMatrix1.value.copy(next.matrix);
     fade=valid?0:1;valid=true;old.copy(dir);
@@ -46,7 +49,7 @@ function sunShadows(renderer:T.WebGLRenderer){
     },
     update(state:RoomLight,dt:number,snap:boolean){
       fade=snap?1:Math.min(1,fade+dt/.42);
-      if(state.sun>.003&&fade===1&&(snap||!valid||old.dot(state.ray)<.99946))capture(state.ray);
+      if(state.sun>.003&&fade===1&&(snap||!valid||old.dot(state.ray)<.99946)&&timers.includes('room sun shadow'))capture(state.ray);
       if(snap)fade=1;
       roomUniforms.sunBlend.value=fade*fade*(3-2*fade);
     }
@@ -133,8 +136,8 @@ function sunDust(parent:T.Object3D){
   return clouds;
 }
 
-export function roomLight(renderer:T.WebGLRenderer,group:T.Group){
-  const city=cityWindow(group),shadows=sunShadows(renderer),environment=reflectRoom(),dust=sunDust(group);
+export function roomLight(renderer:T.WebGLRenderer,group:T.Group,timers:GpuTimers){
+  const city=cityWindow(group),shadows=sunShadows(renderer,timers),environment=reflectRoom(),dust=sunDust(group);
   return {
     prepare:shadows.prepare,
     visible(camera:T.PerspectiveCamera){city.visible(camera);dust.visible=city.group.visible&&roomUniforms.sunStrength.value>.004;},

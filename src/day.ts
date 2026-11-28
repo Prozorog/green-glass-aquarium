@@ -167,8 +167,9 @@ export class ApartmentDay {
     const dark=1-ramp(up,-.14,.092),warm=ramp(west,.21,.56)*(1-ramp(up,.12,.50))*ramp(up,-.16,-.025);
     const s=this.state;
     s.hour=hour;s.dark=dark;s.warm=warm;
-    s.ray.set(Math.max(.07,west),-Math.max(.06,up),-mix(south,Math.max(south,.46),this.solarManual*ramp(west,.32,.64))).normalize();
-    const beams=ramp(west,.33,.72)*ramp(up,-.012,.11)*(1-ramp(up,.62,.89));
+    const previewRake=this.solarManual*ramp(west,.34,.74);
+    s.ray.set(Math.max(.07,west),-Math.max(.06+previewRake*.143,up),-mix(south,Math.max(south,.46),previewRake)).normalize();
+    const beams=ramp(west,.33,.72)*ramp(up,-.016,.077)*(1-ramp(up,.62,.89));
     s.sun=beams;
     const boosted=this.boosted,on=this.tankMode==='On'||boosted;
     const scheduled=this.tankMode==='Schedule'&&!boosted;

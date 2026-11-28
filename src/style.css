@@ -38,4 +38,12 @@
 .range-row input{flex:1}
 .setting{display:flex;align-items:center;font-size:12px;font-weight:600;gap:7px;margin:2px 0 13px}
 .sleep-chip{position:absolute;right:clamp(18px,2.6vw,50px);top:calc(clamp(17px,3.2vh,38px) + 55px);max-width:calc(100% - 32px);border:1px solid #fff9;border-radius:24px;background:#e5e9db;color:var(--ink);padding:10px 14px;font-size:12px;box-shadow:0 6px 22px #090d1045;animation:appear .35s ease-out}
+.audio-controls [data-audio][aria-pressed=true]{background:#45563d;color:#f5f6e9}
+#interface{transition:opacity .65s ease}
+.calm #interface{opacity:0;pointer-events:none}
+.calm #water{cursor:none}
+.calm-clock{position:fixed;right:clamp(18px,3vw,55px);bottom:clamp(18px,3.8vh,48px);font:400 clamp(18px,1.8vw,32px)/1 var(--serif);letter-spacing:.055em;font-variant-numeric:tabular-nums;color:#f0ecde;text-shadow:0 1px 6px #000;opacity:0;pointer-events:none}
+.calm .calm-clock{animation:calm-clock 27s infinite;opacity:.63}
+@keyframes calm-clock{0%,42%,100%{opacity:0}13%,29%{opacity:.66}}
 @media(max-width:700px){.dock button{width:clamp(31px,10vw,54px)}.dock button:last-child{min-width:46px}.dock button:last-child span{font-size:8px}}
+@media(max-width:375px){.dock{gap:0}.dock .divider{margin:0 1px}.dock button{width:30px}.dock button:last-child{min-width:38px}.dock button span{font-size:8px}}

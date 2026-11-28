@@ -71,12 +71,14 @@ vec3 roomSurface(vec3 p,vec3 n,vec3 base,float lining){
   vec3 sky=mix(vec3(.74,.77,.81),vec3(.90,.68,.48),roomWarm*.67);
   sky=mix(sky,vec3(.51,.65,.87),max(roomRain*.66,1.-smoothstep(9.8,12.7,roomHour))*.48);
   float corner=exp(-max(0.,330.-abs(p.x))*.043)+exp(-max(0.,p.y+70.5)*.046)+exp(-max(0.,p.z+182.)*.047);
+  float shelfFloor=mod(p.y+60.55,39.);
+  float shelfOcclusion=smoothstep(287.,323.,p.x)*(1.-smoothstep(72.,86.,abs(p.z+36.)))*exp(-shelfFloor*.35);
   vec3 light=sky*(.33+(1.14-roomCloud*.34)*falloff*facing)*(1.-roomDark*.965);
   light+=vec3(.038,.052,.101)*roomDark*(.42+falloff);
   light+=lampFalloff(p)*vec3(1.14,.52,.18)*(.62+.38*max(0.,dot(normalize(vec3(212.,64.,24.)-p),n)));
   light+=aquariumSpill(p)*vec3(.46,.61,.40)*(.40+.60*roomDark);
   light+=windowSun(p+n*.45)*vec3(1.67,.78,.34)*(.32+.68*max(0.,-dot(sunRay,n)));
-  vec3 c=base*light*(1.-min(corner,1.65)*.101);
+  vec3 c=base*light*(1.-min(corner,1.65)*.101-.19*shelfOcclusion);
   return c+base*sky*lining*falloff*(1.-roomDark)*.55;
 }
 `;
@@ -130,7 +132,7 @@ export function grainMaterial(base:T.ColorRepresentation,floor=false,wear=false)
     s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nlocalGrain=position;');
     s.fragmentShader='varying vec3 localGrain;\n'+s.fragmentShader;
     const coords=floor?'localGrain.x*.7+localGrain.z*.07':'localGrain.x+localGrain.z*.6';
-    s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nfloat gx='+coords+';float gy=localGrain.'+(floor?'z':'y')+';float w=gx*.91+.28*sin(gy*.13+gx*.41)+.11*sin(gy*.4+gx*.7);float g=sin(w*5.+2.*sin(w*2.4))*.09+sin(w*18.+sin(gy*.16))*.048+sin(w*.73)*.13;diffuseColor.rgb*=.87+g;'+
+    s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nfloat gx='+coords+';float gy=localGrain.'+(floor?'z':'y')+';float w=gx*.91+.18*sin(gy*.13+gx*.41)+.09*sin(gy*.4+gx*.7);float g=sin(w*5.+2.*sin(w*2.4))*.09+sin(w*18.+sin(gy*.16))*.048+sin(w*.73)*.13;diffuseColor.rgb*='+(wear&&floor?'.91+g*.41;':'.87+g;')+
       (wear?'float edgeWear=smoothstep(.07,.28,length(fwidth(vNormal)))*(.74+.26*sin(gx*3.12+gy*.60));diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*1.29,edgeWear*.50);':''));
   };
   mat.customProgramCacheKey=()=>`${floor?'oak':'walnut'}-${wear?'worn':'original'}`;
