@@ -21,8 +21,9 @@ const strokes:Record<string,string>={
   orbit:'<path d="M19 9c2.8 1.8 2.2 4.3-1.7 6.1-4.6 2.1-11.3 2-14.2-.3-2.1-1.7-.9-4 2.6-5.6M16 7l3.7 1.6-1 3.6"/><circle cx="11" cy="11.5" r="2"/>'
 };
 export const icon=(key:string,size=21)=>'<svg aria-hidden="true" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">'+(strokes[key]||strokes.Light)+'</svg>';
-export function interfaceUI(root:HTMLElement,rig:Cameras,life:AquariumLife,sound:WaterSound,getLight:()=>string,setLight:(s:string)=>void){
+export function interfaceUI(root:HTMLElement,rig:Cameras,life:AquariumLife,sound:WaterSound,getLight:()=>string,setLight:(s:string)=>void,gpu:string){
   let panel='',armed=false,thumbs:string[]=[],chosen=0,lastFollow='';
+  let fps=0,fpsOutput:HTMLOutputElement|null=null;
   const actions=['Tank','Follow','Swim in','Feed','Light','Sound','Species'];
   root.innerHTML='<header class="app-header"><div class="identity"><span class="identity-mark">'+icon('mark',31)+'</span><div><h1>Planted aquarium</h1><p>Freshwater <b>·</b> 90 × 45 × 45 cm</p></div></div><div class="status"><span class="live"><i></i> Live</span><button class="round help" data-action="info" aria-label="Controls" title="Controls">'+icon('info',22)+'</button></div></header><div id="context"></div><aside id="panel" hidden></aside><div class="bottom"><nav class="dock" aria-label="Aquarium controls">'+actions.map((a,i)=>(i===3||i===6?'<i class="divider"></i>':'')+'<button type="button" data-action="'+a+'" aria-label="'+a+'" title="'+(a==='Species'?'Species drawer':a)+'">'+icon(a,22)+'<span>'+(a==='Species'?'6 species · 57':a)+'</span></button>').join('')+'</nav><p class="hint"></p></div>';
   const drawer=root.querySelector<HTMLElement>('#panel')!,context=root.querySelector<HTMLElement>('#context')!,hint=root.querySelector<HTMLElement>('.hint')!;
@@ -41,8 +42,11 @@ export function interfaceUI(root:HTMLElement,rig:Cameras,life:AquariumLife,sound
       html+='<div class="audio-controls"><label for="volume">Water volume <output>'+Math.round(sound.volume*100)+'%</output></label><input id="volume" type="range" min="0" max="100" value="'+Math.round(sound.volume*100)+'"><button data-mute aria-pressed="'+sound.muted+'">'+icon(sound.muted?'muted':'Sound',18)+'<span>'+(sound.muted?'Unmute':'Mute')+'</span></button></div>';
     }else{
       html+='<dl class="commands"><div><dt>Orbit & zoom</dt><dd>Drag · scroll</dd></div><div><dt>Follow an animal</dt><dd>Click its body</dd></div><div><dt>Switch individual</dt><dd>← &nbsp; →</dd></div><div><dt>Feed at the pointer</dt><dd>F</dd></div><div><dt>Tap the glass</dt><dd>Click open glass</dd></div><div><dt>Swim & look</dt><dd>WASD / arrows · drag</dd></div><div><dt>Rise & sink</dt><dd>E / Q</dd></div><div><dt>Swim speed</dt><dd>Scroll</dd></div><div><dt>Swim on touch</dt><dd>Two-finger drag</dd></div><div><dt>Close / return</dt><dd>Esc</dd></div></dl>';
+      html+='<p class="graphics-status"><output data-fps>'+fps+' fps</output>'+(/iris.*xe/i.test(gpu)?' · Integrated graphics':'')+'</p>';
+      if(/iris.*xe/i.test(gpu))html+='<p class="graphics-status">Running on integrated graphics. For the full look, set your browser to High performance in Windows Settings › System › Display › Graphics.</p>';
     }
     drawer.innerHTML=html;
+    fpsOutput=drawer.querySelector('[data-fps]');if(fpsOutput)fpsOutput.title=gpu;
     const input=drawer.querySelector<HTMLInputElement>('#volume');if(input)input.oninput=()=>{sound.level(Number(input.value)/100);drawer.querySelector('output')!.textContent=input.value+'%';};
   }
   function sync(){
@@ -74,5 +78,5 @@ export function interfaceUI(root:HTMLElement,rig:Cameras,life:AquariumLife,sound
     close();if(a==='Feed'){armed=!armed;}else{armed=false;if(a==='Tank')rig.tank();if(a==='Follow')rig.followFish(life.groups[chosen][0]);if(a==='Swim in')rig.swim();}
     sync();
   });
-  sync();return {sync,armed:()=>armed,disarm:()=>{armed=false;},dismiss:close,escape:()=>{if(close())return true;if(armed){armed=false;return true;}return false;},thumbs:(t:string[])=>{thumbs=t;if(panel==='Species')renderPanel();}};
+  sync();return {sync,armed:()=>armed,disarm:()=>{armed=false;},dismiss:close,escape:()=>{if(close())return true;if(armed){armed=false;return true;}return false;},thumbs:(t:string[])=>{thumbs=t;if(panel==='Species')renderPanel();},fps:(next:number)=>{if(next===fps)return;fps=next;if(panel==='info'&&fpsOutput)fpsOutput.textContent=next+' fps';}};
 }

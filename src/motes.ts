@@ -3,7 +3,7 @@ import {random} from './shared';
 import {clock,night} from './lighting';
 import {waveSample,waveTexture,waterSwitch} from './waves';
 
-export function suspendedMatter(renderer:T.WebGLRenderer,sceneDepth:T.DepthTexture){
+export function suspendedMatter(renderer:T.WebGLRenderer,sceneDepth:T.DepthTexture,lite:boolean){
   const scene=new T.Scene();scene.background=new T.Color(0);
   const image=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false});
   const rng=random(47199),count=2000,positions=new Float32Array(count*3),seed=new Float32Array(count*2);
@@ -13,10 +13,10 @@ export function suspendedMatter(renderer:T.WebGLRenderer,sceneDepth:T.DepthTextu
   }
   const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.BufferAttribute(positions,3));
   geometry.setAttribute('grain',new T.BufferAttribute(seed,2));
-  const uniforms={sceneDepth:{value:sceneDepth},resolution:{value:new T.Vector2(1,1)},waveMap:waveTexture,clock,night,enabled:waterSwitch,pixels:{value:1080},focus:{value:10},inside:{value:0}};
+  const uniforms={sceneDepth:{value:sceneDepth},resolution:{value:new T.Vector2(1,1)},waveMap:waveTexture,clock,night,enabled:waterSwitch,pixels:{value:1080},focus:{value:10},inside:{value:0},lite:{value:Number(lite)}};
   const material=new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false,
     vertexShader:waveSample+`
-      attribute vec2 grain;uniform float clock,night,enabled,pixels,focus,inside;
+      attribute vec2 grain;uniform float clock,night,enabled,pixels,focus,inside,lite;
       varying float brightness;
       void main(){
         float k=grain.x,t=clock;vec3 p=position;
@@ -32,6 +32,7 @@ export function suspendedMatter(renderer:T.WebGLRenderer,sceneDepth:T.DepthTextu
         float coverage=min(1.,diameter*diameter/(gl_PointSize*gl_PointSize));
         float sky=smoothstep(5.,39.,p.y),beam=.52+.48*wavesAt(p.xz).a;
         brightness=enabled*(.078+.74*sky)*beam*coverage*(1.-.72*night);
+        if(lite>.5&&k>57.)brightness*=1.-smoothstep(16.,36.,-eye.z);
         if(p.y<6.6-.127*p.z||p.y>42.85)brightness=0.;
       }`,fragmentShader:`
       uniform sampler2D sceneDepth;uniform vec2 resolution;varying float brightness;void main(){
@@ -42,6 +43,7 @@ export function suspendedMatter(renderer:T.WebGLRenderer,sceneDepth:T.DepthTextu
       }`});
   const points=new T.Points(geometry,material);points.frustumCulled=false;points.renderOrder=4;scene.add(points);
   return {texture:image.texture,resize(w:number,h:number){image.setSize(w,h);uniforms.resolution.value.set(w,h);uniforms.pixels.value=h;},
+    async prepare(camera:T.Camera){renderer.setRenderTarget(image);await renderer.compileAsync(scene,camera);},
     draw(camera:T.Camera,focus:number,inside:boolean){uniforms.focus.value=focus;uniforms.inside.value=inside?1:0;renderer.setRenderTarget(image);renderer.render(scene,camera);}
   };
 }
