@@ -1,0 +1,325 @@
+{
+  "task": "p2-profile-base-iris",
+  "errors": [],
+  "failed": [],
+  "warnings": [
+    "THREE.WebGLProgram: Program Info Log: (210,91-147): warning X4122: sum of 0.996094 and -2.98545e-017 cannot be represented accurately in double precision\n(209,41-69): warning X4122: sum of 1 and -1.49272e-017 cannot be represented accurately in double precision\n(210,92-120): warning X4122: sum of 1 and -1.49272e-017 cannot be represented accurately in double precision\n(209,41-69): warning X4122: sum of 1 and -1.66644e-018 cannot be represented accurately in double precision\n(210,92-120): warning X4122: sum of 1 and -1.66644e-018 cannot be represented accurately in double precision",
+    "THREE.WebGLProgram: Program Info Log: (342,1): warning X4000: use of potentially uninitialized variable (f_reflectedPane)"
+  ],
+  "gpu": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x000046A6) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "firstFrameMs": 6545,
+  "timings": {
+    "Tank": {
+      "available": true,
+      "invalid": 0,
+      "unresolved": 6,
+      "passes": {
+        "wave field": {
+          "samples": 82,
+          "medianMs": 0.659,
+          "p95Ms": 1.15
+        },
+        "room sun shadow": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        },
+        "moving shadows": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        },
+        "scene and room": {
+          "samples": 82,
+          "medianMs": 12.065,
+          "p95Ms": 18.992
+        },
+        "tank mirrors": {
+          "samples": 82,
+          "medianMs": 1.301,
+          "p95Ms": 3.484
+        },
+        "suspended particles": {
+          "samples": 82,
+          "medianMs": 0.188,
+          "p95Ms": 0.291
+        },
+        "light shafts": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        },
+        "water and display": {
+          "samples": 81,
+          "medianMs": 2.182,
+          "p95Ms": 2.994
+        },
+        "Calm dissolve": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        }
+      }
+    },
+    "Glide": {
+      "available": true,
+      "invalid": 0,
+      "unresolved": 6,
+      "passes": {
+        "wave field": {
+          "samples": 64,
+          "medianMs": 0.64,
+          "p95Ms": 1.123
+        },
+        "room sun shadow": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        },
+        "moving shadows": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        },
+        "scene and room": {
+          "samples": 64,
+          "medianMs": 15.633,
+          "p95Ms": 25.35
+        },
+        "tank mirrors": {
+          "samples": 64,
+          "medianMs": 1.812,
+          "p95Ms": 7.766
+        },
+        "suspended particles": {
+          "samples": 64,
+          "medianMs": 0.204,
+          "p95Ms": 0.328
+        },
+        "light shafts": {
+          "samples": 64,
+          "medianMs": 0.207,
+          "p95Ms": 0.332
+        },
+        "water and display": {
+          "samples": 64,
+          "medianMs": 2.276,
+          "p95Ms": 3.133
+        },
+        "Calm dissolve": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        }
+      }
+    },
+    "Follow": {
+      "available": true,
+      "invalid": 0,
+      "unresolved": 7,
+      "passes": {
+        "wave field": {
+          "samples": 60,
+          "medianMs": 0.918,
+          "p95Ms": 1.175
+        },
+        "room sun shadow": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        },
+        "moving shadows": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        },
+        "scene and room": {
+          "samples": 60,
+          "medianMs": 15.778,
+          "p95Ms": 23.253
+        },
+        "tank mirrors": {
+          "samples": 60,
+          "medianMs": 2.758,
+          "p95Ms": 9.315
+        },
+        "suspended particles": {
+          "samples": 60,
+          "medianMs": 0.259,
+          "p95Ms": 0.396
+        },
+        "light shafts": {
+          "samples": 60,
+          "medianMs": 0.275,
+          "p95Ms": 0.379
+        },
+        "water and display": {
+          "samples": 59,
+          "medianMs": 3.032,
+          "p95Ms": 3.983
+        },
+        "Calm dissolve": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        }
+      }
+    },
+    "Room": {
+      "available": true,
+      "invalid": 0,
+      "unresolved": 9,
+      "passes": {
+        "wave field": {
+          "samples": 78,
+          "medianMs": 0.777,
+          "p95Ms": 1.611
+        },
+        "room sun shadow": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        },
+        "moving shadows": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        },
+        "scene and room": {
+          "samples": 77,
+          "medianMs": 9.17,
+          "p95Ms": 13.305
+        },
+        "tank mirrors": {
+          "samples": 77,
+          "medianMs": 2.089,
+          "p95Ms": 7.84
+        },
+        "suspended particles": {
+          "samples": 77,
+          "medianMs": 0.217,
+          "p95Ms": 0.452
+        },
+        "light shafts": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        },
+        "water and display": {
+          "samples": 77,
+          "medianMs": 2.485,
+          "p95Ms": 3.337
+        },
+        "Calm dissolve": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        }
+      }
+    },
+    "Day-lapse": {
+      "available": true,
+      "invalid": 0,
+      "unresolved": 6,
+      "passes": {
+        "wave field": {
+          "samples": 66,
+          "medianMs": 0.787,
+          "p95Ms": 1.142
+        },
+        "room sun shadow": {
+          "samples": 2,
+          "medianMs": 0.745,
+          "p95Ms": 1.816
+        },
+        "moving shadows": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        },
+        "scene and room": {
+          "samples": 66,
+          "medianMs": 15.459,
+          "p95Ms": 21.683
+        },
+        "tank mirrors": {
+          "samples": 66,
+          "medianMs": 1.734,
+          "p95Ms": 3.826
+        },
+        "suspended particles": {
+          "samples": 66,
+          "medianMs": 0.223,
+          "p95Ms": 0.381
+        },
+        "light shafts": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        },
+        "water and display": {
+          "samples": 65,
+          "medianMs": 2.732,
+          "p95Ms": 3.665
+        },
+        "Calm dissolve": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        }
+      }
+    },
+    "Calm": {
+      "available": true,
+      "invalid": 0,
+      "unresolved": 5,
+      "passes": {
+        "wave field": {
+          "samples": 51,
+          "medianMs": 0.833,
+          "p95Ms": 2.38
+        },
+        "room sun shadow": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        },
+        "moving shadows": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        },
+        "scene and room": {
+          "samples": 51,
+          "medianMs": 8.73,
+          "p95Ms": 11.805
+        },
+        "tank mirrors": {
+          "samples": 51,
+          "medianMs": 2.049,
+          "p95Ms": 4.54
+        },
+        "suspended particles": {
+          "samples": 51,
+          "medianMs": 0.217,
+          "p95Ms": 0.364
+        },
+        "light shafts": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        },
+        "water and display": {
+          "samples": 51,
+          "medianMs": 2.493,
+          "p95Ms": 3.6
+        },
+        "Calm dissolve": {
+          "samples": 31,
+          "medianMs": 0.808,
+          "p95Ms": 1.467
+        }
+      }
+    }
+  }
+}

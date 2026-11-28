@@ -1,0 +1,193 @@
+{
+  "task": "p2-capture",
+  "errors": [],
+  "failed": [],
+  "warnings": [
+    "THREE.WebGLProgram: Program Info Log: (210,91-147): warning X4122: sum of 0.996094 and -2.98545e-017 cannot be represented accurately in double precision\n(209,41-69): warning X4122: sum of 1 and -1.49272e-017 cannot be represented accurately in double precision\n(210,92-120): warning X4122: sum of 1 and -1.49272e-017 cannot be represented accurately in double precision\n(209,41-69): warning X4122: sum of 1 and -1.66644e-018 cannot be represented accurately in double precision\n(210,92-120): warning X4122: sum of 1 and -1.66644e-018 cannot be represented accurately in double precision",
+    "THREE.WebGLProgram: Program Info Log: (328,1): warning X4000: use of potentially uninitialized variable (f_reflectedPane)",
+    "THREE.WebGLProgram: Program Info Log: (328,1): warning X4000: use of potentially uninitialized variable (f_reflectedPane)"
+  ],
+  "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Laptop GPU (0x00002860) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "firstFrameMs": 15582,
+  "boxes": {
+    "front-wide": [
+      80,
+      164,
+      1840,
+      938
+    ],
+    "three-quarter": [
+      50,
+      159,
+      1863,
+      1032
+    ]
+  },
+  "nonFinite": {
+    "follow-rasbora": 0,
+    "surface-under": 0,
+    "rays-motes": 0,
+    "water-on": 0
+  },
+  "room": {
+    "room-morning": {
+      "hour": 8.5,
+      "tank": 0,
+      "moon": 0,
+      "lamp": 0,
+      "sun": 0,
+      "awake": 0,
+      "pearling": 0,
+      "weather": "clear"
+    },
+    "room-day": {
+      "hour": 13,
+      "tank": 1,
+      "moon": 0,
+      "lamp": 0,
+      "sun": 0,
+      "awake": 1,
+      "pearling": 0,
+      "weather": "clear"
+    },
+    "room-golden": {
+      "hour": 18.5,
+      "tank": 1,
+      "moon": 0,
+      "lamp": 0,
+      "sun": 0.6790676878507973,
+      "awake": 1,
+      "pearling": 1,
+      "weather": "clear"
+    },
+    "front-golden": {
+      "hour": 18.5,
+      "tank": 1,
+      "moon": 0,
+      "lamp": 0,
+      "sun": 0.6790676878507973,
+      "awake": 1,
+      "pearling": 1,
+      "weather": "clear"
+    },
+    "room-night": {
+      "hour": 23,
+      "tank": 0,
+      "moon": 1,
+      "lamp": 0.74,
+      "sun": 0,
+      "awake": 0,
+      "pearling": 0,
+      "weather": "clear"
+    },
+    "tank-glow-night": {
+      "hour": 20,
+      "tank": 1,
+      "moon": 0,
+      "lamp": 0.74,
+      "sun": 0,
+      "awake": 1,
+      "pearling": 1,
+      "weather": "clear"
+    },
+    "room-rain-dusk": {
+      "hour": 20,
+      "tank": 1,
+      "moon": 0,
+      "lamp": 0.74,
+      "sun": 0,
+      "awake": 1,
+      "pearling": 1,
+      "weather": "rain"
+    },
+    "room-rain": {
+      "hour": 16,
+      "tank": 1,
+      "moon": 0,
+      "lamp": 0,
+      "sun": 0,
+      "awake": 1,
+      "pearling": 1,
+      "weather": "rain"
+    },
+    "window-rain-close": {
+      "hour": 16,
+      "tank": 1,
+      "moon": 0,
+      "lamp": 0,
+      "sun": 0,
+      "awake": 1,
+      "pearling": 1,
+      "weather": "rain"
+    },
+    "window-night-close": {
+      "hour": 23,
+      "tank": 0,
+      "moon": 1,
+      "lamp": 0.74,
+      "sun": 0,
+      "awake": 0,
+      "pearling": 0,
+      "weather": "rain"
+    },
+    "fish-sleep": {
+      "hour": 23,
+      "tank": 0,
+      "moon": 1,
+      "lamp": 0.74,
+      "sun": 0,
+      "awake": 0,
+      "pearling": 0,
+      "weather": "clear"
+    },
+    "pearling-close": {
+      "hour": 17,
+      "tank": 1,
+      "moon": 0,
+      "lamp": 0,
+      "sun": 0.9973042419716999,
+      "awake": 1,
+      "pearling": 1,
+      "weather": "clear"
+    }
+  },
+  "proof": [
+    {
+      "range": "0–10",
+      "pixels": 1271,
+      "meanDeltaE76": 0.8656613629184068
+    },
+    {
+      "range": "10–20",
+      "pixels": 127779,
+      "meanDeltaE76": 1.5783453220904686
+    },
+    {
+      "range": "20–35",
+      "pixels": 467277,
+      "meanDeltaE76": 1.662941022289748
+    },
+    {
+      "range": ">35",
+      "pixels": 1477273,
+      "meanDeltaE76": 4.515172158552538
+    }
+  ],
+  "plants": {
+    "hardscapeIntersections": 0,
+    "paneCrossings": 0,
+    "detachedLeaves": 0,
+    "unrootedStems": 0,
+    "rosetteOverlap": 0,
+    "rosetteLeaves": 399,
+    "rosetteOverlapPct": 0,
+    "crossPlantOverlap": 0,
+    "crossPlantLeaves": 84945,
+    "crossPlantOverlapPct": 0,
+    "crossPlantPairs": 0,
+    "leaves": 84945,
+    "rejected": 24470,
+    "offenders": {}
+  },
+  "dayLapseReturnsLive": true
+}

@@ -1,0 +1,473 @@
+{
+  "task": "p2-speed-rtx",
+  "errors": [],
+  "failed": [],
+  "warnings": [
+    "THREE.WebGLProgram: Program Info Log: (210,91-147): warning X4122: sum of 0.996094 and -2.98545e-017 cannot be represented accurately in double precision\n(209,41-69): warning X4122: sum of 1 and -1.49272e-017 cannot be represented accurately in double precision\n(210,92-120): warning X4122: sum of 1 and -1.49272e-017 cannot be represented accurately in double precision\n(209,41-69): warning X4122: sum of 1 and -1.66644e-018 cannot be represented accurately in double precision\n(210,92-120): warning X4122: sum of 1 and -1.66644e-018 cannot be represented accurately in double precision",
+    "THREE.WebGLProgram: Program Info Log: (328,1): warning X4000: use of potentially uninitialized variable (f_reflectedPane)"
+  ],
+  "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Laptop GPU (0x00002860) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "firstFrameMs": 18594,
+  "adapterMatches": true,
+  "display": {
+    "viewport": [
+      1920,
+      1080
+    ],
+    "dpr": 1.5,
+    "drawingBuffer": [
+      2880,
+      1620
+    ],
+    "lite": false
+  },
+  "Tank": {
+    "frames": 2028,
+    "seconds": 15.038,
+    "medianFps": 144.93,
+    "p95Ms": 13.9,
+    "worstAfter5Ms": 14.1,
+    "cpuP95Ms": 6.8,
+    "cpuWorstMs": 11.5,
+    "firstPosition": [
+      -6.274027362013682,
+      35.32438166022454,
+      360.64990292793976
+    ],
+    "lastPosition": [
+      252.11570864815758,
+      32.24148821707325,
+      54.65637276521781
+    ],
+    "drawCalls": 222,
+    "triangles": 9070598
+  },
+  "Glide": {
+    "frames": 1952,
+    "seconds": 15.064,
+    "medianFps": 142.86,
+    "p95Ms": 13.9,
+    "worstAfter5Ms": 27.8,
+    "cpuP95Ms": 6.7,
+    "cpuWorstMs": 9.9,
+    "firstPosition": [
+      -2.7283732849331748,
+      21.711398051193786,
+      15.851578703411674
+    ],
+    "lastPosition": [
+      -13.31388561856365,
+      12.182365844124904,
+      14.392499242947268
+    ],
+    "drawCalls": 239,
+    "triangles": 10708270
+  },
+  "Follow": {
+    "frames": 2102,
+    "seconds": 15.042,
+    "medianFps": 144.93,
+    "p95Ms": 7.1,
+    "worstAfter5Ms": 20.8,
+    "cpuP95Ms": 4.4,
+    "cpuWorstMs": 7.6,
+    "firstPosition": [
+      -6.163952642491724,
+      25.839992211176828,
+      1.1300652255124206
+    ],
+    "lastPosition": [
+      -20.196929675930484,
+      27.871395110150377,
+      6.679816439763658
+    ],
+    "drawCalls": 175,
+    "triangles": 5652440
+  },
+  "Room": {
+    "frames": 2161,
+    "seconds": 15.031,
+    "medianFps": 144.93,
+    "p95Ms": 7.1,
+    "worstAfter5Ms": 13.8,
+    "cpuP95Ms": 5,
+    "cpuWorstMs": 8.8,
+    "firstPosition": [
+      -5,
+      12,
+      368
+    ],
+    "lastPosition": [
+      -5,
+      12,
+      368
+    ],
+    "drawCalls": 282,
+    "triangles": 9133955
+  },
+  "Day-lapse": {
+    "frames": 2157,
+    "seconds": 15.057,
+    "medianFps": 144.93,
+    "p95Ms": 7.1,
+    "worstAfter5Ms": 7.3,
+    "cpuP95Ms": 5.4,
+    "cpuWorstMs": 7.7,
+    "firstPosition": [
+      252.10314126717662,
+      32.221235426133504,
+      51.438364266577764
+    ],
+    "lastPosition": [
+      252.10314126717662,
+      32.221235426133504,
+      51.438364266577764
+    ],
+    "drawCalls": 227,
+    "triangles": 9070598
+  },
+  "timings": {
+    "Tank": {
+      "available": true,
+      "invalid": 0,
+      "unresolved": 5,
+      "passes": {
+        "wave field": {
+          "samples": 265,
+          "medianMs": 0.052,
+          "p95Ms": 0.245
+        },
+        "room sun shadow": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        },
+        "moving shadows": {
+          "samples": 265,
+          "medianMs": 0.474,
+          "p95Ms": 1.169
+        },
+        "scene and room": {
+          "samples": 264,
+          "medianMs": 4.102,
+          "p95Ms": 4.677
+        },
+        "tank mirrors": {
+          "samples": 264,
+          "medianMs": 1.37,
+          "p95Ms": 1.498
+        },
+        "suspended particles": {
+          "samples": 264,
+          "medianMs": 0.037,
+          "p95Ms": 0.039
+        },
+        "light shafts": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        },
+        "room ambient": {
+          "samples": 264,
+          "medianMs": 0.118,
+          "p95Ms": 0.125
+        },
+        "water and display": {
+          "samples": 264,
+          "medianMs": 0.274,
+          "p95Ms": 0.293
+        },
+        "Calm dissolve": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        }
+      }
+    },
+    "Glide": {
+      "available": true,
+      "invalid": 0,
+      "unresolved": 4,
+      "passes": {
+        "wave field": {
+          "samples": 243,
+          "medianMs": 0.054,
+          "p95Ms": 0.08
+        },
+        "room sun shadow": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        },
+        "moving shadows": {
+          "samples": 243,
+          "medianMs": 0.299,
+          "p95Ms": 0.329
+        },
+        "scene and room": {
+          "samples": 242,
+          "medianMs": 3.937,
+          "p95Ms": 4.128
+        },
+        "tank mirrors": {
+          "samples": 242,
+          "medianMs": 2.884,
+          "p95Ms": 3.057
+        },
+        "suspended particles": {
+          "samples": 242,
+          "medianMs": 0.034,
+          "p95Ms": 0.049
+        },
+        "light shafts": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        },
+        "room ambient": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        },
+        "water and display": {
+          "samples": 242,
+          "medianMs": 0.466,
+          "p95Ms": 0.495
+        },
+        "Calm dissolve": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        }
+      }
+    },
+    "Follow": {
+      "available": true,
+      "invalid": 0,
+      "unresolved": 0,
+      "passes": {
+        "wave field": {
+          "samples": 262,
+          "medianMs": 0.052,
+          "p95Ms": 0.286
+        },
+        "room sun shadow": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        },
+        "moving shadows": {
+          "samples": 262,
+          "medianMs": 0.443,
+          "p95Ms": 1.474
+        },
+        "scene and room": {
+          "samples": 262,
+          "medianMs": 3.383,
+          "p95Ms": 4.476
+        },
+        "tank mirrors": {
+          "samples": 262,
+          "medianMs": 1.543,
+          "p95Ms": 2.226
+        },
+        "suspended particles": {
+          "samples": 262,
+          "medianMs": 0.035,
+          "p95Ms": 0.051
+        },
+        "light shafts": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        },
+        "room ambient": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        },
+        "water and display": {
+          "samples": 262,
+          "medianMs": 0.509,
+          "p95Ms": 0.554
+        },
+        "Calm dissolve": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        }
+      }
+    },
+    "Room": {
+      "available": true,
+      "invalid": 0,
+      "unresolved": 7,
+      "passes": {
+        "wave field": {
+          "samples": 264,
+          "medianMs": 0.053,
+          "p95Ms": 0.23
+        },
+        "room sun shadow": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        },
+        "moving shadows": {
+          "samples": 264,
+          "medianMs": 0.157,
+          "p95Ms": 0.653
+        },
+        "scene and room": {
+          "samples": 264,
+          "medianMs": 2.62,
+          "p95Ms": 4.294
+        },
+        "tank mirrors": {
+          "samples": 264,
+          "medianMs": 1.973,
+          "p95Ms": 3.227
+        },
+        "suspended particles": {
+          "samples": 264,
+          "medianMs": 0.035,
+          "p95Ms": 0.037
+        },
+        "light shafts": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        },
+        "room ambient": {
+          "samples": 264,
+          "medianMs": 0.114,
+          "p95Ms": 0.118
+        },
+        "water and display": {
+          "samples": 264,
+          "medianMs": 0.142,
+          "p95Ms": 0.145
+        },
+        "Calm dissolve": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        }
+      }
+    },
+    "Day-lapse": {
+      "available": true,
+      "invalid": 0,
+      "unresolved": 0,
+      "passes": {
+        "wave field": {
+          "samples": 264,
+          "medianMs": 0.054,
+          "p95Ms": 0.251
+        },
+        "room sun shadow": {
+          "samples": 2,
+          "medianMs": 0.047,
+          "p95Ms": 0.048
+        },
+        "moving shadows": {
+          "samples": 264,
+          "medianMs": 0.186,
+          "p95Ms": 0.76
+        },
+        "scene and room": {
+          "samples": 264,
+          "medianMs": 4.332,
+          "p95Ms": 4.642
+        },
+        "tank mirrors": {
+          "samples": 264,
+          "medianMs": 1.415,
+          "p95Ms": 1.58
+        },
+        "suspended particles": {
+          "samples": 264,
+          "medianMs": 0.038,
+          "p95Ms": 0.039
+        },
+        "light shafts": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        },
+        "room ambient": {
+          "samples": 264,
+          "medianMs": 0.121,
+          "p95Ms": 0.134
+        },
+        "water and display": {
+          "samples": 264,
+          "medianMs": 0.285,
+          "p95Ms": 0.301
+        },
+        "Calm dissolve": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        }
+      }
+    },
+    "Calm": {
+      "available": true,
+      "invalid": 0,
+      "unresolved": 0,
+      "passes": {
+        "wave field": {
+          "samples": 168,
+          "medianMs": 0.05,
+          "p95Ms": 0.126
+        },
+        "room sun shadow": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        },
+        "moving shadows": {
+          "samples": 168,
+          "medianMs": 0.159,
+          "p95Ms": 0.69
+        },
+        "scene and room": {
+          "samples": 168,
+          "medianMs": 2.62,
+          "p95Ms": 4.936
+        },
+        "tank mirrors": {
+          "samples": 168,
+          "medianMs": 1.848,
+          "p95Ms": 3.344
+        },
+        "suspended particles": {
+          "samples": 168,
+          "medianMs": 0.035,
+          "p95Ms": 0.037
+        },
+        "light shafts": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        },
+        "room ambient": {
+          "samples": 168,
+          "medianMs": 0.114,
+          "p95Ms": 0.121
+        },
+        "water and display": {
+          "samples": 168,
+          "medianMs": 0.136,
+          "p95Ms": 0.143
+        },
+        "Calm dissolve": {
+          "samples": 95,
+          "medianMs": 0.055,
+          "p95Ms": 0.057
+        }
+      }
+    }
+  }
+}
