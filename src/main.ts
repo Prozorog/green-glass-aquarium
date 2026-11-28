@@ -44,7 +44,7 @@ async function run(){
     if(audit&&++auditTick%3===0){audit.samples++;if(rig.inside)audit.camera=Math.min(audit.camera,life.field.at(camera.position.x,camera.position.y,camera.position.z));life.inspectClearance(audit.fish);}
   }
   function draw(force=false){camera.updateMatrixWorld();life.render(camera,rig.follow);fx.draw(life.time);pipeline.draw(camera,rig.inside,rig.focusDistance,rig.ripple,force);}
-  let carry=0,last=performance.now(),latest:number[]=[];const sample:number[]=[];
+  let carry=0,last=performance.now();const sample:number[]=[];
   function reset(){const id=rig.follow?[rig.follow.kind,rig.follow.index]:null;life.reset();resetRipples();if(id)rig.follow=life.groups[id[0]][id[1]];carry=0;elapsed=0;clock.value=0;}
   function setTime(t:number){
     if(!Number.isFinite(t)||t<0)return;fixed=true;const name=mode;
@@ -75,7 +75,7 @@ async function run(){
   window.addEventListener('resize',()=>{resize();draw(true);});
   last=performance.now();renderer.setAnimationLoop((now:number)=>{
     const ms=now-last;last=now;if(fixed)return;
-    if(ms>0){sample.push(ms);if(sample.length>2400)sample.shift();latest.push(ms);if(latest.length>=180){if(latest.slice().sort((a,b)=>a-b)[90]>18.2)scape.reduceFar();latest=[];}}
+    if(ms>0){sample.push(ms);if(sample.length>2400)sample.shift();}
     carry+=Math.min(ms/1000,.16);while(carry>=1/60){step(1/60);carry-=1/60;}draw();
   });
 }

@@ -22,7 +22,7 @@ export function wet<TM extends T.MeshStandardMaterial>(mat:TM):TM {
 export function lighting(scene:T.Scene) {
   const sky=new T.HemisphereLight(0xf8fbff,0x554b38,.83);scene.add(sky);
   const led=new T.DirectionalLight(0xf5f9ff,2.75);
-  led.position.set(-20,68,22);led.target.position.set(0,5,0);scene.add(led,led.target);
+  led.position.set(-11,74,9);led.target.position.set(0,5,0);scene.add(led,led.target);
   led.castShadow=true;led.shadow.mapSize.set(2048,2048);
   Object.assign(led.shadow.camera,{left:-57,right:57,top:38,bottom:-38,near:3,far:125});
   led.shadow.bias=-.00023;led.shadow.normalBias=.035;led.shadow.radius=2.5;
@@ -30,9 +30,9 @@ export function lighting(scene:T.Scene) {
   return (n:number,e:number)=>{
     night.value=n;evening.value=e;
     led.color.set(0xf5f9ff).lerp(new T.Color(0xffb06e),e*.85).lerp(new T.Color(0x93b5f6),n);
-    led.intensity=(2.75-.74*e)*(1-.76*n);sky.intensity=(.77-.18*e)*(1-.76*n);
+    led.intensity=(3.42-.80*e)*(1-.76*n);sky.intensity=(.89-.18*e)*(1-.76*n);
     sky.color.set(0xecf0f4).lerp(new T.Color(0xa3beed),n);
-    fill.intensity=(.49+.04*e)*(1-.83*n);
+    fill.intensity=(.69+.04*e)*(1-.83*n);
   };
 }
 export function bitmapTexture(image:ImageBitmap,repeat=true){
