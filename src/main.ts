@@ -96,7 +96,9 @@ async function run(){
     life.step(dt,rig.inside?camera.position:undefined);calm.update(dt);elapsed+=dt;clock.value=waveClock.value=life.time;
     if(audit&&++auditTick%3===0){audit.samples++;if(rig.inside)audit.camera=Math.min(audit.camera,life.field.at(camera.position.x,camera.position.y,camera.position.z));life.inspectClearance(audit.fish);}
   }
+  let renderScale=1,frameAverage=16,nextScaleStep=0;
   function draw(){
+    pipeline.setScale(renderScale);
     camera.updateMatrixWorld();life.render(camera,rig.follow);fx.draw(life.time);pearlDraw();
     pipeline.draw(camera,rig.inside,rig.focusDistance,rig.ripple);calm.afterDraw(rig.reducedMotion);
   }
@@ -143,7 +145,7 @@ async function run(){
         if(o.userData.aqShown===undefined)o.userData.aqShown=o.visible;o.visible=re&&re.test(o.name||o.type)?false:o.userData.aqShown;});}}:{}),
     beginAudit:()=>{audit={camera:99,fish:species.map(()=>99),samples:0};auditTick=0;},
     endAudit:()=>{const result=audit;audit=null;return result;},
-    stats:()=>({gpu,mode:rig.mode,glide:rig.glide,lighting:day.selection,hour:day.hour,live:day.live,lapse:day.lapse,sunrise:day.sunrise,sunset:day.sunset,tankLight:day.tankMode,tankPower:day.state.tank,moon:day.state.moon,awake:day.state.awake,pearling:day.state.pearls,weather:weather.mode,rain:weather.rain,sun:day.state.sun,algae:Math.round(algae.value*100),lightBlend:[night.value,evening.value],time:life.time,elapsed,triangles:renderer.info.render.triangles,drawCalls:renderer.info.render.calls,instances:scape.counts,animals:life.animals.length,flakes:life.flakes.filter(f=>!f.gone).length,position:camera.position.toArray(),clearance:rig.inside?life.field.at(camera.position.x,camera.position.y,camera.position.z):null,fishMargins:life.animals.filter(a=>a.kind<5).map(a=>life.field.at(a.p.x,a.p.y,a.p.z)),fishPhases:life.animals.map(a=>a.phase)})
+    stats:()=>({gpu,renderScale,mode:rig.mode,glide:rig.glide,lighting:day.selection,hour:day.hour,live:day.live,lapse:day.lapse,sunrise:day.sunrise,sunset:day.sunset,tankLight:day.tankMode,tankPower:day.state.tank,moon:day.state.moon,awake:day.state.awake,pearling:day.state.pearls,weather:weather.mode,rain:weather.rain,sun:day.state.sun,algae:Math.round(algae.value*100),lightBlend:[night.value,evening.value],time:life.time,elapsed,triangles:renderer.info.render.triangles,drawCalls:renderer.info.render.calls,instances:scape.counts,animals:life.animals.length,flakes:life.flakes.filter(f=>!f.gone).length,position:camera.position.toArray(),clearance:rig.inside?life.field.at(camera.position.x,camera.position.y,camera.position.z):null,fishMargins:life.animals.filter(a=>a.kind<5).map(a=>life.field.at(a.p.x,a.p.y,a.p.z)),fishPhases:life.animals.map(a=>a.phase)})
   };
   illuminate(0,true);if(capture)rig.photo('front-wide');
   marks.built=Math.round(performance.now());
@@ -158,6 +160,13 @@ async function run(){
   window.addEventListener('resize',()=>{resize();draw();});
   last=performance.now();renderer.setAnimationLoop((now:number)=>{
     const ms=now-last;last=now;if(fixed||ms<=0)return;
+    // Lite: the scene's render scale follows the frame time, so the integrated GPU stays at three display
+    // refreshes or less (about 48 fps on a 144 Hz panel). It only steps once a second, in 6 % steps, 72–100 %.
+    if(lite&&!capture){
+      frameAverage+=(Math.min(ms,80)-frameAverage)*.08;
+      if(now>nextScaleStep){nextScaleStep=now+1000;
+        if(frameAverage>21.2)renderScale=Math.max(.72,renderScale-.06);else if(frameAverage<15.2)renderScale=Math.min(1,renderScale+.06);}
+    }
     const began=performance.now();timers.frame();step(Math.min(ms/1000,.05),ms/1000);draw();
     const index=sampleCount++%samples.length;samples[index]=ms;cpuSamples[index]=performance.now()-began;
     fpsMs+=ms;fpsFrames++;

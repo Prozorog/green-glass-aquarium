@@ -105,9 +105,17 @@ export function optics(renderer:T.WebGLRenderer,scene:T.Scene,house:Housing,lite
   const air=aboveWater(renderer,scene,lite);
   const screen=new T.Vector2();
   let mirrorFrame=0,airFrame=0;
+  // The scene can render below the display size; the display pass scales it up with its edge filter.
+  // Lite uses this while the camera travels (Glide, Follow), where a slightly softer image is not noticed.
+  let scale=1;
+  function setScale(next:number){if(next===scale)return;scale=next;sizeScene();}
+  function sizeScene(){
+    const w=Math.max(1,Math.round(screen.x*scale)),h=Math.max(1,Math.round(screen.y*scale));
+    main.setSize(w,h);motes.resize(w,h);fx.uniforms.px.value.set(1/w,1/h);
+  }
   function resize(w:number,h:number,dpr:number){
     renderer.setPixelRatio(dpr);renderer.setSize(w,h,false);renderer.getDrawingBufferSize(screen);
-    main.setSize(screen.x,screen.y);motes.resize(screen.x,screen.y);fx.uniforms.px.value.set(1/screen.x,1/screen.y);
+    sizeScene();
     shaftTarget?.setSize(Math.max(1,Math.round(screen.x/3)),Math.max(1,Math.round(screen.y/3)));
   }
   async function prepare(camera:T.PerspectiveCamera){
@@ -143,7 +151,10 @@ export function optics(renderer:T.WebGLRenderer,scene:T.Scene,house:Housing,lite
       house.mirrorHidden.forEach((o,i)=>{o.visible=shown[i];});
       timers.end();
     }
-    if(waterSwitch.value>.5&&airFrame++%(lite?3:1)===0)timers.run('air capture',air.update);
+    if(waterSwitch.value>.5&&airFrame++%(lite?2:1)===0){
+      const u=roomUniforms,key=[night.value,evening.value,u.tankPower.value,u.roomDark.value,u.roomCloud.value,u.roomRain.value,u.roomWarm.value,u.sunStrength.value,algae.value].map(v=>Math.round(v*60)).join();
+      timers.run('air capture',()=>air.update(key));
+    }
     timers.run('suspended particles',()=>motes.draw(camera,focus,inside));
     const matrix=fx.uniforms.worldClip.value.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
     const rect=tankScreen.value;rect.set(0,0,1,1);
@@ -179,9 +190,9 @@ export function optics(renderer:T.WebGLRenderer,scene:T.Scene,house:Housing,lite
     });}finally{fx.uniforms.proof.value=0;fx.uniforms.enableVolume.value=original;}
   }
   function nonFinitePixels(){
-    const data=new Uint16Array(screen.x*screen.y*4);renderer.readRenderTargetPixels(main,0,0,screen.x,screen.y,data);
+    const data=new Uint16Array(main.width*main.height*4);renderer.readRenderTargetPixels(main,0,0,main.width,main.height,data);
     let bad=0;for(let i=0;i<data.length;i+=4){if((data[i]&0x7c00)===0x7c00||(data[i+1]&0x7c00)===0x7c00||(data[i+2]&0x7c00)===0x7c00)bad++;}
     return bad;
   }
-  return {draw,prepare,resize,waterProof,nonFinitePixels};
+  return {draw,prepare,resize,setScale,waterProof,nonFinitePixels};
 }

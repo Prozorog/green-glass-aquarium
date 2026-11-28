@@ -25,14 +25,17 @@ export function aboveWater(renderer:T.WebGLRenderer,scene:T.Scene,lite:boolean){
   const cube=new T.CubeCamera(.4,3000,target);
   cube.position.copy(airUniforms.airCenter.value);cube.updateMatrixWorld(true);
   for(const child of cube.children)child.layers.set(airLayer);
-  let face=0;
+  let face=0,pending=6,lastKey='';
   return {
     prepare(){
       cube.update(renderer,scene);cube.updateMatrixWorld(true);
       airUniforms.airCube.value=target.texture;airUniforms.airReady.value=1;
     },
-    // One face per call keeps the cost of the capture small and spreads it over six frames.
-    update(){
+    // Nothing above the water moves, so the capture is redrawn only when the light changes: then one face per
+    // call, spread over six frames. key: a coarse summary of the lighting state.
+    update(key:string){
+      if(key!==lastKey){lastKey=key;pending=6;}
+      if(pending<=0)return;pending--;
       const previous=renderer.getRenderTarget();
       renderer.setRenderTarget(target,face);renderer.render(scene,cube.children[face] as T.PerspectiveCamera);
       renderer.setRenderTarget(previous);face=(face+1)%6;
