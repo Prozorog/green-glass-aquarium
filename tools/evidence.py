@@ -58,7 +58,7 @@ def wide(report_file="wide.json", look_file="look.json"):
     labels.text((9,6), "Recording reference  /  00:00", fill="#34432c")
     labels.text((ref.width+15,6), "Procedural aquarium  /  front", fill="#34432c")
     out.paste(ref,(0,25));out.paste(local,(ref.width+6,25))
-    out.save(qa/"compare-front.png")
+    out.save(qa/("p2-compare-front.png" if look_file=="p2-look.json" else "compare-front.png"))
     thumb(front,1100).save(work/"wide-preview.jpg",quality=92)
 
 def full():
@@ -195,8 +195,121 @@ def phase12_pacing():
             draw.text((645,y),f'{data["medianFps"]:.1f} fps | P95 {values[0]:.1f} ms | worst {values[1]:.1f} ms',fill="#22301e")
     image.save(qa/"crops/p12-08-frame-pacing.png")
 
+def phase2():
+    crops = qa / "crops"
+    def panels(name, frames, cols=2):
+        images = [(label, rgb(file).crop(box)) for label, file, box in frames]
+        montage(images, cols).save(crops / ("p2-" + name + ".png"), compress_level=4)
+
+    hours = ["0700", "1000", "1300", "1700", "1930", "2300"]
+    day = Image.new("RGB", (1920 * len(hours), 1080))
+    for i, hour in enumerate(hours):
+        shot = rgb(work / ("p2-day-" + hour + ".png"))
+        if shot.size != (1920, 1080):
+            raise ValueError("Expected a native 1920 by 1080 day-lapse frame")
+        day.paste(shot, (1920 * i, 0))
+    day.save(stills / "daylapse-strip.png", compress_level=4)
+    panels("02-time", [(f"{h[:2]}:{h[2:]}", work / ("p2-day-" + h + ".png"), (588, 133, 1328, 690)) for h in hours], 3)
+    montage([(f"Algae {amount}%", thumb(rgb(work / f"p2-algae-{amount}.png"), 640)) for amount in (0, 35, 100)], 3).save(
+        stills / "algae-0-35-100.png", compress_level=4)
+
+    comparisons = [
+        ("Front wide", qa/"p12-stills/front-wide.png", stills/"front-wide.png"),
+        ("Orbit 45 deg / 25 deg", work/"p12-orbit-045-25.png", work/"p2-orbit-045-25.png"),
+        ("Rear", qa/"p12-stills/orbit-back.png", stills/"orbit-back.png"),
+    ]
+    listing = [(f"{version}   {label}", thumb(rgb(path), 920))
+        for label, old, new in comparisons for version, path in (("1.2", old), ("2", new))]
+    montage(listing, 2).save(qa / "before-after-2.png", compress_level=4)
+
+    panels("01-room", [
+        ("Rain at 20:00", stills / "room-rain-dusk.png", (125, 148, 1875, 1068)),
+        ("25-degree orbit", stills / "room-day.png", (100, 126, 1850, 1046)),
+    ], 1)
+    panels("03-golden", [
+        ("Golden 18:30", stills / "room-golden.png", (248, 273, 1840, 1049)),
+    ], 1)
+    panels("03-moving-sun", [
+        (f"{h[:2]}:{h[2:]}", work / ("p2-golden-" + h + ".png"), (1080, 580, 1880, 1010))
+        for h in ("1724", "1728", "1732")
+    ], 3)
+    panels("04-night", [
+        ("Tank fully lit at 20:00", stills / "tank-glow-night.png", (595, 153, 1551, 1053)),
+        ("Moonlight at 23:00", stills / "room-night.png", (426, 152, 1382, 1052)),
+    ])
+    panels("05-rain", [
+        ("Day rain and moving beads", stills / "window-rain-close.png", (290, 250, 1050, 851)),
+        ("Warm windows behind rain at night", stills / "window-night-close.png", (290, 250, 1050, 851)),
+    ])
+    panels("06-rest", [
+        ("Resting cardinals", stills / "fish-sleep.png", (580, 272, 1350, 779)),
+        ("Night corydoras", work / "p2-cory-night.png", (580, 272, 1350, 779)),
+        ("Resting rasbora", work / "p2-rasbora-sleep.png", (580, 272, 1350, 779)),
+        ("Day rasbora", work / "p2-rasbora-awake.png", (580, 272, 1350, 779)),
+    ])
+    panels("07-pearling", [("Afternoon bubbles", stills / "pearling-close.png", (378, 256, 1548, 1008))], 1)
+    panels("08-tank", [
+        ("1.2", qa/"p12-stills/front-wide.png", (335, 160, 1585, 926)),
+        ("2 at 13:00 clear", stills/"front-wide.png", (335, 160, 1585, 926)),
+    ], 1)
+    panels("09-catfish", [("Glass catfish", work/"p2-glass-catfish.png", (548, 302, 1372, 780))], 1)
+    panels("09-cross-plant", [("Fine and broad leaves", work/"p2-inside-08.png", (1090, 310, 1760, 908))], 1)
+    panels("09-whorls", [("Limnophila tips", work/"p2-inside-06.png", (404, 131, 1364, 731))], 1)
+    panels("09-grazing", [("Pane at yaw 315 / pitch 35", work/"p2-grazing-pane.png", (698, 405, 1500, 1004))], 1)
+    panels("09-underside", [("Top of the underside mirror", work/"p2-inside-07.png", (298, 0, 1622, 420))], 1)
+
+    clips = [rgb(work / f"p2-caustics-{i}.png") for i in range(3)]
+    differences = {}
+    light = []
+    for label, box in [("wood", (1168, 571, 1394, 741)), ("soil", (805, 879, 1031, 953))]:
+        section = [im.crop(box) for im in clips]
+        light.extend([(f"{label}   {2 + i * .3:.1f} s", im) for i, im in enumerate(section)])
+        differences[label] = []
+        for i in range(2):
+            delta = ImageChops.difference(section[i], section[i + 1])
+            gray = delta.convert("L")
+            differences[label].append({
+                "meanRgbAbsolute": [round(n, 3) for n in ImageStat.Stat(delta).mean],
+                "fractionDeltaLumaOver2": round(sum(gray.histogram()[3:]) / (gray.width * gray.height), 4),
+            })
+            light.append((f"delta {i + 1}-{i + 2} (6x)", delta.point(lambda x: min(255, x * 6))))
+    montage(light, 5).save(crops/"p2-09-caustics.png")
+    (qa / "p2-caustic-diff.json").write_text(json.dumps(differences, indent=2))
+
+def phase2_pacing():
+    rows = [(name, json.loads((qa / f"p2-speed-{suffix}.json").read_text(encoding="utf-8")))
+        for name, suffix in [("Iris Xe", "iris"), ("RTX 4070 Laptop", "rtx")]]
+    im = Image.new("RGB", (1000, 505), "#ebeae0")
+    draw = ImageDraw.Draw(im)
+    for index, (gpu, report) in enumerate(rows):
+        y = 19 + index * 244
+        draw.text((18, y), gpu, fill="#1d2a1a")
+        for i, view in enumerate(("Tank", "Glide", "Follow", "Room", "Day-lapse")):
+            top = y + 30 + 39 * i
+            draw.text((18, top), view, fill="#273425")
+            data = report.get(view)
+            if not data:
+                draw.text((116, top), "No timing window", fill="#8d4a35")
+                continue
+            for j, (ms, color) in enumerate(((data["p95Ms"], "#537450"), (data["worstAfter5Ms"], "#ad714f"))):
+                draw.rectangle((115, top + j*12, 115 + min(558, round(ms * 7.5)), top + j*12+8), fill=color)
+            summary = f'{data["medianFps"]:.1f} fps   P95 {data["p95Ms"]:.1f} ms   worst {data["worstAfter5Ms"]:.1f} ms'
+            draw.text((705, top), summary, fill="#273425")
+    im.save(qa / "crops/p2-10-pacing.png")
+
+def phase2_details():
+    for name, box in [
+        ("glass-catfish-aquarium", (594, 245, 1348, 828)),
+        ("ceiling-night", (413, 0, 1518, 472)),
+    ]:
+        rgb(work / ("p2-" + name + ".png")).crop(box).save(qa / "crops" / ("p2-" + name + ".png"))
+
 if sys.argv[-1]=="wide": wide()
 elif sys.argv[-1]=="p12-wide": wide(sys.argv[1] if len(sys.argv)>2 else "p12-capture.json","p12-look.json")
+elif sys.argv[-1]=="p2-wide": wide(sys.argv[1] if len(sys.argv)>2 else "p2-wide.json","p2-look.json")
+elif sys.argv[-1]=="p2": phase2()
+elif sys.argv[-1]=="p2-pacing": phase2_pacing()
+elif sys.argv[-1]=="p2-details": phase2_details()
 elif sys.argv[-1]=="p12": phase12()
 elif sys.argv[-1]=="p12-pacing": phase12_pacing()
 elif sys.argv[-1]=="preview": water_preview()

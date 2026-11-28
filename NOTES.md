@@ -1,5 +1,155 @@
 # Green Glass
 
+## 2
+
+**Done with gaps.**
+
+The original tank and cabinet sit beside a tall steel bay window in **Rain over the City**. Slate roofs, wet roof seams, soft foliage silhouettes and rows of lit windows sit on three parallax layers. A turned linen sofa, a throw, a travertine table with a steaming mug and an open book, an oak shelf, and a paper lantern frame the Room camera. The room geometry, surface textures, rain and skyline are drawn in code at runtime. [Rain at 20:00](http://localhost:4101/?view=room&time=20%3A00&weather=rain) · [Native rainy still](stills/room-rain-dusk.png) · [Matched 1.2 and 2 views](qa/before-after-2.png)
+
+The paper shade provides a warm pool on the wood and a grazing reflection in the bay. Its radial depth map bakes from the room furniture during startup. Wide exterior views add contact shadows estimated from scene depth. Stone pores, glazed pottery, grain and cloth fibres use procedural surface detail. The sofa and camera were repositioned to expose the window corner, the mug and the table in the same shot. [Room and overview crops](qa/crops/p2-01-room.png)
+
+### Time, light and controls
+
+- Live follows the computer clock. Solar altitude uses the date and a model latitude of 40° N. Manual time maps the same seasonal curve to keep the 18:30 Golden preset near sunset throughout the year. The wall clock keeps showing the computer time. [Morning](stills/room-morning.png) · [Golden](stills/room-golden.png) · [Day-lapse strip](stills/daylapse-strip.png)
+- Time contains Live, the time slider, Day-lapse, weather, tank light, floor lamp brightness and Algae. The tank timer dims through moonlight and offers a one-hour light override when opened while the tank is sleeping. Day-lapse advances 24 hours in 120 seconds and returns to Live. [Moonlight](stills/room-night.png) · [Tank lit at 20:00](stills/tank-glow-night.png)
+- Procedural audio includes the pump, outflow, distant city, rain, train and an optional electric-piano loop. Sound preferences survive reload. Calm or F starts the moving shots. Input restores the interface, and Shift+F feeds at the pointer. Calm dissolves while the incoming camera moves, using a gently reprojected frame from the outgoing shot.
+- The capture API still accepts numeric simulation seconds via `__aq.setTime()`. It also accepts clock strings such as `__aq.setTime('20:00')` and `__aq.setWeather('rain')`. The archived 1.2 stills are under `qa/p12-stills/`. The repeated compositions use 13:00 clear, including the old still called `night.png`.
+
+### Build and errors
+
+`heavy npm run build` and `heavy npx tsc --noEmit` passed. The 60.034-second Chrome interaction check recorded **0 console errors and 0 failed requests**. It exercised all views, Calm by button and key, Day-lapse, all four weather choices, time presets, tank and lamp controls, Algae, feeding, and sound preferences with the browser's system reduced-motion preference enabled. The separate capture advanced a complete Day-lapse and confirmed its return to Live. Four aquarium HDR readbacks reported zero non-finite pixels. Vite reported the bundle-size warning. [Interaction log](qa/p2-live.json) · [Capture and audit readings](qa/p2-capture.json)
+
+### Speed on both GPUs
+
+Each view ran for 15 seconds in Chrome at 1920 × 1080 CSS pixels. Iris Xe used a 1920 × 1080 drawing buffer and the RTX used 2880 × 1620. Both final performance runs recorded zero console errors and failed requests. Ambient occlusion and the underwater light shafts use the same texture sampler on Lite because their camera-distance ranges are disjoint. [Iris Xe run](qa/p2-speed-iris.json) · [RTX run](qa/p2-speed-rtx.json) · [Frame pacing](qa/crops/p2-10-pacing.png)
+
+| Adapter | View | Median FPS | P95 frame time | Worst frame after 5 s | Worst main-thread frame work |
+|---|---|---:|---:|---:|---:|
+| Intel Iris Xe | Tank | 48.08 | 27.9 ms | 173.6 ms | 8.3 ms |
+| Intel Iris Xe | Glide | 47.85 | 27.9 ms | 34.7 ms | 6.2 ms |
+| Intel Iris Xe | Follow | 48.08 | 21.2 ms | 28.1 ms | 5.7 ms |
+| Intel Iris Xe | Room | 71.94 | 20.9 ms | 21.2 ms | 8.3 ms |
+| Intel Iris Xe | Day-lapse | 48.08 | 21.2 ms | 28.0 ms | 6.5 ms |
+| RTX 4070 Laptop | Tank | 144.93 | 13.9 ms | 14.1 ms | 11.5 ms |
+| RTX 4070 Laptop | Glide | 142.86 | 13.9 ms | 27.8 ms | 9.9 ms |
+| RTX 4070 Laptop | Follow | 144.93 | 7.1 ms | 20.8 ms | 7.6 ms |
+| RTX 4070 Laptop | Room | 144.93 | 7.1 ms | 13.8 ms | 8.8 ms |
+| RTX 4070 Laptop | Day-lapse | 144.93 | 7.1 ms | 7.3 ms | 7.7 ms |
+
+The RTX met the 60 fps median target across all five views. On Iris Xe, Room met the frame-time targets at 71.94 fps and 20.9 ms P95. The other four views were below the 50 fps median target. Tank and Glide exceeded 25 ms at P95, and the Iris Tank run included a 173.6 ms frame after the first five seconds. The 8 ms main-thread work target was exceeded on Tank and Room on Iris Xe and on Tank, Glide and Room on the RTX.
+
+### Per-pass GPU time
+
+The tables show median milliseconds from `EXT_disjoint_timer_query_webgl2`. An em dash marks a pass that was idle in the sampled window. The Iris Glide scene pass went from 15.633 ms on the first Phase 2 profile to 12.483 ms here. It remains the largest pass in that view. [First Iris profile](qa/p2-profile-base-iris.json)
+
+#### Intel Iris Xe
+
+| Pass | Tank | Glide | Follow | Room | Day-lapse | Calm |
+|---|---:|---:|---:|---:|---:|---:|
+| wave field | 0.617 | 0.623 | 0.663 | 0.726 | 0.642 | 0.781 |
+| room sun shadow | — | — | — | — | 0.662 | — |
+| moving shadows | — | — | — | — | — | — |
+| scene and room | 9.676 | 12.483 | 9.379 | 7.484 | 10.742 | 8.357 |
+| tank mirrors | 1.453 | 1.182 | 2.070 | 1.931 | 1.458 | 1.826 |
+| suspended particles | 0.181 | 0.178 | 0.183 | 0.171 | 0.178 | 0.176 |
+| light shafts | — | 0.170 | 0.177 | — | — | — |
+| room ambient | 0.208 | — | — | 0.192 | 0.205 | 0.212 |
+| water and display | 2.063 | 2.179 | 2.250 | 1.524 | 2.183 | 2.003 |
+| Calm dissolve | — | — | — | — | — | 0.802 |
+
+#### RTX 4070 Laptop
+
+| Pass | Tank | Glide | Follow | Room | Day-lapse | Calm |
+|---|---:|---:|---:|---:|---:|---:|
+| wave field | 0.052 | 0.054 | 0.052 | 0.053 | 0.054 | 0.050 |
+| room sun shadow | — | — | — | — | 0.047 | — |
+| moving shadows | 0.474 | 0.299 | 0.443 | 0.157 | 0.186 | 0.159 |
+| scene and room | 4.102 | 3.937 | 3.383 | 2.620 | 4.332 | 2.620 |
+| tank mirrors | 1.370 | 2.884 | 1.543 | 1.973 | 1.415 | 1.848 |
+| suspended particles | 0.037 | 0.034 | 0.035 | 0.035 | 0.038 | 0.035 |
+| light shafts | — | — | — | — | — | — |
+| room ambient | 0.118 | — | — | 0.114 | 0.121 | 0.114 |
+| water and display | 0.274 | 0.466 | 0.509 | 0.142 | 0.285 | 0.136 |
+| Calm dissolve | — | — | — | — | — | 0.055 |
+
+### Wide-shot metrics v1.1
+
+Both photographs passed at 13:00 clear. Moving the shelf to the right restored the neutral midwater background in the three-quarter view. The front luminance standard deviation rose from 0.1587 in 1.2 to 0.1671. [Measurements](qa/p2-look.json) · [Reference comparison](qa/p2-compare-front.png)
+
+| Metric | Target | Front | Three-quarter |
+|---|---:|---:|---:|
+| Green share | 0.22–0.38 | 0.3031 | 0.3124 |
+| Open water share | 0.18–0.42 | 0.2805 | 0.1898 |
+| Dark share | 0.21–0.37 | 0.2488 | 0.3347 |
+| Mean luminance | 0.26–0.4 | 0.3284 | 0.2915 |
+| Luminance SD | 0.16–0.23 | 0.1671 | 0.1797 |
+| Green hue | 86–110 | 91.0345 | 90.7895 |
+| Green saturation | 0.48–0.74 | 0.6382 | 0.6503 |
+| Green value | 0.35–0.53 | 0.4745 | 0.4627 |
+| Mean Laplacian | 0.055–0.1 | 0.0673 | 0.0850 |
+| Speckle | 0–0.022 | 0.0098 | 0.0201 |
+| Water tint, red minus blue | -4–18 | 7 | 7 |
+
+### Water proof
+
+The four bins account for all 2,073,600 pixels. Mean ΔE76 increases with path length and meets every 1.2 bound. [Proof readbacks](qa/p2-capture.json)
+
+| Water path (cm) | Pixels | Mean ΔE76 | Target |
+|---|---:|---:|---:|
+| 0–10 | 1,271 | 0.866 | ≤1.5 |
+| 10–20 | 127,779 | 1.578 | 0.8–3.5 |
+| 20–35 | 467,277 | 1.663 | 1.5–5.5 |
+| >35 | 1,477,273 | 4.515 | 2.5–9 |
+
+### Plant audit
+
+The worker bends or rejects candidates that cross differently rooted leaf surfaces, then scans the accepted layout again. It samples the procedural leaf masks along the triangle contact and keeps separate traces for the blades of moss tufts and carpet runners. The carpet is one connected planting in the audit. The figures cover retained leaf surfaces at rest. [Plant measurements](qa/p2-capture.json) · [Close-up](qa/crops/p2-09-cross-plant.png)
+
+| Check | Result | Target |
+|---|---:|---:|
+| Wood and rock intersections | 0 | 0 |
+| Glass and water-surface crossings | 0 | 0 |
+| Leaves more than 2 mm from their node or crown | 0 | 0 |
+| Unrooted stems | 0 | 0 |
+| Same-rosette overlap over 3 mm | 0 of 399 (0%) | ≤1% |
+| Cross-plant overlap over 3 mm | 0 of 84,945 (0%) | ≤1% |
+
+### Visual checks
+
+| Check | Answer | Evidence |
+|---|---|---|
+| Room and wide orbit feel like an inhabited apartment at a glance | No. The composition and local shadows are closer to the chosen image. The furniture and city still read as a real-time render. | [Room and overhead orbit](qa/crops/p2-01-room.png) |
+| The six times read at a glance | No. The two unlit morning frames are hard to tell apart. | [Day-lapse crop](qa/crops/p2-02-time.png) |
+| Golden-hour window and mullion shadows are clear and move smoothly | No. The sun patch moves across the floor and a diagonal frame shadow falls on the wall. The full mullion pattern is faint. | [Golden hour](qa/crops/p2-03-golden.png) · [Moving light](qa/crops/p2-03-moving-sun.png) |
+| Lit tank, room glow, ceiling shimmer and city windows at night | Yes. The shelf and floor near the lantern have a separate warm pool. | [Night](qa/crops/p2-04-night.png) · [Ceiling](qa/crops/p2-ceiling-night.png) |
+| Beads and rivulets show refraction and rain softens the room light | Yes. | [Rain on the bay](qa/crops/p2-05-rain.png) |
+| Cardinals and rasboras rest, corydoras forage and the schools wake on schedule | Yes. | [Fish at night and day](qa/crops/p2-06-rest.png) |
+| Afternoon pearling is visible | Yes. The small beads show best on the close carpet. | [Pearling](qa/crops/p2-07-pearling.png) |
+| The 13:00 front preserves the appearance of the 1.2 tank | Yes. | [Matched front crops](qa/crops/p2-08-tank.png) |
+| All remaining 1.2 visual defects are gone | No. Grazing panes and soil caustics still need work. | [Grazing pane](qa/crops/p2-09-grazing.png) · [Caustics](qa/crops/p2-09-caustics.png) |
+| Iris Xe is smooth in every view | No. See the measured view timings. | [Frame pacing](qa/crops/p2-10-pacing.png) |
+
+### 1.2 follow-ups
+
+1. Iris Xe. Moving shadows, light shafts and mirror updates are budgeted separately on Lite. See the speed and pass tables for the remaining misses.
+2. Glass catfish. Ribs are thinner and translucent. The body picks up the background and keeps a faint contour. [Side study](qa/crops/p2-09-catfish-study.png) · [Aquarium close-up](qa/crops/p2-glass-catfish-aquarium.png)
+3. Cross-plant fronds. The placement audit checks contacts over 3 mm between distinct roots. [Fine and broad leaves](qa/crops/p2-09-cross-plant.png)
+4. Limnophila. Whorl counts, angle, curl and lengths vary by node and stem. [Whorl tips](qa/crops/p2-09-whorls.png)
+5. Grazing glass. Fresnel and total internal reflection favor one view. Secondary outlines still show at the oblique corner. [Oblique pane](qa/crops/p2-09-grazing.png)
+6. Underside mirror. The reflection fades by view angle and fades into an edge band near the seam. [Underside crop](qa/crops/p2-09-underside.png)
+7. Caustics. Wood highlights move. Soil highlights are still too subtle to see at a glance. [Motion samples](qa/crops/p2-09-caustics.png)
+8. Front contrast. See the 13:00 luminance standard deviation and V1.1 pass in the wide-shot table.
+
+### Doubtful spots
+
+- The room still has computer-rendered fabric and a simplified skyline. [Rain over the City at 20:00](stills/room-rain-dusk.png)
+- The morning lighting states at 07:00 and 10:00 look close in a front crop. [Day-lapse](qa/crops/p2-02-time.png)
+- The golden wall shows a diagonal frame shadow. The individual mullions are faint. [Golden hour](qa/crops/p2-03-golden.png)
+- The grazing glass still shows a secondary outline at the corner. [Grazing crop](qa/crops/p2-09-grazing.png)
+- Soil caustics remain subtle. [Motion differences](qa/crops/p2-09-caustics.png)
+- The initial frame took 13.27 seconds on Iris Xe and 18.59 seconds on the RTX in the final performance runs. These times include preparing the procedural assets and warming the shaders. [Iris Xe run](qa/p2-speed-iris.json) · [RTX run](qa/p2-speed-rtx.json)
+- The Iris Xe Tank run had a 173.6 ms frame and four views missed the median FPS target. [Frame pacing](qa/crops/p2-10-pacing.png)
+
 ## 1.2
 
 **Done with gaps.** The Tank view orbits all the way around the cabinet, pans with a right drag or two fingers, and zooms out to the room. The rear now has two hoses, a floor canister, and routed power cables. Light › Algae starts at 35%. The slider controls glass spots and film, mineral deposits, algae on the wood, plant ageing, detritus, and equipment staining. [Live tank](http://localhost:4101/) · [Rear view](stills/orbit-back.png) · [Algae at 0, 35, and 100](stills/algae-0-35-100.png)
