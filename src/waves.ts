@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {clock} from './lighting';
+export const clock={value:0},night={value:0},evening={value:0};
 
 export const waterSwitch={value:1},inAquarium={value:0};
 export const waveTexture:{value:T.Texture|null}={value:null};

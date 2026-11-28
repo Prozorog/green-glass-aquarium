@@ -78,7 +78,9 @@ export class Cameras{
     }
     let cfov=this.mode==='Tank'?10.4:this.mode==='Follow'?38:61;
     if(this.still==='carpet-close')cfov=33;
-    if(this.still==='school-inside')cfov=54;
+    if(this.still==='school-inside')cfov=56;
+    if(this.still==='surface-under')cfov=77;
+    if(this.still==='rays-motes')cfov=65;
     if(Math.abs(c.fov-cfov)>.02){c.fov=snap?cfov:T.MathUtils.damp(c.fov,cfov,8,dt);c.updateProjectionMatrix();}
     if(this.still==='carpet-close'){
       const bottom=this.life.groups[4].filter(a=>a.p.y<floorY(a.p.x,a.p.z)+3);
@@ -104,7 +106,9 @@ export class Cameras{
       this.safeMove(pos,snap);this.look.lerp(target,snap?1:1-Math.exp(-dt*7.5));c.lookAt(this.look);this.focusDistance=c.position.distanceTo(this.look);return;
     }
     if(this.still){
-      if(this.still==='school-inside'){this.life.school(0,this.life.time,target);to.copy(target).add(vec(-5.1,.90,13.6));}
+      if(this.still==='school-inside'){this.life.school(0,this.life.time,target);to.copy(target).add(vec(-12.6,1.2,11.9));}
+      else if(this.still==='surface-under'){to.set(-6.2,31.4,12.6);target.set(.2,41.4,-1.4);}
+      else if(this.still==='rays-motes'){to.set(1.8,18.4,14.3);target.set(-20.1,17.7,-.8);}
       else{target.set(-17.4,13.7,3.2);to.set(-14,15.8,12.5);}
       this.safeMove(to,true);this.look.copy(target);c.lookAt(this.look);this.focusDistance=c.position.distanceTo(target);return;
     }
@@ -126,8 +130,8 @@ export class Cameras{
   }
   photo(name:string){
     this.still=null;this.entering=0;
-    if(['front-wide','three-quarter','feed-frenzy','night'].includes(name)){
-      this.yaw=name==='three-quarter'?-.483:0;this.pitch=name==='three-quarter'?.105:.013;this.zoom=name==='three-quarter'?1.015:1;this.tank(true);
+    if(['front-wide','three-quarter','side-glass','feed-frenzy','night'].includes(name)){
+      this.yaw=name==='side-glass'?-.873:name==='three-quarter'?-.483:0;this.pitch=name==='side-glass'?.14:name==='three-quarter'?.105:.013;this.zoom=name==='three-quarter'?1.015:1;this.tank(true);
     }else if(name==='follow-rasbora'||name==='moss-shrimp')this.followFish(this.life.groups[name==='moss-shrimp'?5:1][0],true);
     else if(name==='glide'){this.swim(true);this.setGlide(true);this.update(0,true);}
     else{this.swim(true);this.still=name;this.update(0,true);}

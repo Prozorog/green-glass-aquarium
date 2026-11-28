@@ -46,6 +46,15 @@ async function run(){
     }
     await at(0);await photo('feed-frenzy');await at(3);await shot('stills/feed-frenzy.png');
     for(const id of ids){await view('Follow',id);await shot('qa/.work/follow-'+id+'.png');}
+  }else if(task==='water'){
+    await open('?capture=1');out.nonFinite={};
+    for(const [name,t] of [['surface-under',3.2],['side-glass',2],['rays-motes',4.8],['water-off',4],['water-on',4]]){
+      await at(0);await photo(name);await at(t);await shot('stills/'+name+'.png');
+      if(['surface-under','rays-motes','water-on'].includes(name))out.nonFinite[name]=await page.evaluate(()=>window.__aq.nonFinitePixels());
+    }
+    out.proof=await page.evaluate(()=>window.__aq.waterProof());
+    await view('Follow','harlequin-rasbora');await at(6);await shot('qa/.work/p11-follow-inside.png');
+    out.nonFinite.follow=await page.evaluate(()=>window.__aq.nonFinitePixels());console.log(JSON.stringify({proof:out.proof,nonFinite:out.nonFinite}));
   }else if(task==='sheets'){
     await page.setViewportSize({width:1200,height:800});await open('?studio=fish&sheet=1',true);
     for(const id of ids)await page.locator('[data-species="'+id+'"]').screenshot({path:'qa/fish/'+id+'.png'});
@@ -75,7 +84,7 @@ async function run(){
       out[label]={frames:values.length,medianFps:+(1000/median).toFixed(2),p95Ms:+p95.toFixed(2),frame:await stats()};console.log(label,out[label].medianFps,p95);
     }
     await speed('Tank');
-    if(task==='speed'){await view('Glide');await page.waitForTimeout(800);await speed('Glide');return;}
+    if(task==='speed'){await view('Glide');await page.waitForTimeout(800);await speed('Glide');await view('Follow','harlequin-rasbora');await page.waitForTimeout(750);await speed('Follow');return;}
     await btn('Controls').click();await page.keyboard.press('Escape');
     await btn('Feed').click();await page.mouse.click(955,243);await page.keyboard.press('f');await page.mouse.click(605,325);
     await btn('Species').click();await page.locator('[data-species="1"]').click();await page.waitForTimeout(1400);
