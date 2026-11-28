@@ -9,12 +9,13 @@ function leafGeometry(kind:LeafKind){
   function blade(origin:T.Vector3,ang:number,lean:number,width:number,length:number,bow:number,rows:number){
     const q=new T.Quaternion().setFromEuler(new T.Euler(lean,ang,0,'YXZ'));
     const first=data.p.length/3;
-    for(let i=0;i<=rows;i++)for(let j=0;j<3;j++){
-      const u=j/2,t=i/rows,s=u-.5;
+    const columns=['sword','crypt','fern'].includes(kind)?5:3;
+    for(let i=0;i<=rows;i++)for(let j=0;j<columns;j++){
+      const u=j/(columns-1),t=i/rows,s=u-.5;
       const p=vec(s*width,length*t,bow*t*t*length-Math.abs(s)*.15*width*Math.sin(t*Math.PI));
       const n=vec(s*.83,.22-2*bow*t,1).normalize().applyQuaternion(q);
-      data.vertex(p.applyQuaternion(q).add(origin),n,u,t,.73+.27*t);
-      if(i&&j){const k=first+i*3+j;data.quad(k-4,k-3,k,k-1);}
+      data.vertex(p.applyQuaternion(q).add(origin),n,u,t,(.69+.31*t)*(.86+.14*Math.cos(ang*3.9+origin.x)));
+      if(i&&j){const k=first+i*columns+j;data.quad(k-columns-1,k-columns,k,k-1);}
     }
   }
   if(kind==='carpet'){
@@ -27,7 +28,7 @@ function leafGeometry(kind:LeafKind){
     blade(vec(),0,.06,.80,1,.32,3);
     blade(vec(0,.12,.015),2.05,.74,.55,.71,.28,2);
     blade(vec(.018,.23,-.02),-1.15,.68,.46,.60,.31,2);
-  }else blade(vec(),0,0,1,1,kind==='sword'?.25:kind==='crypt'?.31:.18,kind==='stem'?3:9);
+  }else blade(vec(),0,0,1,1,kind==='sword'?.25:kind==='crypt'?.31:.18,kind==='stem'||kind==='feather'?3:12);
   return geometry(data.pack());
 }
 function batch(geo:T.BufferGeometry,material:T.Material,records:Batch){
@@ -40,17 +41,18 @@ const lod={value:0};
 function leafMaterial(tex:T.Texture,kind:LeafKind){
   const moss=kind==='moss',carpet=kind==='carpet';
   return new T.ShaderMaterial({
-    lights:true,uniforms:{...T.UniformsUtils.clone(T.UniformsLib.lights),waveMap:waveTexture,waterEnabled:waterSwitch,atlas:{value:tex},clock,night,evening,lod},side:T.DoubleSide,alphaToCoverage:true,
+    vertexColors:true,lights:true,uniforms:{...T.UniformsUtils.clone(T.UniformsLib.lights),waveMap:waveTexture,waterEnabled:waterSwitch,atlas:{value:tex},clock,night,evening,lod},side:T.DoubleSide,alphaToCoverage:true,
     vertexShader:[
       'uniform float clock;uniform float lod;varying vec2 vUv;varying vec3 col;varying vec3 w;varying vec3 norm;',
       '#if NUM_DIR_LIGHT_SHADOWS > 0','uniform mat4 directionalShadowMatrix[NUM_DIR_LIGHT_SHADOWS]; varying vec4 leafShadow;','#endif',
       'void main(){vUv=uv;vec3 root=instanceMatrix[3].xyz;vec3 leaf=position;vec3 leafNormal=normal;',
-      ['sword','crypt','fern'].includes(kind)?'float ar=length(instanceMatrix[1].xyz)/length(instanceMatrix[2].xyz);float twist=(.36+.35*sin(root.x*3.+root.z))*uv.y;mat2 tw=mat2(cos(twist),sin(twist),-sin(twist),cos(twist));leaf.xz=tw*leaf.xz;leaf.z+=(ar-1.)*.26*uv.y*uv.y;leaf.x+=sin(uv.y*4.7+root.x)*uv.y*.095;leafNormal.xz=tw*leafNormal.xz;':'',
+      ['sword','crypt','fern'].includes(kind)?'float ar=length(instanceMatrix[1].xyz)/length(instanceMatrix[2].xyz);float u=uv.y,edge=uv.x-.5;float twist=(.43+.51*sin(root.x*3.+root.z))*u;mat2 tw=mat2(cos(twist),sin(twist),-sin(twist),cos(twist));leaf.xz=tw*leaf.xz;leaf.z+=ar*(.66*u*u-.13*u)+ar*.09*sin(3.5*u)*u;leaf.y-=.28*u*u*u;leaf.x+=sin(u*4.7+root.x)*u*.20;leaf.z+=edge*edge*.56*sin(u*3.14);leafNormal=normalize(vec3(-edge*.85,-1.26*u+.16,1.));leafNormal.xz=tw*leafNormal.xz;':'',
+      kind==='crypt'?'leaf.x+=sin(uv.y*22.+root.x)*.07*uv.y;leaf.z+=abs(uv.x-.5)*sin(uv.y*34.+root.z)*.28;':'',
       'vec4 wp=instanceMatrix*vec4(leaf,1.);',
       'float tip=uv.y;float d=length(wp.xyz-root);float phase=root.x*.18+root.z*.22;',
       'wp.x+=sin(clock*.73+phase)*d*tip*.026;wp.z+=cos(clock*.46+phase*.9)*d*tip*.014;',
       'if(abs(wp.x)>40.)wp.x=sign(wp.x)*(40.+3.95*(1.-exp(-(abs(wp.x)-40.)/3.95)));if(abs(wp.z)>18.)wp.z=sign(wp.z)*(18.+3.64*(1.-exp(-(abs(wp.z)-18.)/3.64)));wp.y=min(wp.y,42.66);',
-      'w=wp.xyz;norm=normalize(mat3(normalize(instanceMatrix[0].xyz),normalize(instanceMatrix[1].xyz),normalize(instanceMatrix[2].xyz))*leafNormal);col=instanceColor;',
+      'w=wp.xyz;norm=normalize(mat3(normalize(instanceMatrix[0].xyz),normalize(instanceMatrix[1].xyz),normalize(instanceMatrix[2].xyz))*leafNormal);col=instanceColor*color;',
       '#if NUM_DIR_LIGHT_SHADOWS > 0','leafShadow=directionalShadowMatrix[0]*vec4(wp.xyz+norm*.045,1.);','#endif',
       'gl_Position=projectionMatrix*viewMatrix*wp;',
       moss||carpet?'if(lod>.5 && distance(root,cameraPosition)>53. && fract(root.x*12.77+root.z*2.74) < .33*lod)gl_Position=vec4(2.,2.,2.,1.);':'',
@@ -64,10 +66,11 @@ function leafMaterial(tex:T.Texture,kind:LeafKind){
       'float sun=1.;',
       '#if NUM_DIR_LIGHT_SHADOWS > 0','vec3 sc=leafShadow.xyz/leafShadow.w;sc.z-=.00042;vec2 texel=vec2(1.65/2048.);sun=.25*(texture(directionalShadowMap[0],sc+vec3(texel,0.))+texture(directionalShadowMap[0],sc-vec3(texel,0.))+texture(directionalShadowMap[0],sc+vec3(texel.x,-texel.y,0.))+texture(directionalShadowMap[0],sc+vec3(-texel.x,texel.y,0.)));','#endif',
       'float incidence=abs(dot(n,l));float back=max(0.,-dot(n,eye)*dot(n,l));float shade=.31+(.49+.72*incidence)*sun+.20*back;shade*=mix(1.,depthLight(w.y),waterEnabled);',
-      moss?'shade*=.72+.46*vUv.y;':carpet?'shade*=.89+.16*vUv.y;':'shade*=.72+.38*vUv.y;',
+      moss?'shade*=.72+.46*vUv.y;':carpet?'shade*=.66+.49*vUv.y+.06*sin(w.x*4.+w.z*2.);':'shade*=.72+.38*vUv.y;',
       'float glint=pow(max(0.,dot(faceforward(n,-eye,n),normalize(l+eye))),19.)*.037;',
       'float pocket=.59+.53*smoothstep(7.,34.,w.y);vec3 val=col*(.19+.96*tex.rgb)*shade*vec3(.78,.98,.83)*pocket+col*glint*.7;',
       ['sword','crypt','fern'].includes(kind)?'float fold=smoothstep(.45,.54,vUv.x);float ridge=exp(-abs(vUv.x-.50)*74.);val*=.71+.28*fold+.22*ridge+.06*sin(vUv.y*42.+abs(vUv.x-.5)*10.);':'',
+      kind==='crypt'?'if(!gl_FrontFacing)val*=vec3(1.29,.79,.58);':'',
       'val+=col*vec3(.20,.23,.045)*back*sun;val=mix(val,vec3(dot(val,vec3(.24,.67,.09))),.030);val*=1.+waterLight(w,clock)*smoothstep(.0,.74,n.y)*(1.-night);val=mix(val,val*vec3(1.12,.79,.55),evening);',
       'val=mix(val,dot(val,vec3(.22,.70,.08))*vec3(.082,.16,.32)+vec3(.0013,.0027,.0054),night);gl_FragColor=vec4(val,a);',
       '#include <tonemapping_fragment>','#include <colorspace_fragment>','}'].join('\n')
@@ -86,8 +89,6 @@ export function addScape(scene:T.Scene,data:WorldData,lite:boolean) {
   const granules=batch(new T.IcosahedronGeometry(1,0),gMat,data.plants.grains);granules.receiveShadow=true;scene.add(granules);
   counts.granules=granules.count;
   const stems=new T.Mesh(geometry(data.plants.stalks),wet(new T.MeshStandardMaterial({vertexColors:true,roughness:.7})));scene.add(stems);
-  const underlay=bitmapTexture(data.maps.underlay);
-  const cushions=new T.Mesh(geometry(data.plants.cushions),wet(new T.MeshStandardMaterial({map:underlay,bumpMap:underlay,bumpScale:.038,vertexColors:true,roughness:.96,side:T.DoubleSide})));cushions.receiveShadow=true;scene.add(cushions);
   for(const key of Object.keys(data.plants.batches) as LeafKind[]){
     const tex=bitmapTexture(data.maps[key],false),mat=leafMaterial(tex,key),inst=batch(leafGeometry(key),mat,data.plants.batches[key]);
     inst.name=key;inst.receiveShadow=true;inst.castShadow=key!=='carpet'&&key!=='moss';

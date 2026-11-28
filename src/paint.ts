@@ -56,13 +56,3 @@ export function slateMap(){
   }
   ctx.putImageData(im,0,0);return canvas.transferToImageBitmap();
 }
-export function mossUnderlay(){
-  const {canvas,ctx}=surface(192,192),rnd=random(7862);
-  ctx.fillStyle='#56624c';ctx.fillRect(0,0,192,192);
-  for(let i=0;i<7400;i++){
-    const x=rnd()*192,y=rnd()*192,a=rnd()*TAU,l=.6+rnd()*5.4,v=Math.round(93+rnd()*127);
-    ctx.strokeStyle='rgb('+[v*.92,v,v*.84].join(',')+')';ctx.lineWidth=.55+rnd()*.9;
-    ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+Math.cos(a+.3)*l*.53,y+Math.sin(a+.3)*l*.50,x+Math.cos(a)*l,y+Math.sin(a)*l);ctx.stroke();
-  }
-  return canvas.transferToImageBitmap();
-}
