@@ -123,12 +123,13 @@ export function animalGeometry(s:Species,hi:boolean){
     filament(d,[vec(.27,.045,0),vec(.09,.079,0),vec(-.12,.067,0),vec(-.31,-.024,0)],.006,0xaeab8d,7,hi?17:8);
   }
   if(s.id==='glass-catfish'){
+    ellipsoid(d,vec(.331,-.004,0),vec(.088,.045,.032),0xbcb196,7,hi?28:14);
     filament(d,[vec(.39,.018,0),vec(.24,.028,0),vec(-.02,.022,0),vec(s.bodyEnd,0,0)],.009,0xebe8d9,7,hi?25:12);
     for(let i=0;i<(hi?16:9);i++){const u=.26+i*(hi?.040:.072),x=axial(s,u);
       for(const side of [-1,1])filament(d,[vec(x,.025,0),vec(x-.012,.002,side*.020),vec(x-.027,contour(s.profile,u,2)*.68,side*.011)],.0027,0xc5c8b9,7,3);
     }
   }
-  const first=d.p.length/3,rings=hi?49:19,sides=hi?32:14;d.part=0;
+  const first=d.p.length/3,rings=hi?53:22,sides=hi?36:18;d.part=0;
   for(let i=0;i<=rings;i++)for(let k=0;k<=sides;k++){
     const u=i/rings,a=k/sides*TAU,p=sidePoint(s,u,a),around=sidePoint(s,u,a+.003).sub(sidePoint(s,u,a-.003));
     const along=sidePoint(s,Math.min(1,u+.001),a).sub(sidePoint(s,Math.max(0,u-.001),a)),n=around.cross(along).normalize();
@@ -178,7 +179,7 @@ export function fishMaterial(s:Species,index:number,skin:Skin){
     sh.vertexShader=sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nanimalWorld=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;');
     sh.fragmentShader='varying float kind;varying float tint;varying vec2 trait;varying vec2 aqUV;varying vec3 animalWorld;uniform float inAquarium;uniform float speciesNo;uniform float aqClock;uniform float night;\n'+causticFunction+'\n'+sh.fragmentShader;
     sh.fragmentShader=sh.fragmentShader.replace('#include <map_fragment>',[
-      'if(kind<.5){vec4 skin=texture2D(map,aqUV);diffuseColor*=skin;',
+      'if(kind<.5){if((abs(speciesNo-2.)<.1||speciesNo>4.5)&&!gl_FrontFacing)discard;vec4 skin=texture2D(map,aqUV);diffuseColor*=skin;',
       'if(speciesNo>2.5&&speciesNo<3.5&&trait.x>.5){float yy=sin(aqUV.y*6.283185);diffuseColor.rgb=mix(vec3(.66,.261,.040),vec3(.035,.050,.057),smoothstep(.0,.66,-yy)*(1.-smoothstep(.28,.83,aqUV.x)));}',
       'if(speciesNo<.5)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.28,.58,.14))),night*.43);',
       '}else if((kind>.5&&kind<3.5)||abs(kind-10.)<.4){bool fan=speciesNo>4.5&&kind<1.5;float count=fan?5.:(kind<1.5?15.:11.);float angle=aqUV.x*6.283185*count+sin(aqUV.y*2.1+aqUV.x*4.)*.49;float rays=.5+.5*cos(angle);float ray=mix(smoothstep(.73,.98,rays),.25,smoothstep(.55,2.5,fwidth(angle)));',
