@@ -1,0 +1,38 @@
+{
+  "wood": [
+    {
+      "meanRgbAbsolute": [
+        0.211,
+        0.209,
+        0.174
+      ],
+      "fractionDeltaLumaOver2": 0.0207
+    },
+    {
+      "meanRgbAbsolute": [
+        0.269,
+        0.26,
+        0.218
+      ],
+      "fractionDeltaLumaOver2": 0.0287
+    }
+  ],
+  "soil": [
+    {
+      "meanRgbAbsolute": [
+        0.055,
+        0.058,
+        0.061
+      ],
+      "fractionDeltaLumaOver2": 0.0047
+    },
+    {
+      "meanRgbAbsolute": [
+        0.089,
+        0.092,
+        0.096
+      ],
+      "fractionDeltaLumaOver2": 0.0079
+    }
+  ]
+}

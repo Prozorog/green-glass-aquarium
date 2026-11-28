@@ -1,0 +1,72 @@
+{
+  "task": "p12-strips",
+  "errors": [],
+  "failed": [],
+  "warnings": [
+    "THREE.WebGLProgram: Program Info Log: (210,91-147): warning X4122: sum of 0.996094 and -2.98545e-017 cannot be represented accurately in double precision\n(209,41-69): warning X4122: sum of 1 and -1.49272e-017 cannot be represented accurately in double precision\n(210,92-120): warning X4122: sum of 1 and -1.49272e-017 cannot be represented accurately in double precision\n(209,41-69): warning X4122: sum of 1 and -1.66644e-018 cannot be represented accurately in double precision\n(210,92-120): warning X4122: sum of 1 and -1.66644e-018 cannot be represented accurately in double precision",
+    "THREE.WebGLProgram: Program Info Log: (289,1): warning X4000: use of potentially uninitialized variable (f_reflectedPane)"
+  ],
+  "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Laptop GPU (0x00002860) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "firstFrameMs": 4761,
+  "clearance": {
+    "feed": [],
+    "glide": [
+      6.8999247638298,
+      6.808629973170211,
+      7.553869699462053,
+      8.423479698832093,
+      8.233558182445659,
+      6.948261881193644,
+      5.845245769263725,
+      5.3146069526054385
+    ],
+    "follow": [
+      7.490826878033259,
+      7.2866865990612,
+      7.896548470440949,
+      8.697765634692287
+    ]
+  },
+  "fishCenters": {
+    "feed": [
+      1.0732153357716427,
+      1.0666400345552256,
+      1.0275136042924613,
+      1.0180068932598745,
+      1.0556409714223913,
+      1.0708404003724998
+    ],
+    "glide": [
+      1.0732153357716427,
+      1.0275136042924613,
+      1.0556409714223913,
+      1.079130324441578,
+      1.1070800615362775,
+      1.0701038230597062,
+      0.9116130963599103,
+      0.8495013605741203
+    ],
+    "follow": [
+      1.0732153357716427,
+      1.0666400345552256,
+      1.0275136042924613,
+      1.0180068932598745
+    ]
+  },
+  "phaseTravel": {
+    "feed": 20.500000000000007,
+    "glide": 57.3999999999992,
+    "follow": 11.951841773122053
+  },
+  "fullTour": {
+    "camera": 4.1909221857488985,
+    "fish": [
+      0.20971402014722523,
+      0.20013329552961545,
+      0.32118639642399066,
+      0.2000617810271597,
+      0.20006727018935558
+    ],
+    "samples": 740
+  }
+}

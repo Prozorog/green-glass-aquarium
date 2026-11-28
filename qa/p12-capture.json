@@ -1,0 +1,66 @@
+{
+  "task": "p12-capture",
+  "errors": [],
+  "failed": [],
+  "warnings": [
+    "THREE.WebGLProgram: Program Info Log: (210,91-147): warning X4122: sum of 0.996094 and -2.98545e-017 cannot be represented accurately in double precision\n(209,41-69): warning X4122: sum of 1 and -1.49272e-017 cannot be represented accurately in double precision\n(210,92-120): warning X4122: sum of 1 and -1.49272e-017 cannot be represented accurately in double precision\n(209,41-69): warning X4122: sum of 1 and -1.66644e-018 cannot be represented accurately in double precision\n(210,92-120): warning X4122: sum of 1 and -1.66644e-018 cannot be represented accurately in double precision",
+    "THREE.WebGLProgram: Program Info Log: (289,1): warning X4000: use of potentially uninitialized variable (f_reflectedPane)",
+    "THREE.WebGLProgram: Program Info Log: (289,1): warning X4000: use of potentially uninitialized variable (f_reflectedPane)"
+  ],
+  "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Laptop GPU (0x00002860) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "firstFrameMs": 4385,
+  "boxes": {
+    "front-wide": [
+      80,
+      164,
+      1840,
+      938
+    ],
+    "three-quarter": [
+      50,
+      159,
+      1863,
+      1032
+    ]
+  },
+  "nonFinite": {
+    "follow-rasbora": 0,
+    "surface-under": 0,
+    "rays-motes": 0,
+    "water-on": 0
+  },
+  "proof": [
+    {
+      "range": "0–10",
+      "pixels": 1271,
+      "meanDeltaE76": 0.8610524175074555
+    },
+    {
+      "range": "10–20",
+      "pixels": 127781,
+      "meanDeltaE76": 1.5807394487201403
+    },
+    {
+      "range": "20–35",
+      "pixels": 478593,
+      "meanDeltaE76": 1.6817483528038573
+    },
+    {
+      "range": ">35",
+      "pixels": 1465955,
+      "meanDeltaE76": 4.428049133060452
+    }
+  ],
+  "plants": {
+    "hardscapeIntersections": 0,
+    "paneCrossings": 0,
+    "detachedLeaves": 0,
+    "unrootedStems": 0,
+    "rosetteOverlap": 0,
+    "rosetteLeaves": 366,
+    "rosetteOverlapPct": 0,
+    "leaves": 87768,
+    "rejected": 23914,
+    "offenders": {}
+  }
+}

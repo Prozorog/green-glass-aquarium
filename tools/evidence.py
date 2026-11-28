@@ -4,7 +4,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
-from PIL import Image, ImageDraw
+from PIL import Image, ImageChops, ImageDraw, ImageStat
 
 qa = Path("qa")
 work = qa / ".work"
@@ -31,8 +31,8 @@ def montage(images, cols, title_height=22, gap=4):
         result.paste(im, (x, y + title_height))
     return result
 
-def wide():
-    report = json.loads((qa / "wide.json").read_text())
+def wide(report_file="wide.json", look_file="look.json"):
+    report = json.loads((qa / report_file).read_text())
     args = [sys.executable, "-I", "ref/measure_aquarium.py"]
     for name, box in report["boxes"].items():
         args += [str(stills / (name+".png")), "--box", ",".join(map(str, box))]
@@ -49,7 +49,7 @@ def wide():
             if match:
                 key, value, low, high, flag = match.groups()
                 values[name]["metrics"][key] = [float(value), float(low), float(high), flag.strip()]
-    (qa/"look.json").write_text(json.dumps(values, indent=2))
+    (qa/look_file).write_text(json.dumps(values, indent=2))
     ref = rgb("ref/frames/ref-t00-front-wide.png")
     front = rgb(stills/"front-wide.png")
     local = front.resize((round(front.width*ref.height/front.height), ref.height), Image.Resampling.LANCZOS)
@@ -122,7 +122,83 @@ def water_crops():
     montage([(p.stem,thumb(rgb(p),270)) for p in sorted((qa/"crops").glob("p11-*.png"))],3).save(work/"p11-crops.jpg",quality=93)
     montage([(n,thumb(rgb(qa/"fish"/(n+".png")),465)) for n in ids],2).save(work/"p11-species.jpg",quality=92)
 
+def phase12():
+    crops=qa/"crops"
+
+    def panels(name,frames,cols=2):
+        montage([(label,rgb(file).crop(box)) for label,file,box in frames],cols).save(crops/("p12-"+name+".png"))
+
+    names=["front-wide","school-inside","carpet-close","moss-shrimp"]
+    comparison=[(version+"  /  "+name,thumb(rgb(folder/(name+".png")),800))
+                for name in names for version,folder in [("1.1",qa/"p11-stills"),("1.2",stills)]]
+    montage(comparison,2).save(qa/"before-after-12.png",compress_level=5)
+    montage([(str(amount)+"%",thumb(rgb(work/(f"p12-algae-{amount}.png")),640))
+             for amount in (0,35,100)],3).save(stills/"algae-0-35-100.png",compress_level=5)
+    panels("01-water",[("Water depth",stills/"school-inside.png",(650,244,1280,840)),
+                        ("Shafts against the left island",stills/"rays-motes.png",(675,245,1305,841))])
+    panels("03-rim",[("1.2 waterline",stills/"front-wide.png",(158,136,1758,232)),
+                     ("Reference waterline",Path("ref/frames/ref-t08-front-ui-bar.png"),(30,53,765,132))],1)
+    panels("04-orbit",[("Rear plumbing",stills/"orbit-back.png",(590,626,1180,1074)),
+                        ("Side pane",stills/"orbit-side.png",(672,288,1262,736)),
+                        ("Surface",stills/"orbit-top.png",(650,300,1240,748))],3)
+    panels("05-ageing",[("Glass and film",stills/"algae-close-glass.png",(690,275,1290,725)),
+                        ("Wood",stills/"algae-close-wood.png",(655,370,1255,820)),
+                        ("Front carpet and leaves",stills/"algae-front.png",(940,570,1540,1020))],3)
+    panels("06-leaf-placement",[("Rosette and rhizome",qa/"sweep/inside-02.png",(660,250,1290,830)),
+                                ("Plant bases and hardscape",qa/"sweep/inside-04.png",(650,303,1280,883)),
+                                ("Leaf overlap across species",qa/"sweep/inside-08.png",(1115,370,1745,950))])
+    panels("07-stem-stands",[("Right stand",stills/"front-wide.png",(1415,192,1755,674)),
+                            ("Left stand",stills/"front-wide.png",(218,203,558,685))])
+    for key,file,box in [("rim-detail",stills/"front-wide.png",(70,148,1848,250)),
+                         ("hair-wood",qa/"sweep/inside-05.png",(1030,260,1610,645)),
+                         ("close-limnophila",stills/"algae-close-wood.png",(455,126,1155,642)),
+                         ("mixed-leaf-overlap",qa/"sweep/inside-08.png",(1100,316,1740,875)),
+                         ("pane-ghost",qa/"sweep/orbit-315-35.png",(780,500,1405,970)),
+                         ("rasbora-flank",qa/"fish/harlequin-rasbora.png",(28,130,361,294)),
+                         ("glasscat-head",qa/"fish/glass-catfish.png",(373,332,707,496))]:
+        if file.exists(): rgb(file).crop(box).save(crops/("p12-"+key+".png"))
+
+    frames=[rgb(crops/f"p12-caustics-frame-{i}.png") for i in (1,2,3)]
+    patches={"wood":(1168,571,1394,741),"soil":(805,879,1031,949)}
+    entries=[];statistics={}
+    for label,box in patches.items():
+        samples=[im.crop(box) for im in frames];statistics[label]=[]
+        for i,im in enumerate(samples): entries.append((f"{label}   {2+i*.3:.1f} s",im))
+        for i in range(2):
+            delta=ImageChops.difference(samples[i],samples[i+1]);gray=delta.convert("L")
+            statistics[label].append({"meanRgbAbsolute":[round(n,3) for n in ImageStat.Stat(delta).mean],
+                                      "fractionDeltaLumaOver2":round(sum(gray.histogram()[3:])/(gray.width*gray.height),4)})
+            entries.append((f"{i+1} to {i+2} diff x6",delta.point(lambda sample:min(255,sample*6))))
+    montage(entries,5).save(crops/"p12-02-caustics.png")
+    (qa/"p12-caustic-diff.json").write_text(json.dumps(statistics,indent=2))
+    for key in ("orbit","inside"):
+        files=sorted((qa/"sweep").glob(key+"-*.png"))
+        montage([(file.stem,thumb(rgb(file),400)) for file in files],4).save(work/("p12-sweep-"+key+".jpg"),quality=93)
+    previews=["front-wide","three-quarter","school-inside","rays-motes","surface-under","carpet-close","moss-shrimp","orbit-back","orbit-side","orbit-top","algae-close-glass","algae-close-wood"]
+    montage([(key,thumb(rgb(stills/(key+".png")),480)) for key in previews],3).save(work/"p12-still-review.jpg",quality=93)
+
+def phase12_pacing():
+    names=["Iris Xe / selected by DXGI LUID","RTX 4070 Laptop / Phase 1 flags"]
+    reports=[json.loads((qa/f"p12-speed-{path}.json").read_text(encoding="utf-8")) for path in ("iris","rtx")]
+    image=Image.new("RGB",(950,425),"#eeefe6");draw=ImageDraw.Draw(image)
+    for index,(name,report) in enumerate(zip(names,reports)):
+        top=18+index*202;draw.text((16,top),name,fill="#22301e")
+        draw.text((16,top+25),report.get("gpu","No adapter reported"),fill="#455349")
+        for j,view in enumerate(("Tank","Glide","Follow")):
+            y=top+55+j*38;data=report.get(view,{})
+            draw.text((16,y),view,fill="#22301e")
+            if not data:
+                draw.text((108,y),"No timing window recorded",fill="#694032");continue
+            values=(data["p95Ms"],data["worstAfter5Ms"])
+            for n,ms in enumerate(values):
+                draw.rectangle((108,y+n*12,108+min(520,ms*7.5),y+n*12+8),fill=("#598049" if n==0 else "#ae7046"))
+            draw.text((645,y),f'{data["medianFps"]:.1f} fps | P95 {values[0]:.1f} ms | worst {values[1]:.1f} ms',fill="#22301e")
+    image.save(qa/"crops/p12-08-frame-pacing.png")
+
 if sys.argv[-1]=="wide": wide()
+elif sys.argv[-1]=="p12-wide": wide(sys.argv[1] if len(sys.argv)>2 else "p12-capture.json","p12-look.json")
+elif sys.argv[-1]=="p12": phase12()
+elif sys.argv[-1]=="p12-pacing": phase12_pacing()
 elif sys.argv[-1]=="preview": water_preview()
 elif sys.argv[-1]=="p11":
     full()

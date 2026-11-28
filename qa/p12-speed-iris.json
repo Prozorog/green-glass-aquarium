@@ -1,0 +1,90 @@
+{
+  "task": "p12-speed-iris",
+  "errors": [],
+  "failed": [],
+  "warnings": [
+    "THREE.WebGLProgram: Program Info Log: (210,91-147): warning X4122: sum of 0.996094 and -2.98545e-017 cannot be represented accurately in double precision\n(209,41-69): warning X4122: sum of 1 and -1.49272e-017 cannot be represented accurately in double precision\n(210,92-120): warning X4122: sum of 1 and -1.49272e-017 cannot be represented accurately in double precision\n(209,41-69): warning X4122: sum of 1 and -1.66644e-018 cannot be represented accurately in double precision\n(210,92-120): warning X4122: sum of 1 and -1.66644e-018 cannot be represented accurately in double precision",
+    "THREE.WebGLProgram: Program Info Log: (314,1): warning X4000: use of potentially uninitialized variable (f_reflectedPane)"
+  ],
+  "gpu": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x000046A6) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "firstFrameMs": 5247,
+  "adapterExpected": "Intel Iris Xe",
+  "adapterSelection": "DXGI LUID",
+  "adapterMatches": true,
+  "display": {
+    "viewport": [
+      1920,
+      1080
+    ],
+    "dpr": 1,
+    "drawingBuffer": [
+      1920,
+      1080
+    ],
+    "lite": true
+  },
+  "Tank": {
+    "frames": 721,
+    "seconds": 15.026,
+    "medianFps": 48.08,
+    "p95Ms": 27.9,
+    "worstAfter5Ms": 34.8,
+    "cpuP95Ms": 3.6,
+    "cpuWorstMs": 6.1,
+    "firstPosition": [
+      -6.073519799148929,
+      35.32438166022454,
+      360.6533352937708
+    ],
+    "lastPosition": [
+      325.1152735841286,
+      34.48213044536218,
+      70.3420282687226
+    ],
+    "drawCalls": 241,
+    "triangles": 2617864
+  },
+  "Glide": {
+    "frames": 556,
+    "seconds": 15.026,
+    "medianFps": 36.1,
+    "p95Ms": 41.6,
+    "worstAfter5Ms": 55.5,
+    "cpuP95Ms": 5,
+    "cpuWorstMs": 6.4,
+    "firstPosition": [
+      -2.831513220739376,
+      21.70923589500288,
+      15.8231863866437
+    ],
+    "lastPosition": [
+      -13.335206154136452,
+      12.209083832264733,
+      14.379294816043748
+    ],
+    "drawCalls": 213,
+    "triangles": 3019725
+  },
+  "Follow": {
+    "frames": 723,
+    "seconds": 15.028,
+    "medianFps": 48.08,
+    "p95Ms": 27.9,
+    "worstAfter5Ms": 28.1,
+    "cpuP95Ms": 3.8,
+    "cpuWorstMs": 4.8,
+    "firstPosition": [
+      -26.76440768326294,
+      25.593243080965596,
+      3.1464636730004587
+    ],
+    "lastPosition": [
+      -12.245988314000812,
+      26.805870697870397,
+      6.646655301390847
+    ],
+    "drawCalls": 132,
+    "triangles": 2076055
+  },
+  "gpuPanel": "Controls\nOrbit & zoom\nDrag · scroll\nPan the tank\nRight drag · two fingers\nFollow an animal\nClick its body\nSwitch individual\n←   →\nFeed at the pointer\nF\nTap the glass\nClick open glass\nSwim & look\nWASD / arrows · drag\nRise & sink\nE / Q\nSwim speed\nScroll\nSwim on touch\nTwo-finger drag\nClose / return\nEsc\n\n47 fps\n\nRunning on integrated graphics. For the full look, set your browser to High performance in Windows Settings › System › Display › Graphics."
+}

@@ -1,0 +1,39 @@
+{
+  "task": "p12-detail",
+  "errors": [],
+  "failed": [],
+  "warnings": [
+    "THREE.WebGLProgram: Program Info Log: (210,91-147): warning X4122: sum of 0.996094 and -2.98545e-017 cannot be represented accurately in double precision\n(209,41-69): warning X4122: sum of 1 and -1.49272e-017 cannot be represented accurately in double precision\n(210,92-120): warning X4122: sum of 1 and -1.49272e-017 cannot be represented accurately in double precision\n(209,41-69): warning X4122: sum of 1 and -1.66644e-018 cannot be represented accurately in double precision\n(210,92-120): warning X4122: sum of 1 and -1.66644e-018 cannot be represented accurately in double precision",
+    "THREE.WebGLProgram: Program Info Log: (295,1): warning X4000: use of potentially uninitialized variable (f_reflectedPane)",
+    "THREE.WebGLProgram: Program Info Log: (295,1): warning X4000: use of potentially uninitialized variable (f_reflectedPane)"
+  ],
+  "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Laptop GPU (0x00002860) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "firstFrameMs": 4437,
+  "nonFinite": {
+    "sweep-inside-07": 0,
+    "surface-under": 0,
+    "algae-close-wood": 0
+  },
+  "proof": [
+    {
+      "range": "0–10",
+      "pixels": 1271,
+      "meanDeltaE76": 0.8602718260339192
+    },
+    {
+      "range": "10–20",
+      "pixels": 127781,
+      "meanDeltaE76": 1.5808394755517
+    },
+    {
+      "range": "20–35",
+      "pixels": 478593,
+      "meanDeltaE76": 1.6817483528038573
+    },
+    {
+      "range": ">35",
+      "pixels": 1465955,
+      "meanDeltaE76": 4.428085637715791
+    }
+  ]
+}

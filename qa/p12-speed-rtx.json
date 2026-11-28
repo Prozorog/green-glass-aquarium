@@ -1,0 +1,89 @@
+{
+  "task": "p12-speed-rtx",
+  "errors": [],
+  "failed": [],
+  "warnings": [
+    "THREE.WebGLProgram: Program Info Log: (210,91-147): warning X4122: sum of 0.996094 and -2.98545e-017 cannot be represented accurately in double precision\n(209,41-69): warning X4122: sum of 1 and -1.49272e-017 cannot be represented accurately in double precision\n(210,92-120): warning X4122: sum of 1 and -1.49272e-017 cannot be represented accurately in double precision\n(209,41-69): warning X4122: sum of 1 and -1.66644e-018 cannot be represented accurately in double precision\n(210,92-120): warning X4122: sum of 1 and -1.66644e-018 cannot be represented accurately in double precision",
+    "THREE.WebGLProgram: Program Info Log: (289,1): warning X4000: use of potentially uninitialized variable (f_reflectedPane)"
+  ],
+  "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Laptop GPU (0x00002860) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "firstFrameMs": 4946,
+  "adapterExpected": "NVIDIA RTX 4070 Laptop",
+  "adapterSelection": "Phase 1 performance flags",
+  "adapterMatches": true,
+  "display": {
+    "viewport": [
+      1920,
+      1080
+    ],
+    "dpr": 1.5,
+    "drawingBuffer": [
+      2880,
+      1620
+    ],
+    "lite": false
+  },
+  "Tank": {
+    "frames": 2093,
+    "seconds": 15.041,
+    "medianFps": 144.93,
+    "p95Ms": 7.2,
+    "worstAfter5Ms": 14.2,
+    "cpuP95Ms": 4.1,
+    "cpuWorstMs": 5.8,
+    "firstPosition": [
+      -6.2954349096788,
+      35.32438166022454,
+      360.64952987709506
+    ],
+    "lastPosition": [
+      325.11584939741863,
+      34.483324962666444,
+      70.52736781738054
+    ],
+    "drawCalls": 181,
+    "triangles": 8770776
+  },
+  "Glide": {
+    "frames": 2089,
+    "seconds": 15.04,
+    "medianFps": 144.93,
+    "p95Ms": 7.2,
+    "worstAfter5Ms": 14,
+    "cpuP95Ms": 4,
+    "cpuWorstMs": 6.6,
+    "firstPosition": [
+      -2.5122922673117363,
+      21.707343314505867,
+      15.923684405999122
+    ],
+    "lastPosition": [
+      -13.369981882442822,
+      12.253479507241073,
+      14.357336330179187
+    ],
+    "drawCalls": 183,
+    "triangles": 10431882
+  },
+  "Follow": {
+    "frames": 2147,
+    "seconds": 15.029,
+    "medianFps": 144.93,
+    "p95Ms": 7.1,
+    "worstAfter5Ms": 7.3,
+    "cpuP95Ms": 3.6,
+    "cpuWorstMs": 6.2,
+    "firstPosition": [
+      -25.519484133137116,
+      24.635531086458855,
+      10.845342388973606
+    ],
+    "lastPosition": [
+      -8.866434745616239,
+      27.672720230523126,
+      6.702306982817527
+    ],
+    "drawCalls": 118,
+    "triangles": 5623732
+  }
+}

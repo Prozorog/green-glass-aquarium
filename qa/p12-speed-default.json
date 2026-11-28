@@ -1,0 +1,87 @@
+{
+  "task": "p12-speed-iris",
+  "errors": [],
+  "failed": [],
+  "warnings": [
+    "THREE.WebGLProgram: Program Info Log: (210,91-147): warning X4122: sum of 0.996094 and -2.98545e-017 cannot be represented accurately in double precision\n(209,41-69): warning X4122: sum of 1 and -1.49272e-017 cannot be represented accurately in double precision\n(210,92-120): warning X4122: sum of 1 and -1.49272e-017 cannot be represented accurately in double precision\n(209,41-69): warning X4122: sum of 1 and -1.66644e-018 cannot be represented accurately in double precision\n(210,92-120): warning X4122: sum of 1 and -1.66644e-018 cannot be represented accurately in double precision"
+  ],
+  "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Laptop GPU (0x00002860) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "firstFrameMs": 7035,
+  "adapterExpected": "Intel Iris Xe",
+  "adapterMatches": false,
+  "display": {
+    "viewport": [
+      1920,
+      1080
+    ],
+    "dpr": 1,
+    "drawingBuffer": [
+      1920,
+      1080
+    ],
+    "lite": false
+  },
+  "Tank": {
+    "frames": 2153,
+    "seconds": 15.045,
+    "medianFps": 144.93,
+    "p95Ms": 7.1,
+    "worstAfter5Ms": 14.1,
+    "cpuP95Ms": 4,
+    "cpuWorstMs": 6.1,
+    "firstPosition": [
+      -6.296853617607566,
+      35.32438166022454,
+      360.64950510958715
+    ],
+    "lastPosition": [
+      325.1151662853747,
+      34.481907886597924,
+      70.30744494202851
+    ],
+    "drawCalls": 181,
+    "triangles": 8784168
+  },
+  "Glide": {
+    "frames": 2162,
+    "seconds": 15.032,
+    "medianFps": 144.93,
+    "p95Ms": 7.1,
+    "worstAfter5Ms": 7.9,
+    "cpuP95Ms": 3.7,
+    "cpuWorstMs": 6,
+    "firstPosition": [
+      -2.5994831130869516,
+      21.709851445223944,
+      15.893288225288531
+    ],
+    "lastPosition": [
+      -13.356688454749833,
+      12.236466302595412,
+      14.365754443384414
+    ],
+    "drawCalls": 183,
+    "triangles": 10445274
+  },
+  "Follow": {
+    "frames": 2161,
+    "seconds": 15.03,
+    "medianFps": 144.93,
+    "p95Ms": 7.1,
+    "worstAfter5Ms": 7.3,
+    "cpuP95Ms": 3.2,
+    "cpuWorstMs": 5.4,
+    "firstPosition": [
+      -6.832682078170034,
+      25.927724564444702,
+      2.383711630433642
+    ],
+    "lastPosition": [
+      -14.912491460773369,
+      28.318138593475652,
+      12.30909537792323
+    ],
+    "drawCalls": 141,
+    "triangles": 7945042
+  }
+}
