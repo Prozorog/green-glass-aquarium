@@ -15,7 +15,9 @@ function sidePoint(s:Species,u:number,a:number) {
   const top=contour(s.profile,u,1),bottom=contour(s.profile,u,2),wid=contour(s.profile,u,3);
   const exponent=s.id==='corydoras'?.83:.94;
   const taper=1-.28*smooth(.965,1,u);
-  return vec(axial(s,u),(top+bottom)*.5+(top-bottom)*.5*signedPower(Math.sin(a),exponent)*taper,wid*signedPower(Math.cos(a),exponent)*taper);
+  const pos=vec(axial(s,u),(top+bottom)*.5+(top-bottom)*.5*signedPower(Math.sin(a),exponent)*taper,wid*signedPower(Math.cos(a),exponent)*taper);
+  if(s.id==='corydoras'&&u>.25&&u<.85){const h=Math.sin(a),row=h<0?.46:0;pos.z*=1.+.009*Math.cos((u*18+row+.24*Math.abs(h))*TAU)*(1.-Math.abs(h));}
+  return pos;
 }
 function ellipsoid(d:AnimalMesh,center:T.Vector3,r:T.Vector3,col:number,part:number,seg:number){
   const first=d.p.length/3,nr=Math.max(5,Math.round(seg*.69));d.part=part;const color=tone(col);
@@ -64,13 +66,19 @@ function fishFins(d:AnimalMesh,s:Species,hi:boolean){
     membrane(d,base,edge,small?10:2,tint,hi);
   }
   crest(false,s.dorsal);crest(true,s.anal);
-  if(s.adipose)crest(false,[.78,.865,.035],true);
+  if(s.adipose)crest(false,[.77,.865,s.id==='corydoras'?.064:.035],true);
+  if(s.id==='corydoras')for(const [base,height] of [[s.dorsal[0],s.dorsal[2]],[.77,.064]]){const p=vec(axial(s,base),contour(s.profile,base,1),0);filament(d,[p,p.clone().add(vec(-.033,height*.59,0)),p.clone().add(vec(-.068,height*.98,0))],.0072,0x82765c,7,hi?10:6);}
   for(const side of [-1,1]){
     const w=contour(s.profile,.256,3),base=vec(axial(s,.25),-.029,w*.90*side);
     membrane(d,t=>base.clone().add(vec(-t*.032,-t*.023,0)),curvePoints([
       base.clone(),base.clone().add(vec(-.052,-.026,side*.082)),base.clone().add(vec(-.113,-.073,side*.119)),
       base.clone().add(vec(-.077,-.080,side*.077)),base.clone().add(vec(-.027,-.022,side*.012))
     ]),3,s.fin,hi,side*.007);
+    if(s.id==='corydoras'){
+      const root=base.clone().add(vec(.012,-.025,0)),spine=root.clone().add(vec(-.073,-.052,side*.175));
+      filament(d,[root,root.clone().lerp(spine,.48),spine],.0071,0xb3a286,7,9);
+      membrane(d,t=>root.clone().add(vec(-.043*t,0,0)),curvePoints([root.clone(),spine,spine.clone().add(vec(-.070,.005,-side*.039)),root.clone().add(vec(-.070,-.026,side*.034))]),3,0xc5b8a0,hi);
+    }
     const pelvic=vec(axial(s,.40),contour(s.profile,.40,2)*.83,side*w*.39);
     if(s.id==='honey-gourami'){
       filament(d,[pelvic,pelvic.clone().add(vec(-.048,-.14,side*.030)),pelvic.clone().add(vec(-.17,-.29,side*.043)),pelvic.clone().add(vec(-.33,-.36,side*.079))],.0068,0xd4c8a0,9,hi?17:7);
@@ -174,7 +182,7 @@ export function fishMaterial(s:Species,index:number,skin:Skin){
       'if(speciesNo>2.5&&speciesNo<3.5&&trait.x>.5){float yy=sin(aqUV.y*6.283185);diffuseColor.rgb=mix(vec3(.66,.261,.040),vec3(.035,.050,.057),smoothstep(.0,.66,-yy)*(1.-smoothstep(.28,.83,aqUV.x)));}',
       'if(speciesNo<.5)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.28,.58,.14))),night*.43);',
       '}else if((kind>.5&&kind<3.5)||abs(kind-10.)<.4){bool fan=speciesNo>4.5&&kind<1.5;float count=fan?5.:(kind<1.5?15.:11.);float angle=aqUV.x*6.283185*count+sin(aqUV.y*2.1+aqUV.x*4.)*.49;float rays=.5+.5*cos(angle);float ray=mix(smoothstep(.73,.98,rays),.25,smoothstep(.55,2.5,fwidth(angle)));',
-      'diffuseColor.a=(.28+(fan?.075:.19)*ray+.07*(1.-aqUV.y))*(.72+.28*smoothstep(0.,.18,aqUV.y));diffuseColor.rgb*=.81+(fan?.13:.32)*ray;',
+      'diffuseColor.a=(.28+(fan?.075:.19)*ray+.07*(1.-aqUV.y))*(.72+.28*smoothstep(0.,.18,aqUV.y));diffuseColor.rgb*=.81+(fan?.13:.32)*ray;if(abs(speciesNo-4.)<.1){diffuseColor.a+=.15*ray+.11;diffuseColor.rgb*=.94+.18*ray;}',
       'if(kind<1.5&&speciesNo<1.5){vec3 rootHue=speciesNo<.5?vec3(.51,.023,.024):vec3(.58,.19,.074);diffuseColor.rgb=mix(diffuseColor.rgb,rootHue,(1.-smoothstep(.03,.32,aqUV.y))*.82);}',
       'if(speciesNo<.5&&kind>1.5&&kind<2.5)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.91,.92,.84),smoothstep(.68,.96,aqUV.y)*.65);',
       '}else if(abs(kind-6.)<.4)diffuseColor.a=.052;else if(abs(kind-9.)<.4)diffuseColor.a=.78;',
