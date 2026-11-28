@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {MeshData,TAU,clamp,geometry,mix,smooth,vec} from '../shared';
 import {Species,axial,contour} from './spec';
-import {waveTexture,waterSwitch,inAquarium} from '../waves';
+import {waveTexture,waterSwitch,inAquarium,resting} from '../waves';
 import {bitmapTexture,causticFunction,clock,night} from '../lighting';
 
 class AnimalMesh extends MeshData{
@@ -196,7 +196,7 @@ export function fishMaterial(s:Species,index:number,skin:Skin){
   mat.forceSinglePass=true;
   const viewport=new T.Vector4(),rows={value:1080};mat.onBeforeRender=renderer=>{rows.value=renderer.getCurrentViewport(viewport).w;};
   mat.onBeforeCompile=sh=>{
-    Object.assign(sh.uniforms,{waveMap:waveTexture,waterEnabled:waterSwitch,inAquarium,viewportRows:rows,sizeCm:{value:s.length},speciesNo:{value:index},finLayer:{value:finLayer},aqClock:clock,night});
+    Object.assign(sh.uniforms,{waveMap:waveTexture,waterEnabled:waterSwitch,inAquarium,viewportRows:rows,sizeCm:{value:s.length},speciesNo:{value:index},finLayer:{value:finLayer},aqClock:clock,night,resting});
     sh.vertexShader=animFunctions+'\n'+sh.vertexShader;
     sh.vertexShader=sh.vertexShader.replace('#include <begin_vertex>',[
       '#include <begin_vertex>','kind=part;filamentCoverage=1.;tint=gait.w;trait=traits;aqUV=uv;float longitudinal=.50-position.x/sizeCm;',
@@ -209,12 +209,14 @@ export function fishMaterial(s:Species,index:number,skin:Skin){
     ].join('\n'));
     sh.vertexShader=sh.vertexShader.replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\nfloat ax=.5-position.x/sizeCm;objectNormal.x+=objectNormal.z*(wave(ax+.006)-wave(ax-.006))/.012*(speciesNo>4.5?.22:1.);');
     sh.vertexShader=sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nanimalWorld=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz; if(abs(part-12.)<.4){float perspective=abs(projectionMatrix[2][3]);vec3 axis=mat3(modelViewMatrix*instanceMatrix)*normal;vec2 dir=axis.xy-perspective*mvPosition.xy*axis.z/min(-.001,mvPosition.z);vec2 edge=normalize(vec2(-dir.y,dir.x)+vec2(.000001));float truePixels=abs(uv.y)*sizeCm*viewportRows*projectionMatrix[1][1]*.5/mix(1.,max(.01,-mvPosition.z),perspective);float width=max(1.12,truePixels);gl_Position.xy+=edge*sign(uv.y)*width*(2./viewportRows)*vec2(projectionMatrix[0][0]/projectionMatrix[1][1],1.)*gl_Position.w;filamentCoverage=clamp(truePixels/width,0.,1.);}');
-    sh.fragmentShader='varying float kind;varying float tint;varying vec2 trait;varying vec2 aqUV;varying vec3 animalWorld;varying float filamentCoverage;varying float finFacing;uniform float finLayer;uniform float inAquarium;uniform float speciesNo;uniform float aqClock;uniform float night;\n'+causticFunction+'\n'+sh.fragmentShader;
+    sh.fragmentShader='varying float kind;varying float tint;varying vec2 trait;varying vec2 aqUV;varying vec3 animalWorld;varying float filamentCoverage;varying float finFacing;uniform float finLayer;uniform float inAquarium;uniform float speciesNo;uniform float aqClock;uniform float night,resting;\n'+causticFunction+'\n'+sh.fragmentShader;
     sh.fragmentShader=sh.fragmentShader.replace('#include <map_fragment>',[
       'if(abs(speciesNo-2.)<.1&&((kind>3.5&&kind<6.5)||abs(kind-11.)<.4)&&finFacing<-.11)discard;',
-      'if(kind<.5){if((abs(speciesNo-2.)<.1||speciesNo>4.5)&&!gl_FrontFacing)discard;vec4 skin=texture2D(map,aqUV);diffuseColor*=skin;',
+      'if(kind<.5){if((abs(speciesNo-2.)<.1||speciesNo>4.5)&&!gl_FrontFacing)discard;vec2 skinUV=aqUV;float rest=resting*inAquarium;',
+      'if(speciesNo<.5&&rest>.01){float meridian=aqUV.y*6.283185,yy=sin(meridian);float stripe=.235+.11*aqUV.x+.024*sin(aqUV.x*10.);float distanceToStripe=yy-stripe;float y=clamp(yy+distanceToStripe*rest*1.18*(1.-smoothstep(.20,.50,abs(distanceToStripe))),-.99,.99);float a=asin(y);if(cos(meridian)<0.)a=3.141593-a;skinUV.y=fract(a*.15915494+1.);}',
+      'vec4 skin=texture2D(map,skinUV);diffuseColor*=skin;',
       'if(speciesNo>2.5&&speciesNo<3.5&&trait.x>.5){float yy=sin(aqUV.y*6.283185);diffuseColor.rgb=mix(vec3(.66,.261,.040),vec3(.035,.050,.057),smoothstep(.0,.66,-yy)*(1.-smoothstep(.28,.83,aqUV.x)));}',
-      'if(speciesNo<.5)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.28,.58,.14))),night*.43);',
+      'if(speciesNo<1.5||abs(speciesNo-3.)<.1){vec3 c=diffuseColor.rgb;float gray=dot(c,vec3(.34,.50,.16));float cool=max(0.,c.b-max(c.r,c.g*.77));float pale=speciesNo<.5?.75:speciesNo<1.5?.54:.36;vec3 restColor=vec3(gray)*vec3(.78,.84,.79)-cool*.078;diffuseColor.rgb=mix(c,max(vec3(0.),restColor),rest*pale);}',
       '}else if((kind>.5&&kind<3.5)||abs(kind-10.)<.4){bool fan=speciesNo>4.5&&kind<1.5;float count=fan?5.:(kind<1.5?15.:11.);float angle=aqUV.x*6.283185*count+sin(aqUV.y*2.1+aqUV.x*4.)*.49;float rays=.5+.5*cos(angle);float ray=mix(smoothstep(.73,.98,rays),.25,smoothstep(.55,2.5,fwidth(angle)));',
       'diffuseColor.a=(.28+(fan?.075:.19)*ray+.07*(1.-aqUV.y))*(.72+.28*smoothstep(0.,.18,aqUV.y));diffuseColor.rgb*=.81+(fan?.13:.32)*ray;if(abs(speciesNo-4.)<.1){diffuseColor.a+=.15*ray+.11;diffuseColor.rgb*=.94+.18*ray;}',
       'if(abs(speciesNo-2.)<.1){if(abs(kind-3.)<.3&&((finFacing>0.&&finLayer<0.)||(finFacing<=0.&&finLayer>0.)))discard;diffuseColor.a*=.72+.28*smoothstep(0.,.29,aqUV.y);}',

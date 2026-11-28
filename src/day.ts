@@ -64,6 +64,8 @@ export class ApartmentDay {
   private wake=1;
   private pearling=0;
   private lampPower=0;
+  private returningToSchedule=false;
+  private wasBoosted=false;
   readonly state:DayState={hour:13,dark:0,warm:0,rain:0,clouds:0,sun:0,ray:vec(.8,-.19,-.56).normalize(),lamp:0,tank:1,moon:0,awake:1,pearls:0};
 
   constructor(capture:boolean){
@@ -129,7 +131,9 @@ export class ApartmentDay {
 
   tank(mode:TankMode){
     if(!tankModes.includes(mode))return;
-    if(this.tankMode!==mode){this.tankMode=mode;this.manualTankAge=0;}
+    if(this.tankMode!==mode||this.boosted){
+      this.tankMode=mode;this.manualTankAge=0;this.returningToSchedule=mode==='Schedule';
+    }
     this.overrideUntil=0;
   }
 
@@ -168,16 +172,20 @@ export class ApartmentDay {
     s.sun=beams*(1-s.rain)*(1-s.clouds*.70);
     const boosted=this.boosted,on=this.tankMode==='On'||boosted;
     const scheduled=this.tankMode==='Schedule'&&!boosted;
+    if(this.wasBoosted&&!boosted&&scheduled)this.returningToSchedule=true;
+    this.wasBoosted=boosted;
     const targetOn=on?1:scheduled?schedule(hour):0,targetMoon=this.tankMode==='Moon'?1:scheduled?moonSchedule(hour):0;
     const tankTime=dt*(this.lapse?720:1);
     this.manualTankAge+=tankTime;
     const targetWake=scheduled?ramp(hour,10.60,10.7667)*(1-ramp(hour,20.67,20.86)):Number(on);
-    const targetPearls=scheduled?ramp(hour,13.82,14.43)*(1-ramp(hour,20.65,21.1)):on?ramp(this.manualTankAge,10200,11400):0;
-    const followsTimeline=scheduled&&(this.blendAge>=1.35||this.lapse);
+    const targetPearls=scheduled?ramp(hour,14,14.43)*(1-ramp(hour,20.65,21.1)):on?ramp(this.manualTankAge,10800,11400):0;
+    const followsTimeline=scheduled&&!this.returningToSchedule&&(this.blendAge>=1.35||this.lapse);
+    const rate=this.returningToSchedule||!scheduled?1/151:.90;
     this.tankOn=s.tank=snap||followsTimeline?targetOn:T.MathUtils.damp(this.tankOn,targetOn,2.1,dt);
     this.tankMoon=s.moon=snap||followsTimeline?targetMoon:T.MathUtils.damp(this.tankMoon,targetMoon,2.1,dt);
-    this.wake=s.awake=snap||followsTimeline?targetWake:T.MathUtils.damp(this.wake,targetWake,scheduled?.9:1/151,tankTime);
-    this.pearling=s.pearls=snap||followsTimeline?targetPearls:T.MathUtils.damp(this.pearling,targetPearls,scheduled?.65:1/105,tankTime);
+    this.wake=s.awake=snap||followsTimeline?targetWake:T.MathUtils.damp(this.wake,targetWake,rate,tankTime);
+    this.pearling=s.pearls=snap||followsTimeline?targetPearls:T.MathUtils.damp(this.pearling,targetPearls,rate,tankTime);
+    if(this.returningToSchedule&&(snap||Math.abs(targetWake-this.wake)<.013&&Math.abs(targetPearls-this.pearling)<.013&&Math.abs(targetOn-this.tankOn)<.013))this.returningToSchedule=false;
     const lamp=(this.lampMode==='Off'?0:this.lampMode==='On'?1:ramp(dark,.38,.89))*this.lampLevel;
     this.lampPower=s.lamp=snap?lamp:T.MathUtils.damp(this.lampPower,lamp,2.,dt);
     return s;

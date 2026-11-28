@@ -1,5 +1,6 @@
 import * as T from 'three';
 export const clock={value:0},night={value:0},evening={value:0};
+export const resting={value:0},pearlingPower={value:0};
 export const waveClock={value:0};
 
 export const waterSwitch={value:1},inAquarium={value:0};
