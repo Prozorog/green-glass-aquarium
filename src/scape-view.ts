@@ -33,8 +33,25 @@ function batch(geo:T.BufferGeometry,material:T.Material,records:Batch){
   mesh.instanceColor=new T.InstancedBufferAttribute(records.colors,3);
   mesh.computeBoundingSphere();return mesh;
 }
+function tileInstances(records:Batch,width:number,depth:number){
+  const tiles=new Map<number,number[]>();
+  for(let i=0;i<records.matrices.length/16;i++){
+    const x=Math.floor((records.matrices[i*16+12]+45)/width),z=Math.floor((records.matrices[i*16+14]+22.5)/depth);
+    const id=x*16+z;if(!tiles.has(id))tiles.set(id,[]);tiles.get(id)!.push(i);
+  }
+  return Array.from(tiles.values(),indices=>{
+    const matrices=new Float32Array(indices.length*16),colors=new Float32Array(indices.length*3);
+    const age=records.age?new Float32Array(indices.length):undefined;
+    indices.forEach((index,i)=>{
+      matrices.set(records.matrices.subarray(index*16,index*16+16),i*16);
+      colors.set(records.colors.subarray(index*3,index*3+3),i*3);
+      if(age)age[i]=records.age![index];
+    });
+    return {matrices,colors,age};
+  });
+}
 function leafMaterial(tex:T.Texture,kind:LeafKind,lite:boolean){
-  const moss=kind==='moss',carpet=kind==='carpet';
+  const moss=kind==='moss',carpet=kind==='carpet',fine=kind==='stem'||kind==='feather';
   return new T.ShaderMaterial({
     vertexColors:true,lights:true,uniforms:{...T.UniformsUtils.clone(T.UniformsLib.lights),...motionUniforms,waveMap:waveTexture,waterEnabled:waterSwitch,atlas:{value:tex},clock,night,evening,algae},side:T.DoubleSide,alphaToCoverage:!lite,
     vertexShader:[
@@ -57,14 +74,19 @@ function leafMaterial(tex:T.Texture,kind:LeafKind,lite:boolean){
       'a*=1.-.72*dryTip*smoothstep(.63,.86,scatter);if(a<'+(lite?'.44':'.035')+')discard;}',
       'vec3 n=normalize(norm);vec3 l=normalize(vec3(-.30,.92,.35));vec3 eye=normalize(cameraPosition-w);',
       'float sun=1.;',
-      '#if NUM_DIR_LIGHT_SHADOWS > 0',`vec3 sc=leafShadow.xyz/leafShadow.w;sc.z-=.00042;vec2 texel=vec2(1.65/${lite?'1024.':'2048.'});sun=.25*(texture(directionalShadowMap[0],sc+vec3(texel,0.))+texture(directionalShadowMap[0],sc-vec3(texel,0.))+texture(directionalShadowMap[0],sc+vec3(texel.x,-texel.y,0.))+texture(directionalShadowMap[0],sc+vec3(-texel.x,texel.y,0.)));`,'#endif','sun=min(sun,movingShade(w));',
+      '#if NUM_DIR_LIGHT_SHADOWS > 0','vec3 sc=leafShadow.xyz/leafShadow.w;sc.z-=.00042;',
+      lite?'vec3 tap=vec3(1.20/1024.,1.20/1024.,0.);sun=(texture(directionalShadowMap[0],sc+tap)+texture(directionalShadowMap[0],sc-tap))*.5;':
+        'vec2 texel=vec2(1.65/2048.);sun=.25*(texture(directionalShadowMap[0],sc+vec3(texel,0.))+texture(directionalShadowMap[0],sc-vec3(texel,0.))+texture(directionalShadowMap[0],sc+vec3(texel.x,-texel.y,0.))+texture(directionalShadowMap[0],sc+vec3(-texel.x,texel.y,0.)));',
+      '#endif','sun=min(sun,movingShade(w));',
+      fine?'float resolved=smoothstep(28.,110.,distance(cameraPosition,w));sun=mix(sun,.50,resolved*.82);':'',
       'float incidence=abs(dot(n,l));float back=max(0.,-dot(n,eye)*dot(n,l));float sky=smoothstep(8.,31.,w.y);float shade=.46+(.67+1.02*incidence)*sun+.35*back+.32*sky;shade*=mix(1.,depthLight(w.y),waterEnabled);',
       moss?'shade*=.72+.46*vUv.y;':carpet?'shade*=.66+.49*vUv.y+.06*sin(w.x*4.+w.z*2.);':'shade*=.72+.38*vUv.y;',
       'float glint=pow(max(0.,dot(faceforward(n,-eye,n),normalize(l+eye))),19.)*.037;',
       'float pocket=.71+.60*smoothstep(7.,32.,w.y);vec3 val=col*(.24+1.04*tex.rgb)*shade*vec3(.78,.98,.83)*pocket+col*glint*.7;',
+      fine?'val*=1.-.075*resolved;':!moss&&!carpet?'val*=1.+.098*sky;':'',
       kind==='crypt'?'if(!gl_FrontFacing)val*=vec3(1.29,.79,.58);':'',
       'if(wear>0.){vec3 senescent=val*mix(vec3(1.91,1.31,.46),vec3(1.35,.69,.28),min(1.,dryEdge*2.7));val=mix(val,senescent,wear);}',
-      'val+=col*vec3(.42,.45,.10)*back*(.24+.76*sun);val=mix(val,vec3(dot(val,vec3(.24,.67,.09))),.030);val*=1.+waterLight(w,clock)*smoothstep(.0,.74,n.y)*(1.-night);val=mix(val,val*vec3(1.12,.79,.55),evening);',
+      'val+=col*vec3(.42,.45,.10)*back*(.24+.76*sun);val=mix(val,vec3(dot(val,vec3(.24,.67,.09))),.030);if(n.y>.02)val*=1.+waterLight(w,clock)*smoothstep(.0,.74,n.y)*(1.-night);val=mix(val,val*vec3(1.12,.79,.55),evening);',
       'val=mix(val,dot(val,vec3(.22,.70,.08))*vec3(.082,.16,.32)+vec3(.0013,.0027,.0054),night);if(col.r<0.)val=vec3(1.,.006,.005);gl_FragColor=vec4(val,a);',
       '#include <tonemapping_fragment>','#include <colorspace_fragment>','}'].join('\n')
   });
@@ -81,8 +103,10 @@ export function addScape(scene:T.Scene,data:WorldData,lite:boolean,showFaults=fa
     scene.add(mesh);solids.push(mesh);
   }
   const gMat=wet(new T.MeshStandardMaterial({color:0xffffff,roughness:.86}));
-  const granules=batch(new T.SphereGeometry(1,8,6),gMat,data.plants.grains);granules.receiveShadow=true;scene.add(granules);
-  counts.granules=granules.count;
+  const grainGeometry=new T.SphereGeometry(1,8,6),mirrorGrainGeometry=lite?new T.SphereGeometry(1,6,4):grainGeometry;
+  const grainRecords=lite?tileInstances(data.plants.grains,13,11):[data.plants.grains];
+  const granules=grainRecords.map(records=>{const mesh=batch(grainGeometry,gMat,records);mesh.receiveShadow=true;scene.add(mesh);return mesh;});
+  counts.granules=data.plants.grains.colors.length/3;
   const stems=new T.Mesh(geometry(data.plants.stalks),wet(new T.MeshStandardMaterial({vertexColors:true,roughness:.7})));stems.castShadow=true;scene.add(stems);
   for(const key of Object.keys(data.plants.batches) as LeafKind[]){
     const tex=bitmapTexture(data.maps[key],false),mat=leafMaterial(tex,key,lite),near=geometry(leafSurface(key)),records=data.plants.batches[key];
@@ -90,18 +114,19 @@ export function addScape(scene:T.Scene,data:WorldData,lite:boolean,showFaults=fa
     if(showFaults)for(const i of data.plants.audit.offenders[key]??[])records.colors[i*3]=-1;
     counts[key]=records.matrices.length/16;
     if(lite&&(key==='carpet'||key==='moss')){
-      const far=geometry(leafSurface(key,true)),tiles=new Map<number,number[]>();
-      for(let i=0;i<counts[key];i++){
-        const tx=Math.floor((records.matrices[i*16+12]+45)/17),tz=Math.floor((records.matrices[i*16+14]+22.5)/15);
-        const id=tx*4+tz;if(!tiles.has(id))tiles.set(id,[]);tiles.get(id)!.push(i);
-      }
-      for(const indices of tiles.values()){
-        const matrices=new Float32Array(indices.length*16),colors=new Float32Array(indices.length*3),ages=new Float32Array(indices.length);
-        indices.forEach((index,i)=>{matrices.set(records.matrices.subarray(index*16,index*16+16),i*16);colors.set(records.colors.subarray(index*3,index*3+3),i*3);ages[i]=records.age![index];});
-        const nearTile=near.clone(),farTile=far.clone(),age=new T.InstancedBufferAttribute(ages,1);
+      const far=geometry(leafSurface(key,true));
+      for(const tile of tileInstances(records,17,15)){
+        const nearTile=near.clone(),farTile=far.clone(),age=new T.InstancedBufferAttribute(tile.age!,1);
         nearTile.setAttribute('leafAge',age);farTile.setAttribute('leafAge',age);
-        const mesh=batch(nearTile,mat,{matrices,colors});mesh.receiveShadow=true;mesh.castShadow=true;mesh.customDepthMaterial=depth;mesh.computeBoundingBox();
+        const mesh=batch(nearTile,mat,tile);mesh.receiveShadow=true;mesh.castShadow=true;mesh.customDepthMaterial=depth;mesh.computeBoundingBox();
         scene.add(mesh);detail.push({mesh,near:nearTile,far:farTile,bounds:mesh.boundingBox!});
+      }
+      continue;
+    }
+    if(lite&&(key==='stem'||key==='feather')){
+      for(const tile of tileInstances(records,17,15)){
+        const geo=near.clone();geo.setAttribute('leafAge',new T.InstancedBufferAttribute(tile.age!,1));
+        const mesh=batch(geo,mat,tile);mesh.receiveShadow=true;mesh.castShadow=true;mesh.customDepthMaterial=depth;scene.add(mesh);
       }
       continue;
     }
@@ -111,7 +136,9 @@ export function addScape(scene:T.Scene,data:WorldData,lite:boolean,showFaults=fa
     if(key==='sword'||key==='crypt'||key==='fern')moving.push(inst);
   }
   if(lite)scene.onBeforeRender=(_renderer,_scene,camera)=>{
-    for(const tile of detail)tile.mesh.geometry=tile.bounds.distanceToPoint(camera.position)>42?tile.far:tile.near;
+    const mirror=camera.userData.aquariumMirror===true;
+    for(const mesh of granules)mesh.geometry=mirror?mirrorGrainGeometry:grainGeometry;
+    for(const tile of detail)tile.mesh.geometry=tile.bounds.distanceToPoint(camera.position)>(mirror?18:25)?tile.far:tile.near;
   };
   const ray=new T.Raycaster();(ray as T.Raycaster & {firstHitOnly:boolean}).firstHitOnly=true;
   const sight=new T.Raycaster();(sight as T.Raycaster & {firstHitOnly:boolean}).firstHitOnly=true;const line=vec();

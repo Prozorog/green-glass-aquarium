@@ -2,6 +2,11 @@ export const surfaceGLSL=`
 uniform sampler2D surfaceMirror;
 uniform mat4 surfaceMatrix;
 uniform float mirrorPixel,algae;
+#ifdef MIRROR_HISTORY
+uniform sampler2D priorSurfaceMirror;
+uniform mat4 priorSurfaceMatrix;
+uniform float mixSurfaceMirror;
+#endif
 vec3 projected(sampler2D image,mat4 m,vec3 point,vec2 offset){
   vec4 clip=m*vec4(point,1.);vec2 coords=clip.xy/clip.w;
   return textureLod(image,clamp(coords+offset,.001,.999),0.).rgb;
@@ -36,16 +41,30 @@ vec3 interfaceTop(vec3 src,vec2 uv,vec3 ray,float stop,out float topHit){
   bool wetEye=abs(eye.x)<44.4&&abs(eye.z)<21.89&&eye.y<43.;
   if(below){
     vec4 mirrorClip=surfaceMatrix*vec4(p,1.);
-    vec2 reflectedUV=clamp(mirrorClip.xy/mirrorClip.w+bend,.003,.997);
+    vec2 projectedUV=mirrorClip.xy/mirrorClip.w+bend;
+    vec2 reflectedUV=clamp(projectedUV,.003,.997);
     vec3 reflection=texture2D(surfaceMirror,reflectedUV).rgb;
+    if(wetEye){
+      vec2 overflow=abs(projectedUV-.5)-.498;
+      reflection=mix(reflection,vec3(.145,.140,.125),smoothstep(-.002,.019,max(overflow.x,overflow.y)));
+    }
+    if(!wetEye){
+      vec2 spread=vec2(mirrorPixel*1.25,0.);
+      reflection=(reflection*2.+texture2D(surfaceMirror,reflectedUV+spread).rgb+texture2D(surfaceMirror,reflectedUV-spread).rgb)*.25;
+    }
+    #ifdef MIRROR_HISTORY
+    if(mixSurfaceMirror<1.)reflection=mix(projected(priorSurfaceMirror,priorSurfaceMatrix,p,bend),reflection,mixSurfaceMirror);
+    #endif
     float critical=sqrt(1.-1./(1.333*1.333)),tir=1.-smoothstep(critical-.026,critical+.026,mu);
     if(wetEye){
       src=mix(ceilingLight(p,refract(ray,-n,1.333)),reflection*.89,max(f,tir));
     }else{
-      vec2 spread=vec2(mirrorPixel*1.25,0.);
-      reflection=(reflection*2.+texture2D(surfaceMirror,reflectedUV+spread).rgb+texture2D(surfaceMirror,reflectedUV-spread).rgb)*.25;
       float bright=dot(reflection,vec3(.21,.72,.07));
-      src=vec3(.018,.025,.016)+reflection*.83/(1.+1.39*bright);
+      float across=smoothstep(-21.9,21.9,p.z);
+      vec3 darkMirror=vec3(.018,.025,.016)+reflection*.83/(1.+1.39*bright);
+      float foliage=smoothstep(.014,.093,reflection.g-max(reflection.r,reflection.b));
+      vec3 darkLeaf=vec3(.028,.056,.033)+min(reflection,vec3(.15))*.17;
+      src=mix(darkMirror,darkLeaf,foliage*.83)*(.91+.09*across+.028*field.z);
     }
   }else{
     vec3 through=texture2D(source,clamp(uv+vec2(field.y,-field.z)*.012,.001,.999)).rgb;

@@ -7,14 +7,17 @@ const definitions=[
   ['Back',new T.Vector3(0,0,-1),new T.Vector3(0,22,-21.91)],
   ['Front',new T.Vector3(0,0,1),new T.Vector3(0,22,21.91)]
 ] as const;
-export function paneMirrors(renderer:T.WebGLRenderer,scene:T.Scene,size:number){
+export function paneMirrors(renderer:T.WebGLRenderer,scene:T.Scene,size:number,history:boolean){
   const mirrors=definitions.map(([name,n,p])=>{
     const dim=n.x?new T.Vector3(.15,43,44):new T.Vector3(89,43,.15);
-    return {name,n,p,box:new T.Box3().setFromCenterAndSize(p,dim),...tankMirror(renderer,scene,n,p,size)};
+    return {name,n,p,box:new T.Box3().setFromCenterAndSize(p,dim),...tankMirror(renderer,scene,n,p,size,history)};
   });
   const uniforms:Record<string,T.IUniform>={};
-  for(const m of mirrors){uniforms['pane'+m.name]={value:m.texture};uniforms['mat'+m.name]={value:m.matrix};}
-  function update(camera:T.PerspectiveCamera,frustum:T.Frustum){
+  for(const m of mirrors){
+    uniforms['pane'+m.name]=m.image;uniforms['mat'+m.name]={value:m.matrix};
+    uniforms['priorPane'+m.name]=m.priorImage;uniforms['priorMat'+m.name]=m.priorMatrix;uniforms['mixPane'+m.name]=m.blend;
+  }
+  function select(camera:T.PerspectiveCamera,frustum:T.Frustum,visible:ReturnType<typeof tankMirror>[]){
     const eye=camera.position;
     for(const m of mirrors){
       if(!frustum.intersectsBox(m.box))continue;
@@ -23,22 +26,37 @@ export function paneMirrors(renderer:T.WebGLRenderer,scene:T.Scene,size:number){
       const vertical=Math.max(Math.abs(eye.y),Math.abs(eye.y-43));
       // A pane viewed close to its normal cannot reach the TIR band anywhere in its bounds.
       if(normalDistance>1.12*Math.hypot(across,vertical))continue;
-      m.update(camera);
+      visible.push(m);
     }
   }
-  return {uniforms,update};
+  return {uniforms,select};
 }
 
 export const paneGLSL=`
 uniform sampler2D paneLeft,paneRight,paneBack,paneFront;
 uniform mat4 matLeft,matRight,matBack,matFront,worldClip;
+#ifdef MIRROR_HISTORY
+uniform sampler2D priorPaneLeft,priorPaneRight,priorPaneBack,priorPaneFront;
+uniform mat4 priorMatLeft,priorMatRight,priorMatBack,priorMatFront;
+uniform float mixPaneLeft,mixPaneRight,mixPaneBack,mixPaneFront;
+vec3 reprojected(sampler2D image,mat4 matrix,sampler2D oldImage,mat4 oldMatrix,float weight,vec3 point,vec2 offset){
+  vec3 recent=projected(image,matrix,point,offset);
+  if(weight>=1.)return recent;
+  return mix(projected(oldImage,oldMatrix,point,offset),recent,weight);
+}
+#endif
 vec3 reflectedPane(vec3 p,vec3 n,vec2 offset){
-  vec3 result=vec3(.13,.135,.119);
-  if(n.x<-.5)result=projected(paneLeft,matLeft,p,offset);
-  else if(n.x>.5)result=projected(paneRight,matRight,p,offset);
-  else if(n.z<-.5)result=projected(paneBack,matBack,p,offset);
-  else result=projected(paneFront,matFront,p,offset);
-  return result;
+  #ifdef MIRROR_HISTORY
+  if(n.x<-.5)return reprojected(paneLeft,matLeft,priorPaneLeft,priorMatLeft,mixPaneLeft,p,offset);
+  if(n.x>.5)return reprojected(paneRight,matRight,priorPaneRight,priorMatRight,mixPaneRight,p,offset);
+  if(n.z<-.5)return reprojected(paneBack,matBack,priorPaneBack,priorMatBack,mixPaneBack,p,offset);
+  return reprojected(paneFront,matFront,priorPaneFront,priorMatFront,mixPaneFront,p,offset);
+  #else
+  if(n.x<-.5)return projected(paneLeft,matLeft,p,offset);
+  if(n.x>.5)return projected(paneRight,matRight,p,offset);
+  if(n.z<-.5)return projected(paneBack,matBack,p,offset);
+  return projected(paneFront,matFront,p,offset);
+  #endif
 }
 vec3 roomThroughGlass(vec3 p,vec3 r,vec3 n){
   vec3 air=refract(r,-n,1.333);
@@ -48,7 +66,11 @@ vec3 roomThroughGlass(vec3 p,vec3 r,vec3 n){
   float t=min(farT.x,min(farT.y,farT.z));vec3 end=p+t*air;
   float soft=.81+.19*clamp((end.y+45.)/166.,0.,1.);
   vec3 room=vec3(.155,.151,.132)*soft;
-  if(farT.y<t+.12&&air.y<0.)room=vec3(.189,.160,.113)*(.94+.06*sin(end.x*.21+sin(end.z*.15)));
+  if(air.y<0.){
+    float oak=1.-smoothstep(-12.,34.,farT.y-min(farT.x,farT.z));
+    vec3 floorColor=vec3(.151,.142,.113)*(.97+.03*sin(end.x*.08+sin(end.z*.055)));
+    room=mix(room,floorColor,oak*smoothstep(.16,.72,-air.y));
+  }
   return mix(room,room*vec3(.085,.13,.24),night);
 }
 vec3 paneAt(vec3 src,vec2 uv,vec3 r,float hit,float depth,bool entering){
