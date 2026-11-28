@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {MeshData,TAU,clamp,geometry,mix,smooth,vec} from '../shared';
 import {Species,axial,contour} from './spec';
-import {waveTexture,waterSwitch} from '../waves';
+import {waveTexture,waterSwitch,inAquarium} from '../waves';
 import {bitmapTexture,causticFunction,clock,night} from '../lighting';
 
 class AnimalMesh extends MeshData{
@@ -136,11 +136,13 @@ export function animalGeometry(s:Species,hi:boolean){
   if(s.id==='amano-shrimp')shrimpLimbs(d,s,hi);else fishFins(d,s,hi);
   const [u,ey,rad]=s.eye,ex=axial(s,u);
   for(const side of [-1,1]){
-    const z=contour(s.profile,u,3)*.81+(s.id==='amano-shrimp'?.025:0);
-    ellipsoid(d,vec(ex,ey,z*side),vec(rad,rad*.99,rad*.59),s.iris,4,hi?20:10);
-    ellipsoid(d,vec(ex+rad*.073,ey,z*side+rad*.40*side),vec(rad*.64,rad*.66,rad*.29),0x0e1110,5,hi?16:8);
-    ellipsoid(d,vec(ex,ey,z*side+rad*.28*side),vec(rad*.92,rad*.93,rad*.51),0xd1dad7,6,hi?18:8);
-    ellipsoid(d,vec(ex+rad*.22,ey+rad*.33,z*side+rad*.72*side),vec(rad*.128,rad*.108,rad*.05),0xf5f4e7,11,hi?9:6);
+    const high=contour(s.profile,u,1),low=contour(s.profile,u,2);
+    const latitude=Math.asin(clamp((2*ey-high-low)/(high-low),-.94,.94));
+    const z=sidePoint(s,u,latitude).z+(s.id==='amano-shrimp'?.010:-rad*.075);
+    ellipsoid(d,vec(ex,ey,z*side),vec(rad,rad*.91,rad*.22),s.iris,4,hi?24:12);
+    ellipsoid(d,vec(ex+rad*.04,ey,(z+rad*.15)*side),vec(rad*.65,rad*.65,rad*.115),0x12150f,5,hi?19:10);
+    ellipsoid(d,vec(ex,ey,(z+rad*.12)*side),vec(rad*.86,rad*.83,rad*.20),0x78837a,6,hi?20:10);
+    ellipsoid(d,vec(ex+rad*.25,ey+rad*.29,(z+rad*.30)*side),vec(rad*.095,rad*.081,rad*.03),0xece9d6,11,hi?10:6);
   }
   const g=geometry(d.pack());g.setAttribute('part',new T.Float32BufferAttribute(d.parts,1));
   g.scale(s.length,s.length,s.length);return g;
@@ -152,10 +154,10 @@ const animFunctions=[
 ].join('\n');
 export function fishMaterial(s:Species,index:number,skin:Skin){
   const map=bitmapTexture(skin.skin,false),ir=bitmapTexture(skin.ir,false);ir.colorSpace=T.NoColorSpace;
-  const mat=new T.MeshPhysicalMaterial({map,vertexColors:true,transparent:true,side:T.DoubleSide,roughness:.45,metalness:.075,clearcoat:.70,clearcoatRoughness:.29,iridescence:.51,iridescenceMap:ir,iridescenceIOR:1.27,iridescenceThicknessRange:[135,297],envMapIntensity:.49});
+  const mat=new T.MeshPhysicalMaterial({map,vertexColors:true,transparent:true,side:T.DoubleSide,roughness:.49,metalness:.036,clearcoat:.19,clearcoatRoughness:.45,iridescence:.37,iridescenceMap:ir,iridescenceIOR:1.27,iridescenceThicknessRange:[135,297],envMapIntensity:.29});
   mat.forceSinglePass=true;
   mat.onBeforeCompile=sh=>{
-    Object.assign(sh.uniforms,{waveMap:waveTexture,waterEnabled:waterSwitch,sizeCm:{value:s.length},speciesNo:{value:index},aqClock:clock,night});
+    Object.assign(sh.uniforms,{waveMap:waveTexture,waterEnabled:waterSwitch,inAquarium,sizeCm:{value:s.length},speciesNo:{value:index},aqClock:clock,night});
     sh.vertexShader=animFunctions+'\n'+sh.vertexShader;
     sh.vertexShader=sh.vertexShader.replace('#include <begin_vertex>',[
       '#include <begin_vertex>','kind=part;tint=gait.w;trait=traits;aqUV=uv;float longitudinal=.50-position.x/sizeCm;',
@@ -166,7 +168,7 @@ export function fishMaterial(s:Species,index:number,skin:Skin){
     ].join('\n'));
     sh.vertexShader=sh.vertexShader.replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\nfloat ax=.5-position.x/sizeCm;objectNormal.x+=objectNormal.z*(wave(ax+.006)-wave(ax-.006))/.012*(speciesNo>4.5?.22:1.);');
     sh.vertexShader=sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nanimalWorld=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;');
-    sh.fragmentShader='varying float kind;varying float tint;varying vec2 trait;varying vec2 aqUV;varying vec3 animalWorld;uniform float speciesNo;uniform float aqClock;uniform float night;\n'+causticFunction+'\n'+sh.fragmentShader;
+    sh.fragmentShader='varying float kind;varying float tint;varying vec2 trait;varying vec2 aqUV;varying vec3 animalWorld;uniform float inAquarium;uniform float speciesNo;uniform float aqClock;uniform float night;\n'+causticFunction+'\n'+sh.fragmentShader;
     sh.fragmentShader=sh.fragmentShader.replace('#include <map_fragment>',[
       'if(kind<.5){vec4 skin=texture2D(map,aqUV);diffuseColor*=skin;',
       'if(speciesNo>2.5&&speciesNo<3.5&&trait.x>.5){float yy=sin(aqUV.y*6.283185);diffuseColor.rgb=mix(vec3(.66,.261,.040),vec3(.035,.050,.057),smoothstep(.0,.66,-yy)*(1.-smoothstep(.28,.83,aqUV.x)));}',
@@ -175,13 +177,13 @@ export function fishMaterial(s:Species,index:number,skin:Skin){
       'diffuseColor.a=(.28+(fan?.075:.19)*ray+.07*(1.-aqUV.y))*(.72+.28*smoothstep(0.,.18,aqUV.y));diffuseColor.rgb*=.81+(fan?.13:.32)*ray;',
       'if(kind<1.5&&speciesNo<1.5){vec3 rootHue=speciesNo<.5?vec3(.51,.023,.024):vec3(.58,.19,.074);diffuseColor.rgb=mix(diffuseColor.rgb,rootHue,(1.-smoothstep(.03,.32,aqUV.y))*.82);}',
       'if(speciesNo<.5&&kind>1.5&&kind<2.5)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.91,.92,.84),smoothstep(.68,.96,aqUV.y)*.65);',
-      '}else if(abs(kind-6.)<.4)diffuseColor.a=.10;else if(abs(kind-9.)<.4)diffuseColor.a=.78;',
+      '}else if(abs(kind-6.)<.4)diffuseColor.a=.052;else if(abs(kind-9.)<.4)diffuseColor.a=.78;',
       'diffuseColor.rgb*=tint;'
     ].join('\n'));
-    sh.fragmentShader=sh.fragmentShader.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nif(kind>3.5&&kind<6.5)roughnessFactor=.18;');
-    sh.fragmentShader=sh.fragmentShader.replace('#include <opaque_fragment>','outgoingLight+=reflectedLight.directDiffuse*waterLight(animalWorld,aqClock)*smoothstep(.0,.82,sin(aqUV.y*6.28318))*(1.-night);if(kind>10.5)outgoingLight+=vec3(.28);\n#include <opaque_fragment>');
+    sh.fragmentShader=sh.fragmentShader.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nif(kind>3.5&&kind<6.5)roughnessFactor=.22;else if(kind<.5)roughnessFactor+=.08*smoothstep(.15,.95,sin(aqUV.y*6.283185));');
+    sh.fragmentShader=sh.fragmentShader.replace('#include <opaque_fragment>','outgoingLight+=reflectedLight.directDiffuse*waterLight(animalWorld,aqClock)*smoothstep(.0,.82,sin(aqUV.y*6.28318))*(1.-night);float rim=pow(1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.),3.);float belly=kind<.5?smoothstep(.05,.78,-sin(aqUV.y*6.28318)):0.;outgoingLight+=vec3(.068,.059,.040)*rim*(belly+float(kind>.5&&kind<3.5)*.76)*(1.-night);outgoingLight*=mix(1.,depthLight(animalWorld.y),inAquarium*waterEnabled);if(abs(kind-11.)<.4)outgoingLight+=vec3(.18);\n#include <opaque_fragment>');
   };
-  mat.customProgramCacheKey=()=> 'animal-v1';return mat;
+  mat.customProgramCacheKey=()=> 'animal-v11';return mat;
 }
 export function fishBatch(s:Species,index:number,skin:Skin,hi:boolean,capacity:number,material?:T.MeshPhysicalMaterial){
   const geo=animalGeometry(s,hi),mat=material??fishMaterial(s,index,skin);
