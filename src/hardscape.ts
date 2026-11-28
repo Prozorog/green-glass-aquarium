@@ -4,64 +4,53 @@ import {Anchor,Capsule,Hardscape,MeshData,P3,P3Plane,Stone,TAU,array3,clamp,floo
 type Limb=[P3[],number,number];
 // Major snags and roots follow the grain of two separate root plates.
 const limbs:Limb[]=[
-  [[[-25,5,1],[-25,10,0],[-22.7,16,-1],[-25,22,-3],[-29,28,-4],[-32,34,-5]],3.15,.70],
-  [[[-24,10,0],[-19,11,2],[-14,12.7,3],[-6,12.0,3],[1,13.2,1],[7,16,-1]],2.05,.28],
-  [[[-24,8,2],[-29,9.7,4],[-34,9.9,6],[-39,7.8,9],[-42,6.2,12]],1.85,.13],
-  [[[-23,14,-1],[-19.5,18,-1],[-18,22,-2],[-15.3,25.8,-3],[-12.4,29,-5]],1.55,.24],
-  [[[-25,21,-3],[-28,22,0],[-32,25,2],[-35.8,27.5,2]],1.16,.22],
-  [[[-26,25,-4],[-25,28,-6],[-24,30.4,-7],[-24.6,32,-8]],.88,.17],
-  [[[-24.4,14,0],[-27,14.2,3],[-29,13.8,7],[-33.5,12.8,9]],1.28,.25],
-  [[[-16,12,3],[-13,14.5,2],[-11.8,17,1],[-10,18.5,-.5]],.83,.13],
-  [[[17,5,-2],[16,11,-4],[17,16,-4],[20.6,21.5,-5],[21.3,27,-6],[24,32.5,-8],[26.6,36.5,-10]],3.7,.88],
-  [[[18,14,-4],[14.7,17,-3],[12,21,-4],[10.6,25,-5],[7,29.3,-6]],2.12,.64],
-  [[[15,11,-3],[12,12,0],[8,12.6,3],[3.5,10,5],[-1.6,8.5,6]],2,.23],
-  [[[18.3,18,-4],[23,19.4,-2],[28,20.4,1],[31.4,23,2],[35,25,0]],1.65,.33],
-  [[[21,26,-6],[24.4,27.6,-4],[27.7,30.5,-3],[31,32,-4]],1.28,.25],
-  [[[16,9,-3],[20,10.7,1],[23.1,8.5,5],[29,7.5,10]],2.0,.27],
-  [[[20,20,-6],[18.5,23,-9],[19.4,26,-12],[18.2,30,-14]],1.65,.38],
-  [[[11.8,21,-4],[8,22,-2],[5.5,24,-1]],.78,.21]
+  [[[-36,6.5,5],[-31,8.4,5.8],[-26.2,10.7,2.3],[-22.4,13.2,1.0],[-16.6,13.8,3.2],[-11.1,12.4,3.5],[-5,12.6,2.1],[1.4,15.2,.1]],4.25,1.0],
+  [[[-22.9,12.6,1.3],[-25.5,17.2,-.3],[-26.1,21.1,-2.2],[-29.9,25,-2.6],[-32.3,29.5,-4],[-35.3,32,-5]],3.0,.89],
+  [[[-27,20.9,-1.9],[-31.1,21.8,1.1],[-34.8,23.4,2.3],[-37.1,27.3,2.2]],1.95,.69],
+  [[[-22.4,12.9,1.6],[-19.4,16.2,-.4],[-18.1,20.2,-.1],[-14.4,22.4,-1.9]],2.12,.77],
+  [[[-31,8.7,5],[-32.1,7.9,8.6],[-35.3,6.7,11.4],[-39.9,6.0,12.2]],2.55,.43],
+  [[[32.9,6.5,5.8],[28.5,8.2,6.8],[23.7,10.2,3.5],[19.8,12.2,-1.2],[15.2,12.5,-2.1],[11,13.2,-.4],[7.2,12.6,2.1],[2.2,10.0,5.5]],4.65,1.03],
+  [[[17.2,12.6,-1.8],[19.2,17.1,-3.9],[22.8,20.2,-3.5],[23.3,25.9,-5.5],[26.7,29.0,-7.1],[29.7,34.3,-8.9]],3.52,1.18],
+  [[[22.3,19.7,-3.7],[26.6,20.7,-.4],[30.7,22.8,1.0],[34.2,25.4,.2]],2.36,.79],
+  [[[17.8,14,-2.4],[15.9,17.8,-4.1],[13.3,19.8,-5.1],[11.8,23.5,-6.8],[9.5,26.3,-7.6]],2.59,.90],
+  [[[22.3,10.4,1.1],[21.8,8.6,4.4],[24.1,7.5,8.3],[28.4,6.1,11.2]],2.52,.48]
 ];
 
 function growWood() {
   const data=new MeshData(), caps:Capsule[]=[], anchors:Anchor[]=[], rng=random(8149);
   function limb(path:P3[],base:number,end:number,level:number) {
     const curve=new T.CatmullRomCurve3(path.map(p=>vec(...p)));
-    const length=curve.getLength(), slices=Math.max(7,Math.ceil(length*2.4)), sides=level?13:42;
+    const length=curve.getLength(), slices=Math.max(7,Math.ceil(length*2.4)), sides=level?16:64;
     const frames=curve.computeFrenetFrames(slices,false);
     const seed=rng()*80, ridges=level?6:12+Math.floor(rng()*6);
     const start=data.p.length/3;
     let last=curve.getPointAt(0),lastR=base;
-    const ring=(t:number)=>mix(base,end,t**.74)*(1+.105*Math.sin(t*12+seed)+.055*Math.sin(t*26+seed));
+    const ring=(t:number)=>mix(base,end,t**.82)*(1+.28*Math.exp(-t*7.)+.12*Math.sin(t*12+seed)+.074*Math.sin(t*25+seed));
     for(let j=0;j<=slices;j++){
       const t=j/slices,center=curve.getPointAt(t),rad=ring(t);
       if(j>0 && (j%4===0||j===slices)){
         caps.push({a:array3(last),b:array3(center),r:lastR*1.11,end:rad*1.11});last=center;lastR=rad;
       }
-      if(level===0 && j%5===2 && t<.86 && center.y<25 && rng()>.14)
-        anchors.push({p:[center.x,center.y+rad*.85,center.z],r:rad*mix(.85,1.55,rng()),tag:'wood'});
+      if(level===0 && j%5===2 && t<.86 && center.y<30 && rng()>.09)
+        anchors.push({p:[center.x,center.y+rad*.85,center.z],r:rad*mix(.67,1.16,rng()),tag:'wood'});
       for(let k=0;k<=sides;k++){
-        const a=k/sides*TAU, q=a+Math.sin(t*5+seed)*.115+t*.32;
+        const a=k/sides*TAU, q=a+Math.sin(t*6+seed)*.24+t*.46+.08*Math.sin(t*11+a*2.4);
         const grooves=Math.sin(q*ridges+.7*Math.sin(q*3+seed+t*6));
         const valley=Math.pow(.5+.5*grooves,3.2);
         const splinter=(j===slices?(.27+.73*noise(Math.cos(a)*4+seed,Math.sin(a)*4))*base*.9:0);
-        const r=rad*(.92+.13*Math.sin(q*3+.6*seed)+.10*Math.sin(q*5+seed)-.18*valley);
+        const r=rad*(.92+.13*Math.sin(q*3+.6*seed)+.10*Math.sin(q*5+seed)-.235*valley+.055*Math.sin(q*7+t*12+seed));
         const n=frames.normals[j].clone().multiplyScalar(Math.cos(a)).addScaledVector(frames.binormals[j],Math.sin(a));
         const p=center.clone().addScaledVector(n,r).addScaledVector(frames.tangents[j],splinter);
         const nc=n.clone().addScaledVector(frames.normals[j],.18*Math.cos(q*ridges)*Math.sin(a)).normalize();
         const light=(.47+.56*(1-valley))*(.78+.22*clamp((center.y-4)/14,0,1));
-        data.vertex(p,nc,k/sides+seed%1,t*length/13+seed,light);
+        data.vertex(p,nc,k/sides*(1.+base*.22)+seed%1,t*length/5.4+seed,light);
         if(j&&k){const id=start+j*(sides+1)+k;data.quad(id-sides-2,id-sides-1,id,id-1);}
       }
     }
     const tip=curve.getPointAt(1),normal=curve.getTangentAt(1);
     const ci=data.vertex(tip,normal,.5,.5,new T.Color(.9,.72,.56));
     for(let k=0;k<sides;k++)data.ix.push(ci,start+slices*(sides+1)+k,start+slices*(sides+1)+k+1);
-    if(level===0) for(let k=0;k<2;k++){
-      const t=.43+(k+rng()*.8)*.24, root=curve.getPointAt(t);
-      const axis=curve.getTangentAt(t).multiplyScalar(3+rng()*2).add(vec((rng()-.5)*7,rng()*2,(rng()-.5)*7));
-      const mid=root.clone().addScaledVector(axis,.57),tip=root.clone().add(axis).add(vec(rng()-.5,1,rng()-.5));
-      limb([array3(root),array3(mid),array3(tip)],ring(t)*.31,.085,1);
-    }
+
   }
   limbs.forEach(([p,r,e])=>limb(p,r,e,0));return {wood:data.pack(),caps,anchors};
 }
@@ -117,7 +106,7 @@ function growRocks(anchors:Anchor[]){
       }
     });
     stones.push({center:array3(center),planes,radius:Math.max(w,h,d)});
-    anchors.push({p:[x-w*.27,center.y+h*.22,z+d*.25],r:w*.28,tag:'rock'});
+    for(const [offset,depth] of [[-.26,.26],[-.18,.18],[.16,-.22]])anchors.push({p:[x+w*offset,center.y+h*.25,z+d*depth],r:w*.15,tag:'rock'});
   }
   return {rock:data.pack(),stones};
 }

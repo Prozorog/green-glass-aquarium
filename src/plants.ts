@@ -157,10 +157,10 @@ export function plantLayout(hard:Hardscape):PlantSet{
     place('carpet',vec(x,floorY(x,z)+.07,z),r()*TAU,(r()-.5)*.22,(r()-.5)*.18,h,h,c,.65+.33*r());
   }
   const gm:number[]=[],gc:number[]=[];
-  for(let i=0;i<5750;i++){
+  for(let i=0;i<10900;i++){
     let x=mix(-44.32,44.32,r()),z=mix(-21.8,21.8,r()),y=floorY(x,z);
-    if(i<2400){z=21.90+(r()-.55)*.10;y=r()*floorY(x,z);}
-    const len=mix(.09,.222,r());q.setFromEuler(e.set(r()*2,r()*4,r()*2));mat.compose(vec(x,y,z),q,vec(len,len*mix(.64,.99,r()),len*mix(.71,1.01,r())));
+    if(i<3600){z=21.91+(r()-.42)*.13;y=r()*floorY(x,z);}else if(i<4900){x=(i%2?1:-1)*44.42;y=r()*floorY(x,z);}
+    const len=mix(.105,.197,r());q.setFromEuler(e.set(r()*2,r()*4,r()*2));mat.compose(vec(x,y,z),q,vec(len,len*mix(.64,.99,r()),len*mix(.71,1.01,r())));
     gm.push(...mat.elements);const c=shade(0x1c1b19,0x37332d,r());gc.push(c.r,c.g,c.b);
   }
   const batches={} as Record<LeafKind,Batch>;for(const k of leafKinds)batches[k]=packBatch(raws[k].m,raws[k].c);

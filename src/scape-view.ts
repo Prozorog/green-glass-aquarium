@@ -81,12 +81,13 @@ export function addScape(scene:T.Scene,data:WorldData,lite:boolean) {
   for(const key of ['soil','rock','wood'] as const){
     const tex=bitmapTexture(data.maps[key]);
     const mat=wet(new T.MeshStandardMaterial({map:tex,bumpMap:tex,bumpScale:key==='wood'?.19:key==='rock'?.12:.055,vertexColors:true,side:T.DoubleSide,roughness:key==='wood'?.79:.87,metalness:key==='rock'?.055:0}));
+    if(key==='wood'){mat.normalMap=bitmapTexture(data.maps.barkNormal);mat.normalMap.colorSpace=T.NoColorSpace;mat.normalScale.set(.82,.82);mat.bumpMap=null;}
     const geo=geometry(data.hard[key]),mesh=new T.Mesh(geo,mat);
     computeBoundsTree.call(geo);mesh.raycast=acceleratedRaycast;mesh.castShadow=key!=='soil';mesh.receiveShadow=true;mesh.name=key;
     scene.add(mesh);solids.push(mesh);
   }
   const gMat=wet(new T.MeshStandardMaterial({color:0xffffff,roughness:.86}));
-  const granules=batch(new T.IcosahedronGeometry(1,0),gMat,data.plants.grains);granules.receiveShadow=true;scene.add(granules);
+  const granules=batch(new T.SphereGeometry(1,8,6),gMat,data.plants.grains);granules.receiveShadow=true;scene.add(granules);
   counts.granules=granules.count;
   const stems=new T.Mesh(geometry(data.plants.stalks),wet(new T.MeshStandardMaterial({vertexColors:true,roughness:.7})));scene.add(stems);
   for(const key of Object.keys(data.plants.batches) as LeafKind[]){
