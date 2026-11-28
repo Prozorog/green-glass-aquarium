@@ -18,7 +18,15 @@ for(const s of species){
         p.add(0xc3bcaa,.097*detail*Math.exp(-((y+.095)**2)/.002));
       }
       const cheek=band(u,.055,.27,.055)*band(y,-.65,.57,.23);
-      const offset=scale*detail*(s.id==='glass-catfish'?1:2.65)+2.1*Math.sin(u*9+y*4)+cheek*(2.1*Math.sin(u*165+y*7)+1.6*Math.cos(y*53-u*79));
+      let relief=scale*detail*(s.id==='glass-catfish'?1:2.65);
+      if(s.id==='harlequin-rasbora'){
+        const track=side*7.7,cell=Math.floor(track),across=track-cell-.5;
+        const along=u*36+cell*.5,arc=.60-.76*across*across;
+        const rim=Math.exp(-((along-Math.floor(along)-arc)**2)/.012);
+        const flank=band(y,-.73,.72,.26)*band(u,.21,.74,.12);
+        relief=(rim-.33)*flank*7.2;p.ir+=rim*flank*.12;
+      }
+      const offset=relief+2.1*Math.sin(u*9+y*4)+cheek*(2.1*Math.sin(u*165+y*7)+1.6*Math.cos(y*53-u*79));
       im.data[k]=p.r+offset;im.data[k+1]=p.g+offset;im.data[k+2]=p.b+offset;im.data[k+3]=255*clamp(p.a,0,1);
       if(i%4===0&&j%4===0){const m=(j/4*256+i/4)*4;mi.data[m]=mi.data[m+1]=mi.data[m+2]=p.ir*255;mi.data[m+3]=255;}
     }

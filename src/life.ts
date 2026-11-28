@@ -29,7 +29,7 @@ export class AquariumLife {
   constructor(scene:T.Scene,readonly data:WorldData,readonly scape:ScapeView,skins:Skin[],private lite:boolean){
     this.field=new DistanceField(data.field);
     species.forEach((s,i)=>{
-      const high=fishBatch(s,i,skins[i],true,s.count),low=fishBatch(s,i,skins[i],false,s.count,high.mesh.material as T.MeshPhysicalMaterial);
+      const high=fishBatch(s,i,skins[i],true,s.count),low=fishBatch(s,i,skins[i],false,s.count,high.mesh.material);
       high.mesh.receiveShadow=low.mesh.receiveShadow=true;
       scene.add(high.mesh,low.mesh);this.batches.push({high,low});
     });
