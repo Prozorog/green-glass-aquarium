@@ -208,24 +208,49 @@ export class AquariumLife {
       a.phase+=dt*(k===2?mix(4.1,1.9,n):mix(3.2,1.45,k<4||k===RUMMY?n:0)+a.speed*(k===0||k===RUMMY?1.48:.98));
     }
   }
-  // Picks a resting spot on the glass, the wood or a stone. The first otocinclus starts on the front glass.
+  // Leaf faces wide and level enough for an otocinclus: sword and crypt leaves, a third of the way up the blade.
+  private leafPerches?:{p:T.Vector3;n:T.Vector3}[];
+  private leaves(){
+    if(this.leafPerches)return this.leafPerches;
+    const list:{p:T.Vector3;n:T.Vector3}[]=[],m=new T.Matrix4(),up=vec(),face=vec(),origin=vec();
+    for(const key of ['sword','crypt'] as const){
+      const batch=this.data.plants.batches[key];if(!batch)continue;
+      for(let i=0;i<batch.matrices.length;i+=16){
+        m.fromArray(batch.matrices,i);origin.setFromMatrixPosition(m);
+        up.setFromMatrixColumn(m,1);face.setFromMatrixColumn(m,2);
+        const length=up.length(),n=face.normalize().clone();if(n.y<0)n.negate();
+        if(length<2.2||n.y<.45)continue;
+        const p=origin.clone().addScaledVector(up,key==='sword'?.32:.42).addScaledVector(n,.3);
+        if(p.y<floorY(p.x,p.z)+2||p.y>38||Math.abs(p.x)>42||Math.abs(p.z)>20)continue;
+        list.push({p,n});
+      }
+    }
+    return this.leafPerches=list;
+  }
+  // Picks a resting spot: a side pane, the wood or a broad leaf, now and then the back glass. At most one
+  // otocinclus rests on the front glass at a time; the first one starts there.
   private perch(a:Creature,front:boolean,point:T.Vector3,normal:T.Vector3){
     const r=this.rng;
-    for(let trial=0;trial<40;trial++){
-      const pick=front&&trial<20?0:Math.floor(r()*5);
-      if(pick<=1||pick===4){
-        const glass=pick===4?(r()<.5?-1:1):0;
-        if(glass){const x=glass*44.05,z=mix(-18,18,r());point.set(x,mix(floorY(x,z)+2.5,39,r()),z);normal.set(-glass,0,0);}
-        else{const z=pick===0?21.52:-21.52,x=mix(-39,39,r());point.set(x,mix(floorY(x,z)+2.2,39,r()),z);normal.set(0,0,pick===0?-1:1);}
+    const frontTaken=this.animals.some(o=>o!==a&&o.cling&&o.cling.toNormal.z<-.9&&o.cling.to.z>21);
+    for(let trial=0;trial<48;trial++){
+      const roll=r();
+      const pick=front&&trial<20&&!frontTaken?'front':roll<.07&&!frontTaken?'front':roll<.17?'back':roll<.42?'side':roll<.72?'wood':'leaf';
+      if(pick==='front'||pick==='back'){
+        const z=pick==='front'?21.52:-21.52,x=mix(-39,39,r());point.set(x,mix(floorY(x,z)+2.2,39,r()),z);normal.set(0,0,pick==='front'?-1:1);
+      }else if(pick==='side'){
+        const glass=r()<.5?-1:1,x=glass*44.05,z=mix(-18,18,r());point.set(x,mix(floorY(x,z)+2.5,39,r()),z);normal.set(-glass,0,0);
+      }else if(pick==='leaf'){
+        const leaves=this.leaves();if(!leaves.length)continue;
+        const leaf=leaves[Math.floor(r()*leaves.length)];point.copy(leaf.p);normal.copy(leaf.n);
       }else{
         const x=mix(-36,36,r()),z=mix(-16,14,r()),hit=this.scape.surface(x,z,41);
-        if(!hit?.face||hit.object.name==='soil')continue;
+        if(!hit?.face||hit.object.name!=='wood')continue;
         normal.copy(hit.face.normal).normalize();if(normal.y<.35)continue;
         point.copy(hit.point).addScaledVector(normal,.34);
       }
-      if(this.field.at(point.x+normal.x*1.2,point.y+normal.y*1.2,point.z+normal.z*1.2)>.6)return;
+      if(pick==='leaf'||this.field.at(point.x+normal.x*1.2,point.y+normal.y*1.2,point.z+normal.z*1.2)>.6)return;
     }
-    point.set(-6,24,21.52);normal.set(0,0,-1);
+    point.set(44.05,24,-4);normal.set(-1,0,0);
   }
   private settle(a:Creature,front:boolean){
     const c:Cling={normal:vec(),from:vec(),control:vec(),to:vec(),fromNormal:vec(),toNormal:vec(),heading:vec(),until:0,travel:1,duration:1};
