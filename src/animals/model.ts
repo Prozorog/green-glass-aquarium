@@ -138,10 +138,10 @@ export function animalGeometry(s:Species,hi:boolean){
     filament(d,[vec(.27,.045,0),vec(.09,.079,0),vec(-.12,.067,0),vec(-.31,-.024,0)],.006,0xaeab8d,7,hi?17:8);
   }
   if(s.id==='glass-catfish'){
-    ellipsoid(d,vec(.337,-.002,0),vec(.069,.033,.028),0xa6a598,13,hi?28:14);
-    filament(d,[vec(.39,.018,0),vec(.24,.028,0),vec(-.02,.022,0),vec(s.bodyEnd,0,0)],.009,0xebe8d9,7,hi?25:12);
+    ellipsoid(d,vec(.337,-.002,0),vec(.069,.033,.028),0xa69d8b,13,hi?28:14);
+    filament(d,[vec(.39,.018,0),vec(.24,.028,0),vec(-.02,.022,0),vec(s.bodyEnd,0,0)],.0045,0xb8ad9a,7,hi?25:12);
     for(let i=0;i<(hi?16:9);i++){const u=.26+i*(hi?.040:.072),x=axial(s,u);
-      for(const side of [-1,1])filament(d,[vec(x,.025,0),vec(x-.012,.002,side*.020),vec(x-.027,contour(s.profile,u,2)*.68,side*.011)],.0027,0xc5c8b9,7,3);
+      for(const side of [-1,1])filament(d,[vec(x,.025,0),vec(x-.010,.002,side*.020),vec(x-.029,contour(s.profile,u,2)*.57,side*.011)],.0015,0xb0a597,7,3);
     }
   }
   const first=d.p.length/3,rings=hi?53:22,sides=hi?36:18;d.part=0;
@@ -222,11 +222,25 @@ export function fishMaterial(s:Species,index:number,skin:Skin){
       'if(abs(speciesNo-2.)<.1){if(abs(kind-3.)<.3&&((finFacing>0.&&finLayer<0.)||(finFacing<=0.&&finLayer>0.)))discard;diffuseColor.a*=.72+.28*smoothstep(0.,.29,aqUV.y);}',
       'if(kind<1.5&&speciesNo<1.5){vec3 rootHue=speciesNo<.5?vec3(.51,.023,.024):vec3(.58,.19,.074);diffuseColor.rgb=mix(diffuseColor.rgb,rootHue,(1.-smoothstep(.03,.32,aqUV.y))*.82);}',
       'if(speciesNo<.5&&kind>1.5&&kind<2.5)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.91,.92,.84),smoothstep(.68,.96,aqUV.y)*.65);',
-      '}else if(abs(kind-6.)<.4)diffuseColor.a=.052;else if(abs(kind-9.)<.4)diffuseColor.a=.78;else if(abs(kind-8.)<.4)diffuseColor.a=.54;else if(abs(kind-7.)<.4&&abs(speciesNo-2.)<.1)diffuseColor.a=.68;else if(abs(kind-12.)<.4)diffuseColor.a=.81*sqrt(filamentCoverage);else if(abs(kind-13.)<.4)diffuseColor.a=.26;',
+      '}else if(abs(kind-6.)<.4)diffuseColor.a=.052;else if(abs(kind-9.)<.4)diffuseColor.a=.78;else if(abs(kind-8.)<.4)diffuseColor.a=.54;else if(abs(kind-7.)<.4&&abs(speciesNo-2.)<.1)diffuseColor.a=.29;else if(abs(kind-12.)<.4)diffuseColor.a=.81*sqrt(filamentCoverage);else if(abs(kind-13.)<.4)diffuseColor.a=.26;',
       'diffuseColor.rgb*=tint;'
     ].join('\n'));
     sh.fragmentShader=sh.fragmentShader.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nif(kind>3.5&&kind<6.5)roughnessFactor=.22;else if(abs(kind-13.)<.4)roughnessFactor=.79;else if(kind<.5)roughnessFactor+=.08*smoothstep(.15,.95,sin(aqUV.y*6.283185));');
-    sh.fragmentShader=sh.fragmentShader.replace('#include <opaque_fragment>','outgoingLight+=(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse*.36)*waterLight(animalWorld,aqClock)*smoothstep(.0,.82,sin(aqUV.y*6.28318))*(1.-night);float rim=pow(1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.),3.);float belly=kind<.5?smoothstep(.05,.78,-sin(aqUV.y*6.28318)):0.;outgoingLight+=vec3(.068,.059,.040)*rim*(belly+float(kind>.5&&kind<3.5)*.76)*(1.-night);outgoingLight*=mix(1.,depthLight(animalWorld.y),inAquarium*waterEnabled);if(abs(kind-11.)<.4)outgoingLight+=vec3(.18);if(abs(kind-12.)<.4)outgoingLight=mix(vec3(.24,.25,.202),vec3(.046,.069,.089),night);\n#include <opaque_fragment>');
+    sh.fragmentShader=sh.fragmentShader.replace('#include <opaque_fragment>',`
+      float dorsal=sin(aqUV.y*6.28318);
+      if(dorsal>.025)outgoingLight+=(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse*.36)*waterLight(animalWorld,aqClock)*smoothstep(.0,.82,dorsal)*(1.-night);
+      float facing=abs(dot(normal,normalize(vViewPosition))),rim=pow(1.-clamp(facing,0.,1.),3.);
+      float belly=kind<.5?smoothstep(.05,.78,-dorsal):0.;
+      outgoingLight+=vec3(.068,.059,.040)*rim*(belly+float(kind>.5&&kind<3.5)*.76)*(1.-night);
+      outgoingLight*=mix(1.,depthLight(animalWorld.y),inAquarium*waterEnabled);
+      if(abs(speciesNo-2.)<.1&&kind<.5){
+        float shell=smoothstep(.14,.33,aqUV.x),fresnel=pow(max(0.,1.-facing),2.);
+        diffuseColor.a+=shell*(.035+.31*fresnel);
+        outgoingLight+=vec3(.44,.48,.47)*fresnel*shell*(.21+.79*(1.-night));
+      }
+      if(abs(kind-11.)<.4)outgoingLight+=vec3(.18);
+      if(abs(kind-12.)<.4)outgoingLight=mix(vec3(.24,.25,.202),vec3(.046,.069,.089),night);
+      #include <opaque_fragment>`);
   };
   mat.customProgramCacheKey=()=> 'animal-v12';return mat;
   }

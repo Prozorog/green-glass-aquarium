@@ -60,6 +60,10 @@ export interface PlantAudit {
   rosetteOverlap:number;
   rosetteLeaves:number;
   rosetteOverlapPct:number;
+  crossPlantOverlap:number;
+  crossPlantLeaves:number;
+  crossPlantOverlapPct:number;
+  crossPlantPairs:number;
   leaves:number;
   rejected:number;
   offenders:Partial<Record<LeafKind,number[]>>;
