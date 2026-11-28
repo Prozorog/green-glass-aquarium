@@ -19,19 +19,18 @@ vec2 waterBox(vec3 o,vec3 r,float hit){
   if(abs(dh)>1.e-6){float ground=-h/dh;if(dh>0.)enter=max(enter,ground);else leave=min(leave,ground);}
   return vec2(enter,max(enter,leave));
 }
-float floodedLight(vec3 p){
-  vec2 a=(p.xz-vec2(-24.,-4.))/vec2(15.,11.);
-  vec2 b=(p.xz-vec2(21.,-6.))/vec2(16.,12.);
-  float cover=max(exp(-dot(a,a)),exp(-dot(b,b)))*(1.-smoothstep(8.,34.,p.y));
-  float ledFootprint=exp(-pow((p.z+2.)/13.,2.));
-  return mix(.55,1.,clamp((p.y-4.)/39.,0.,1.))*(.62-.37*cover)*mix(.48,1.48,ledFootprint);
-}
 vec3 waterVolume(vec3 c,vec3 midpoint,float path){
-  vec3 extinction=exp(-vec3(.0024,.0010,.0024)*path);
-  float scatter=1.-exp(-.004*path);
-  vec3 incident=mix(vec3(.3968,.4621,.3712),vec3(.050,.092,.205)*.33,night);
-  incident*=mix(vec3(1.),vec3(1.12,.84,.65),evening)*floodedLight(midpoint);
-  return c*extinction+incident*scatter;
+  const vec3 absorption=vec3(.0030,.0012,.0026);
+  const float scatter=.0025;
+  const vec3 extinction=absorption+scatter;
+  const vec3 luminance=vec3(.2126,.7152,.0722);
+  float midLight=mix(.70,1.,clamp((midpoint.y-4.)/39.,0.,1.));
+  vec3 incident=mix(vec3(.159,.181,.144),vec3(.016,.030,.056),night)*midLight;
+  incident*=mix(vec3(1.),vec3(1.12,.84,.65),evening);
+  vec3 transmittance=exp(-extinction*path);
+  vec3 redirected=incident*(scatter/extinction)*(1.-transmittance);
+  float lost=dot(c*(1.-transmittance),luminance);
+  return c*transmittance+redirected*clamp(lost/max(1.e-6,dot(redirected,luminance)),0.,1.);
 }
 `;
 

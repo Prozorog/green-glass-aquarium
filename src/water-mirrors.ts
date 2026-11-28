@@ -11,7 +11,6 @@ export function tankMirror(renderer:T.WebGLRenderer,scene:T.Scene,normal:T.Vecto
   for(const x of [-1,1])for(const y of [-1,1])corners.push(point.clone().addScaledVector(horizontal,x).addScaledVector(vertical,y));
   const crop=new T.Matrix4(),clipPoint=new T.Vector4(),projection=new T.Matrix4();
   function fitPane(){
-    if(normal.y)return;
     projection.multiplyMatrices(virtual.projectionMatrix,virtual.matrixWorldInverse);
     let x0=1,y0=1,x1=-1,y1=-1;
     for(const v of corners){
@@ -19,7 +18,8 @@ export function tankMirror(renderer:T.WebGLRenderer,scene:T.Scene,normal:T.Vecto
       const x=clipPoint.x/clipPoint.w,y=clipPoint.y/clipPoint.w;
       x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);
     }
-    x0=Math.max(-1.08,x0-.046);x1=Math.min(1.08,x1+.046);y0=Math.max(-1.08,y0-.055);y1=Math.min(1.08,y1+.055);
+    const margin=normal.y?.024:.055;
+    x0=Math.max(-1.08,x0-.046);x1=Math.min(1.08,x1+.046);y0=Math.max(-1.08,y0-margin);y1=Math.min(1.08,y1+margin);
     if(x1<=x0||y1<=y0)return;
     crop.set(2/(x1-x0),0,0,-(x1+x0)/(x1-x0),0,2/(y1-y0),0,-(y1+y0)/(y1-y0),0,0,1,0,0,0,0,1);
     virtual.projectionMatrix.premultiply(crop);virtual.projectionMatrixInverse.copy(virtual.projectionMatrix).invert();

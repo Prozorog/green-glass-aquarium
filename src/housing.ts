@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {vec,TAU} from './shared';
-import {waterSwitch} from './waves';
+import {waterSwitch,waveSample,waveTexture} from './waves';
 import {night,evening} from './lighting';
 import {algae,glassPatina,patinaNoise} from './algae';
 
@@ -27,13 +27,16 @@ function grainMaterial(base:T.ColorRepresentation,floor=false){
 }
 export function housing(scene:T.Scene){
   const group=new T.Group();scene.add(group);
-  const wallMat=new T.ShaderMaterial({uniforms:{night,evening},vertexShader:'varying vec3 w;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
+  const wallMat=new T.ShaderMaterial({uniforms:{night,evening,waveMap:waveTexture,waterEnabled:waterSwitch},vertexShader:'varying vec3 w;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
     fragmentShader:[
-      'varying vec3 w;uniform float night;uniform float evening;void main(){',
+      waveSample,'varying vec3 w;uniform float night;uniform float evening;uniform float waterEnabled;void main(){',
       'vec2 daylight=(vec2(w.x+w.z*.34,w.y)-vec2(-57.,132.))/vec2(260.,152.);float spot=exp(-dot(daylight,daylight));',
       'float shaded=exp(-pow(abs(w.x+1.)/97.,4.)-pow(abs(w.y-14.)/66.,4.))*(1.-smoothstep(-182.,-35.,w.z));',
       'float glow=exp(-dot((w-vec3(-7.,106.,-14.))/vec3(94.,108.,173.),(w-vec3(-7.,106.,-14.))/vec3(94.,108.,173.)));',
       'vec3 col=vec3(.190,.183,.166)+spot*.053-shaded*.086+glow*vec3(.041,.049,.050);',
+      'vec2 ceilingPatch=vec2(w.x*.37,(w.z+5.)*.21);float spill=exp(-dot(ceilingPatch/vec2(35.,19.),ceilingPatch/vec2(35.,19.)));',
+      'if(waterEnabled>.5&&spill>.025&&w.y>121.){vec4 ripple=wavesAt(ceilingPatch);float light=wavesAt(ceilingPatch-ripple.yz*3.6).a;col+=vec3(.040,.047,.035)*spill*light*smoothstep(121.,228.,w.y);}',
+      'if(waterEnabled>.5&&w.z<-180.&&abs(w.x)<112.&&w.y<80.){vec2 wallPatch=vec2(w.x*.43,17.-w.y*.43);vec4 ripple=wavesAt(wallPatch);float light=wavesAt(wallPatch-ripple.yz*2.9).a;float spill=exp(-pow(w.x/67.,2.)-pow((w.y-7.)/36.,2.));col+=vec3(.016,.021,.014)*light*spill;}',
       'col=mix(col,col*vec3(1.07,.80,.64),evening);col=mix(col,col*vec3(.08,.13,.24)+vec3(.007,.012,.024),night);gl_FragColor=vec4(col,1.);',
       '#include <tonemapping_fragment>','#include <colorspace_fragment>','}'].join('\n')});
   box(group,[661,301,.5],[0,79.5,-182.75],wallMat);

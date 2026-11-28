@@ -1,6 +1,7 @@
 export const surfaceGLSL=`
 uniform sampler2D surfaceMirror;
 uniform mat4 surfaceMatrix;
+uniform float mirrorPixel,algae;
 vec3 projected(sampler2D image,mat4 m,vec3 point,vec2 offset){
   vec4 clip=m*vec4(point,1.);vec2 coords=clip.xy/clip.w;
   return textureLod(image,clamp(coords+offset,.001,.999),0.).rgb;
@@ -18,25 +19,42 @@ vec3 interfaceTop(vec3 src,vec2 uv,vec3 ray,float stop,out float topHit){
   topHit=-1.;if(abs(ray.y)<.009)return src;
   float t=(43.-eye.y)/ray.y;
   if(t<=0.||t>stop+2.)return src;
-  vec3 p=eye+ray*t;vec4 field=wavesAt(p.xz);
+  vec3 p=eye+ray*t;
+  float inset=min(44.4-abs(p.x),21.89-abs(p.z));
+  if(inset<-.12)return src;
+  vec4 field=wavesAt(p.xz);
   for(int j=0;j<2;j++){
-    float slope=ray.y-dot(field.yz,ray.xz);if(abs(slope)<.015)break;
-    t-=clamp((p.y-43.-field.x)/slope,-1.7,1.7);p=eye+t*ray;field=wavesAt(p.xz);
+    float shore=smoothstep(.05,2.2,min(44.4-abs(p.x),21.89-abs(p.z)));
+    float slope=ray.y-dot(field.yz,ray.xz)*shore;if(abs(slope)<.015)break;
+    t-=clamp((p.y-43.-field.x*shore)/slope,-1.45,1.45);p=eye+t*ray;field=wavesAt(p.xz);
   }
   if(t<=0.||t>stop||abs(p.x)>44.4||abs(p.z)>21.89)return src;topHit=t;
   vec3 n=normalize(vec3(-field.y,1.,-field.z));bool below=ray.y>0.;
   float mu=abs(dot(ray,n)),f=.0204+.9796*pow(1.-mu,5.);
-  vec2 bend=field.yz*vec2(.042,.057);
-  vec3 reflection=projected(surfaceMirror,surfaceMatrix,p+reflect(ray,n)*23.,bend*.16);
+  vec2 bend=field.yz*vec2(.017,.030);
+  vec3 bounce=reflect(ray,n);
+  bool wetEye=abs(eye.x)<44.4&&abs(eye.z)<21.89&&eye.y<43.;
   if(below){
+    vec4 mirrorClip=surfaceMatrix*vec4(p,1.);
+    vec2 reflectedUV=clamp(mirrorClip.xy/mirrorClip.w+bend,.003,.997);
+    vec3 reflection=texture2D(surfaceMirror,reflectedUV).rgb;
     float critical=sqrt(1.-1./(1.333*1.333)),tir=1.-smoothstep(critical-.026,critical+.026,mu);
-    vec3 air=refract(ray,-n,1.333);
-    src=mix(ceilingLight(p,air),reflection*.92,max(f,tir));
+    if(wetEye){
+      src=mix(ceilingLight(p,refract(ray,-n,1.333)),reflection*.89,max(f,tir));
+    }else{
+      vec2 spread=vec2(mirrorPixel*1.25,0.);
+      reflection=(reflection*2.+texture2D(surfaceMirror,reflectedUV+spread).rgb+texture2D(surfaceMirror,reflectedUV-spread).rgb)*.25;
+      float bright=dot(reflection,vec3(.21,.72,.07));
+      src=vec3(.018,.025,.016)+reflection*.83/(1.+1.39*bright);
+    }
   }else{
     vec3 through=texture2D(source,clamp(uv+vec2(field.y,-field.z)*.012,.001,.999)).rgb;
-    src=mix(through,ceilingLight(p,reflect(ray,n)),f);
+    src=mix(through,ceilingLight(p,bounce),f);
+    float glint=pow(max(0.,dot(bounce,normalize(vec3(-.12,.97,-.19)))),116.);
+    src+=vec3(.33,.37,.28)*glint*(1.-.84*night);
   }
-  float sparkle=pow(max(0.,dot(reflect(ray,n),normalize(vec3(-.12,.97,-.19)))),75.);
-  return src+vec3(.055,.068,.059)*sparkle*(1.-.84*night);
+  float corners=smoothstep(34.,44.,abs(p.x))*smoothstep(13.,21.9,abs(p.z));
+  float film=algae*.12*corners*smoothstep(-.12,.13,field.x*.54+.08*sin(p.x*.76+p.z*1.12));
+  return mix(src,vec3(.13,.17,.085)*(1.-.70*night),film);
 }
 `;

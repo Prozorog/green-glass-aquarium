@@ -43,11 +43,11 @@ vec3 reflectedPane(vec3 p,vec3 n,vec2 offset){
 vec3 roomThroughGlass(vec3 p,vec3 r,vec3 n){
   vec3 air=refract(r,-n,1.333);
   if(dot(air,air)<.1)return vec3(.11,.12,.105);
-  vec3 b=mix(vec3(-101.,-71.,-66.),vec3(101.,117.,106.),step(vec3(0.),air));
+  vec3 b=mix(vec3(-330.,-70.5,-182.5),vec3(330.,229.7,570.),step(vec3(0.),air));
   vec3 farT=(b-p)/(sign(air+vec3(.00001))*max(abs(air),vec3(.0001)));
   float t=min(farT.x,min(farT.y,farT.z));vec3 end=p+t*air;
-  float soft=.88+.12*clamp((end.y+45.)/110.,0.,1.);
-  vec3 room=vec3(.153,.149,.134)*soft;
+  float soft=.81+.19*clamp((end.y+45.)/166.,0.,1.);
+  vec3 room=vec3(.155,.151,.132)*soft;
   if(farT.y<t+.12&&air.y<0.)room=vec3(.189,.160,.113)*(.94+.06*sin(end.x*.21+sin(end.z*.15)));
   return mix(room,room*vec3(.085,.13,.24),night);
 }
