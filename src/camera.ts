@@ -106,9 +106,9 @@ export class Cameras{
       this.safeMove(pos,snap);this.look.lerp(target,snap?1:1-Math.exp(-dt*7.5));c.lookAt(this.look);this.focusDistance=c.position.distanceTo(this.look);return;
     }
     if(this.still){
-      if(this.still==='school-inside'){this.life.school(0,this.life.time,target);to.copy(target).add(vec(-12.6,1.2,11.9));}
+      if(this.still==='school-inside'){this.life.school(0,this.life.time,target);to.copy(target).add(vec(-10.4,.8,10.4));}
       else if(this.still==='surface-under'){to.set(-6.2,31.4,12.6);target.set(.2,41.4,-1.4);}
-      else if(this.still==='rays-motes'){to.set(1.8,18.4,14.3);target.set(-20.1,17.7,-.8);}
+      else if(this.still==='rays-motes'){to.set(1.8,16.0,13.3);target.set(-21.,17.6,-.3);}
       else{target.set(-17.4,13.7,3.2);to.set(-14,15.8,12.5);}
       this.safeMove(to,true);this.look.copy(target);c.lookAt(this.look);this.focusDistance=c.position.distanceTo(target);return;
     }

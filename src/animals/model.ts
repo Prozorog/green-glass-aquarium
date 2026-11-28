@@ -125,7 +125,7 @@ export function animalGeometry(s:Species,hi:boolean){
     filament(d,[vec(.27,.045,0),vec(.09,.079,0),vec(-.12,.067,0),vec(-.31,-.024,0)],.006,0xaeab8d,7,hi?17:8);
   }
   if(s.id==='glass-catfish'){
-    ellipsoid(d,vec(.331,-.004,0),vec(.088,.045,.032),0xbcb196,7,hi?28:14);
+    ellipsoid(d,vec(.337,-.002,0),vec(.069,.033,.028),0xa6a598,7,hi?28:14);
     filament(d,[vec(.39,.018,0),vec(.24,.028,0),vec(-.02,.022,0),vec(s.bodyEnd,0,0)],.009,0xebe8d9,7,hi?25:12);
     for(let i=0;i<(hi?16:9);i++){const u=.26+i*(hi?.040:.072),x=axial(s,u);
       for(const side of [-1,1])filament(d,[vec(x,.025,0),vec(x-.012,.002,side*.020),vec(x-.027,contour(s.profile,u,2)*.68,side*.011)],.0027,0xc5c8b9,7,3);
@@ -190,7 +190,7 @@ export function fishMaterial(s:Species,index:number,skin:Skin){
       'diffuseColor.a=(.28+(fan?.075:.19)*ray+.07*(1.-aqUV.y))*(.72+.28*smoothstep(0.,.18,aqUV.y));diffuseColor.rgb*=.81+(fan?.13:.32)*ray;if(abs(speciesNo-4.)<.1){diffuseColor.a+=.15*ray+.11;diffuseColor.rgb*=.94+.18*ray;}',
       'if(kind<1.5&&speciesNo<1.5){vec3 rootHue=speciesNo<.5?vec3(.51,.023,.024):vec3(.58,.19,.074);diffuseColor.rgb=mix(diffuseColor.rgb,rootHue,(1.-smoothstep(.03,.32,aqUV.y))*.82);}',
       'if(speciesNo<.5&&kind>1.5&&kind<2.5)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.91,.92,.84),smoothstep(.68,.96,aqUV.y)*.65);',
-      '}else if(abs(kind-6.)<.4)diffuseColor.a=.052;else if(abs(kind-9.)<.4)diffuseColor.a=.78;else if(abs(kind-8.)<.4)diffuseColor.a=.54;else if(kind>11.5)diffuseColor.a=.84*sqrt(filamentCoverage);',
+      '}else if(abs(kind-6.)<.4)diffuseColor.a=.052;else if(abs(kind-9.)<.4)diffuseColor.a=.78;else if(abs(kind-8.)<.4)diffuseColor.a=.54;else if(abs(kind-7.)<.4&&abs(speciesNo-2.)<.1)diffuseColor.a=.68;else if(kind>11.5)diffuseColor.a=.84*sqrt(filamentCoverage);',
       'diffuseColor.rgb*=tint;'
     ].join('\n'));
     sh.fragmentShader=sh.fragmentShader.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nif(kind>3.5&&kind<6.5)roughnessFactor=.22;else if(kind<.5)roughnessFactor+=.08*smoothstep(.15,.95,sin(aqUV.y*6.283185));');

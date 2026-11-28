@@ -21,7 +21,7 @@ float shafts(vec3 r,vec2 interval){
   vec3 start=eye+r*interval.x;float integrated=0.;
   for(int i=0;i<10;i++){
     float k=float(i),surfaceX=-39.+k*8.5+2.4*sin(k*4.47);
-    vec2 center=vec2(surfaceX,2.+8.*sin(k*3.67+.65));
+    vec2 center=vec2(surfaceX,.6+3.7*sin(k*2.71+.55));
     float gust=sin(clock*.34+k*4.21);
     vec2 tilt=vec2(.10*sin(k*2.1)+.048*gust,.08+.05*cos(k*3.25));
     vec2 origin=start.xz-center-(43.-start.y)*tilt;
@@ -35,6 +35,6 @@ float shafts(vec3 r,vec2 interval){
     integrated+=exp(-d2*1.6)*overlap*(.47+.53*ripple)*smoothstep(4.,40.,at.y);
   }
   float view=mix(.23,1.,1.-smoothstep(30.,85.,interval.x));
-  return integrated*.0029*view*(1.-.90*night);
+  return integrated*.0072*view*(1.-.90*night);
 }
 `;

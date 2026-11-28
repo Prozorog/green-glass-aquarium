@@ -13,7 +13,7 @@ export function leafPaint(kind:LeafKind){
     ctx.strokeStyle='#adba91';ctx.lineWidth=2.3;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(64,254);ctx.quadraticCurveTo(62,93,66,4);ctx.stroke();
     for(let j=0;j<15;j++)for(const side of [-1,1]){
       const t=j/15,y=240-t*220+(side+1)*2,reach=(13+40*Math.sin((t*.91+.07)*Math.PI))*(1.-.49*t);
-      ctx.strokeStyle=j>10?'#e8eed2':'#c3d8ad';ctx.lineWidth=3.6-1.3*t;ctx.beginPath();ctx.moveTo(64,y);
+      ctx.strokeStyle=j>10?'#e8eed2':'#c3d8ad';ctx.lineWidth=5.1-1.6*t;ctx.beginPath();ctx.moveTo(64,y);
       ctx.quadraticCurveTo(64+side*reach*.54,y-4,64+side*reach,y-14-reach*.42);ctx.stroke();
     }
   }else if(kind==='moss'){
@@ -95,17 +95,17 @@ export function plantLayout(hard:Hardscape):PlantSet{
           for(let k=0;k<whorl;k++){
             if(t<.43&&r()<(1-t)*.25)continue;
             const angle=phase+level*2.399+TAU*(k+.22*r())/whorl;
-            const len=(feather?1.58:1.28)*gene*(.88+r()*.26)*(1.-.39*smoothCrown(t))*(juvenile?.81:1.);
+            const len=(feather?1.63:1.37)*gene*(.88+r()*.26)*(1.-.39*smoothCrown(t))*(juvenile?.81:1.);
             const c=shade(feather?0x34612a:0x376533,feather?0xb3db67:0x9cdb54,Math.min(1.,.10+.82*t+.12*r()));
             c.offsetHSL((r()-.5)*.029,(r()-.5)*.13,(r()-.5)*.026);
-            place(family,loc,angle,(feather?1.20:1.02)-.48*t+(r()-.5)*.26,(r()-.5)*.36,len*(feather?.52:.18),len,c,ageShade*(.42+.54*t+.095*r()));
+            place(family,loc,angle,(feather?1.20:1.02)-.48*t+(r()-.5)*.26,(r()-.5)*.36,len*(feather?.73:.185),len,c,ageShade*(.42+.54*t+.095*r()));
           }
           up+=(feather?1.02:.81)*(.83+r()*.28)*(1.-.25*smoothCrown(t));level++;
         }
       }
       function smoothCrown(t:number){return Math.max(0,(t-.61)/.39);}
       shoot(vec(x,y,z),h,leanX,leanZ,false);
-      if(s%3===1){const split=.53+.18*r();shoot(vec(x+leanX*split*split,y+h*split,z+leanZ*split*split),Math.min(7.,h*(1-split)*.82),Math.cos(phase)*2.4,Math.sin(phase)*2.4,true);}
+      if(s%3!==0){const split=.42+.24*r();shoot(vec(x+leanX*split*split,y+h*split,z+leanZ*split*split),Math.min(10.,h*(1-split)*.89),Math.cos(phase)*2.4,Math.sin(phase)*2.4,true);}
     }
   }
   function rosette(kind:'sword'|'crypt'|'fern',x:number,y:number,z:number,height:number,count:number){
@@ -114,8 +114,8 @@ export function plantLayout(hard:Hardscape):PlantSet{
       const radial=(i+.5)/count,angle=ph+i*2.39996+(r()-.5)*.51;
       const wide=kind==='sword'?mix(.15,.22,r()):kind==='fern'?mix(.12,.21,r()):mix(.13,.22,r());
       const lng=kind==='sword'?clamp(height*mix(.69,1.15,r()),12,30):height*mix(.68,1.14,r())*(1-.15*radial);
-      const c=kind==='sword'?shade(0x245723,0x94bb4a,r()*.93):kind==='fern'?shade(0x244524,0x567c32,r()):shade(smallBronze(x)?0x423d26:0x254126,smallBronze(x)?0x7d7942:0x536d37,r());
-      place(kind,vec(x+Math.sin(angle)*radial*.55,y,z+Math.cos(angle)*radial*.55),angle,.07+radial*(kind==='sword'?.95:1.18)+(r()-.5)*.19,(r()-.5)*.24,lng*wide,lng,c,.68+.31*r());
+      const c=kind==='sword'?shade(0x365f29,0xacca58,r()*.93):kind==='fern'?shade(0x244524,0x567c32,r()):shade(smallBronze(x)?0x423d26:0x254126,smallBronze(x)?0x7d7942:0x536d37,r());
+      place(kind,vec(x+Math.sin(angle)*radial*.55,y,z+Math.cos(angle)*radial*.55),angle,.07+radial*(kind==='sword'?.78:1.18)+(r()-.5)*.19,(r()-.5)*.24,lng*wide,lng,c,.68+.31*r());
     }
   }
   function smallBronze(x:number){return x>2&&x<24;}

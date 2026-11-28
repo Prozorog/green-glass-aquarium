@@ -1,10 +1,29 @@
 import * as T from 'three';
 
 export function tankMirror(renderer:T.WebGLRenderer,scene:T.Scene,normal:T.Vector3,point:T.Vector3,size:number){
-  const target=new T.WebGLRenderTarget(size,size,{type:T.HalfFloatType,minFilter:T.LinearFilter,magFilter:T.LinearFilter});
+  const target=new T.WebGLRenderTarget(size,size,{type:T.HalfFloatType,samples:2,minFilter:T.LinearFilter,magFilter:T.LinearFilter});
   const virtual=new T.PerspectiveCamera(),matrix=new T.Matrix4();
   const bias=new T.Matrix4().set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1);
   const forward=new T.Vector3(),up=new T.Vector3(),clip=new T.Vector4(),q=new T.Vector4(),plane=new T.Plane();
+  const corners:T.Vector3[]=[];
+  const horizontal=normal.x?new T.Vector3(0,0,21.92):new T.Vector3(44.45,0,0);
+  const vertical=normal.y?new T.Vector3(0,0,21.92):new T.Vector3(0,21.55,0);
+  for(const x of [-1,1])for(const y of [-1,1])corners.push(point.clone().addScaledVector(horizontal,x).addScaledVector(vertical,y));
+  const crop=new T.Matrix4(),clipPoint=new T.Vector4(),projection=new T.Matrix4();
+  function fitPane(){
+    if(normal.y)return;
+    projection.multiplyMatrices(virtual.projectionMatrix,virtual.matrixWorldInverse);
+    let x0=1,y0=1,x1=-1,y1=-1;
+    for(const v of corners){
+      clipPoint.set(v.x,v.y,v.z,1).applyMatrix4(projection);if(clipPoint.w<=.1)return;
+      const x=clipPoint.x/clipPoint.w,y=clipPoint.y/clipPoint.w;
+      x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);
+    }
+    x0=Math.max(-1.08,x0-.046);x1=Math.min(1.08,x1+.046);y0=Math.max(-1.08,y0-.055);y1=Math.min(1.08,y1+.055);
+    if(x1<=x0||y1<=y0)return;
+    crop.set(2/(x1-x0),0,0,-(x1+x0)/(x1-x0),0,2/(y1-y0),0,-(y1+y0)/(y1-y0),0,0,1,0,0,0,0,1);
+    virtual.projectionMatrix.premultiply(crop);virtual.projectionMatrixInverse.copy(virtual.projectionMatrix).invert();
+  }
   function update(camera:T.PerspectiveCamera){
     virtual.copy(camera,false);camera.getWorldDirection(forward);up.setFromMatrixColumn(camera.matrixWorld,1);
     const signed=normal.dot(forward.copy(camera.position).sub(point));camera.getWorldDirection(forward);
@@ -12,7 +31,7 @@ export function tankMirror(renderer:T.WebGLRenderer,scene:T.Scene,normal:T.Vecto
     if(signed<0.){
       virtual.position.copy(camera.position).addScaledVector(normal,-2*signed);forward.reflect(normal);up.reflect(normal);
     }
-    virtual.up.copy(up);virtual.lookAt(forward.add(virtual.position));virtual.updateMatrixWorld();
+    virtual.up.copy(up);virtual.lookAt(forward.add(virtual.position));virtual.updateMatrixWorld();fitPane();
     matrix.copy(bias).multiply(virtual.projectionMatrix).multiply(virtual.matrixWorldInverse);
     plane.setFromNormalAndCoplanarPoint(normal.clone().negate(),point).applyMatrix4(virtual.matrixWorldInverse);
     clip.set(plane.normal.x,plane.normal.y,plane.normal.z,plane.constant);
