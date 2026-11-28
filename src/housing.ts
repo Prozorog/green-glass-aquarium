@@ -3,6 +3,8 @@ import {vec,TAU} from './shared';
 import {waterSwitch} from './waves';
 import {night,evening} from './lighting';
 
+export const roomBounds=new T.Box3(vec(-330,-70.5,-182.5),vec(330,229.7,570));
+
 function box(parent:T.Object3D,size:number[],position:number[],material:T.Material){
   const m=new T.Mesh(new T.BoxGeometry(size[0],size[1],size[2]),material);
   m.position.set(position[0],position[1],position[2]);parent.add(m);return m;
@@ -27,18 +29,25 @@ export function housing(scene:T.Scene){
   const wallMat=new T.ShaderMaterial({uniforms:{night,evening},vertexShader:'varying vec3 w;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
     fragmentShader:[
       'varying vec3 w;uniform float night;uniform float evening;void main(){',
-      'float spot=exp(-dot((w.xy-vec2(-51.,66.))/vec2(128.,76.),(w.xy-vec2(-51.,66.))/vec2(128.,76.)));',
-      'float shaded=exp(-pow(abs(w.x+1.)/72.,4.)-pow(abs(w.y-14.)/44.,4.));',
-      'float noise=fract(sin(dot(floor(w.xy*28.),vec2(12.74,78.36)))*4375.54);',
-      'vec3 col=vec3(.206,.199,.181)+spot*.053-shaded*.113+(noise-.5)*.0015;',
+      'vec2 daylight=(vec2(w.x+w.z*.34,w.y)-vec2(-57.,132.))/vec2(260.,152.);float spot=exp(-dot(daylight,daylight));',
+      'float shaded=exp(-pow(abs(w.x+1.)/97.,4.)-pow(abs(w.y-14.)/66.,4.))*(1.-smoothstep(-182.,-35.,w.z));',
+      'float glow=exp(-dot((w-vec3(-7.,106.,-14.))/vec3(94.,108.,173.),(w-vec3(-7.,106.,-14.))/vec3(94.,108.,173.)));',
+      'vec3 col=vec3(.190,.183,.166)+spot*.053-shaded*.086+glow*vec3(.041,.049,.050);',
       'col=mix(col,col*vec3(1.07,.80,.64),evening);col=mix(col,col*vec3(.08,.13,.24)+vec3(.007,.012,.024),night);gl_FragColor=vec4(col,1.);',
       '#include <tonemapping_fragment>','#include <colorspace_fragment>','}'].join('\n')});
-  box(group,[2400,1100,.5],[0,180,-66],wallMat);
-  const floor=box(group,[2200,1,1000],[0,-71,-30],grainMaterial(0xac936e,true));floor.receiveShadow=true;
+  box(group,[661,301,.5],[0,79.5,-182.75],wallMat);
+  for(const x of [-330.25,330.25])box(group,[.5,301,752],[x,79.5,193.4],wallMat);
+  box(group,[661,.6,752],[0,230,193.4],wallMat);
+  const floor=box(group,[661,1,752],[0,-71,193.4],grainMaterial(0xac936e,true));floor.receiveShadow=true;
+  const contactMat=new T.ShaderMaterial({uniforms:{night},transparent:true,depthWrite:false,
+    vertexShader:'varying vec2 p;void main(){p=(uv-.5)*2.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:'uniform float night;varying vec2 p;void main(){vec2 d=max(abs(p)-vec2(.64,.48),vec2(0.));float s=exp(-dot(d,d)*29.);float fade=(1.-smoothstep(.89,1.,abs(p.x)))*(1.-smoothstep(.89,1.,abs(p.y)));gl_FragColor=vec4(.007,.006,.004,s*.44*fade*(1.-.38*night));}'});
+  const contact=new T.Mesh(new T.PlaneGeometry(139,87),contactMat);contact.rotation.x=-Math.PI/2;contact.position.set(0,-70.487,-1.8);group.add(contact);
   const walnut=grainMaterial(0x42382e), edge=grainMaterial(0x382f27);
   box(group,[89.8,69.7,44.7],[0,-35.35,-.1],edge);
   const lid=box(group,[91.3,1.35,46.1],[0,-.77,0],walnut);lid.receiveShadow=true;
   for(const x of [-22.4,22.4])box(group,[44.53,67.55,.76],[x,-35.55,22.39],walnut);
+  box(group,[87.8,65.6,.44],[0,-35.12,-22.53],walnut);
   box(group,[89.4,.22,44.7],[0,-.04,0],new T.MeshStandardMaterial({color:0x22241e,roughness:.88}));
   const metal=new T.MeshStandardMaterial({color:0x484b47,metalness:.68,roughness:.28});
   const black=new T.MeshStandardMaterial({color:0x252823,metalness:.5,roughness:.33});
@@ -62,17 +71,26 @@ export function housing(scene:T.Scene){
     box(group,[.075,44.8,.09],[x-Math.sign(x)*.7,22.5,z],waterline);
   }
   const meniscus=waterline.clone();
-  box(group,[89,.065,.08],[0,43,21.9],meniscus);
+  for(const z of [-21.9,21.9])box(group,[89,.065,.08],[0,43,z],meniscus);
   for(const x of [-44.44,44.44])box(group,[.085,.07,44],[x,43,0],meniscus);
   const tubing=new T.MeshPhysicalMaterial({color:0xc4cfc1,roughness:.13,metalness:.21,transparent:true,opacity:.30,depthWrite:false});
   const hose=new T.MeshStandardMaterial({color:0x304238,roughness:.5});
+  const canister=new T.Mesh(new T.CylinderGeometry(7.7,8.2,16.1,36),black);canister.position.set(34,-62.35,-38.2);group.add(canister);
+  const cap=new T.Mesh(new T.CylinderGeometry(8.35,8.35,2.0,36),edge);cap.position.set(34,-53.2,-38.2);group.add(cap);
+  const seal=new T.Mesh(new T.CylinderGeometry(8.28,8.28,.62,36),metal);seal.position.set(34,-54.37,-38.2);group.add(seal);
   for(const [x,h] of [[35,25],[39,37]]){
     pipe(group,[[x,h,-18.5],[x,40,-18.5],[x,45.3,-19],[x,46.1,-21.8],[x,44,-24.5],[x,38,-24.9]],.43,tubing);
-    pipe(group,[[x,39,-24.9],[x,24,-25],[x+1,9,-26],[x,0,-26]],.48,hose);
+    const inlet=x===35?31.3:36.7;
+    pipe(group,[[x,39,-24.9],[x,24,-25],[x+1,9,-26],[x,0,-26],[x,-31,-27.8],[x+1,-42,-32],[inlet,-45,-38.2],[inlet,-51,-38.2]],.51,hose);
+    const nut=new T.Mesh(new T.CylinderGeometry(1.13,1.28,1.9,10),black);nut.position.set(inlet,-51.4,-38.2);group.add(nut);
   }
   const bell=new T.Mesh(new T.LatheGeometry([new T.Vector2(.39,0),new T.Vector2(.44,.7),new T.Vector2(.68,1.55),new T.Vector2(1.05,2.2),new T.Vector2(1.18,2.35)],24),tubing);
   bell.position.set(39,37.5,-18.5);bell.rotation.z=Math.PI*.57;group.add(bell);
   for(let i=0;i<6;i++){const ring=new T.Mesh(new T.TorusGeometry(.44,.05,5,12,TAU),polished);ring.rotation.x=Math.PI/2;ring.position.set(35,25+i*.38,-18.5);group.add(ring);}
+  pipe(group,[[42.9,51.17,-2.55],[44.3,50.5,-4.1],[44.7,46,-8.7],[44.8,37,-22.8],[44.3,5,-25.1],[44.3,-48,-24.8],[48,-69.9,-31],[52,-70.1,-61],[61,-70.1,-124],[66,-67.2,-178],[66,-54,-182.2]],.14,black);
+  pipe(group,[[34,-53.3,-44.8],[35,-55,-48.2],[39,-69.9,-50],[46,-70.1,-58],[57,-70.1,-98],[64,-70.1,-159],[64,-64.3,-180],[64,-54,-182.2]],.23,black);
+  box(group,[7.2,5.4,.32],[65,-54,-182.15],silver);
+  for(const x of [64,66])box(group,[1.6,1.7,.52],[x,-54,-181.9],black);
   const white=new T.Color(2.6,2.72,2.62),amber=new T.Color(2.1,1.18,.59),moon=new T.Color(.045,.115,.40);
   return {group,illuminate:(n:number,e:number)=>{emitter.color.copy(white).lerp(amber,e).lerp(moon,n);waterline.opacity=.53-.39*n;meniscus.opacity=waterSwitch.value*waterline.opacity;}};
 }

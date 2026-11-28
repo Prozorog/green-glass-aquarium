@@ -44,7 +44,11 @@ export function effects(scene:T.Scene,life:AquariumLife,sound:WaterSound){
   const recent=pops.slice(),byTime=(a:typeof pops[number],b:typeof pops[number])=>b.time-a.time;
   life.onBite=()=>sound.play('bite');
   return {
-    tap(at:T.Vector3){tapAt=life.time;disturb(at.x,21.7,life.time,.20);ring.position.set(at.x,at.y,22.63);ring.quaternion.identity();ring.visible=true;life.tap(at);sound.play('tap');},
+    tap(at:T.Vector3){
+      tapAt=life.time;disturb(clamp(at.x,-44.2,44.2),clamp(at.z,-21.7,21.7),life.time,.20);
+      ring.position.copy(at);ring.rotation.y=Math.abs(at.x)>44.9?Math.PI*.5:0;ring.visible=true;
+      life.tap(at);sound.play('tap');
+    },
     feed(x:number,z:number){life.feed(x,z);disturb(x,z,life.time,.29);sound.play('feed');},
     draw(t:number){
       seeds.forEach((b,i)=>{
@@ -68,8 +72,9 @@ export function effects(scene:T.Scene,life:AquariumLife,sound:WaterSound){
 }
 export type Effects=ReturnType<typeof effects>;
 export function bindTank(canvas:HTMLCanvasElement,rig:Cameras,life:AquariumLife,fx:Effects,sound:WaterSound,ui:{armed:()=>boolean;disarm:()=>void;sync:()=>void;escape:()=>boolean;dismiss:()=>boolean}){
-  const pointers=new Map<number,{x:number;y:number}>();let ox=0,oy=0,moved=false,dual=false,aimX=.5,aimY=.38;
+  const pointers=new Map<number,{x:number;y:number}>();let ox=0,oy=0,moved=false,dragOnly=false,aimX=.5,aimY=.38;
   const ray=new T.Raycaster(),point=vec(),ndc=new T.Vector2(),plane=new T.Plane();
+  const glass=new T.Box3(vec(-45.04,0,-22.54),vec(45.04,45,22.54));
   const setRay=(x:number,y:number)=>{ndc.set(x*2-1,1-y*2);ray.setFromCamera(ndc,rig.camera);};
   function feed(x=aimX,y=aimY){
     setRay(x,y);plane.set(vec(0,1,0),-42.1);let hit=ray.ray.intersectPlane(plane,point);
@@ -90,21 +95,26 @@ export function bindTank(canvas:HTMLCanvasElement,rig:Cameras,life:AquariumLife,
     }
     if(best){rig.followFish(best);ui.sync();return;}
     if(rig.mode==='Tank'){
-      plane.set(vec(0,0,1),-22.6);const tap=ray.ray.intersectPlane(plane,point);
-      if(tap&&Math.abs(tap.x)<45&&tap.y>=0&&tap.y<=45)fx.tap(tap.clone());
+      const tap=ray.ray.intersectBox(glass,point);
+      if(tap&&(Math.abs(tap.x)>45||Math.abs(tap.z)>22.5))fx.tap(tap);
     }
   }
   canvas.addEventListener('pointerdown',e=>{
+    if(e.pointerType==='mouse'&&e.button!==0&&e.button!==2)return;
     sound.unlock();canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
-    if(pointers.size===1){ox=e.clientX;oy=e.clientY;moved=false;dual=false;}else{dual=true;moved=true;}
+    if(pointers.size===1){ox=e.clientX;oy=e.clientY;moved=false;dragOnly=e.button===2;}else{dragOnly=true;moved=true;}
   });
   canvas.addEventListener('pointermove',e=>{
     aimX=e.clientX/canvas.clientWidth;aimY=e.clientY/canvas.clientHeight;const p=pointers.get(e.pointerId);if(!p)return;
     const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;if(Math.hypot(e.clientX-ox,e.clientY-oy)>4)moved=true;
-    if(moved){if(pointers.size>1&&rig.mode==='Swim in'){rig.touchMove=clamp(-dy*.35,-1,1);rig.glide=false;}else rig.drag(dx,dy);ui.sync();}
+    if(!moved)return;
+    if(rig.mode==='Tank'&&(pointers.size>1||(e.buttons&2)))rig.pan(dx/(pointers.size>1?2:1),dy/(pointers.size>1?2:1),canvas.clientHeight);
+    else if(pointers.size>1&&rig.mode==='Swim in'){rig.touchMove=clamp(-dy*.35,-1,1);rig.glide=false;ui.sync();}
+    else if(!dragOnly){rig.drag(dx,dy);if(rig.mode==='Swim in')ui.sync();}
   });
-  const finish=(e:PointerEvent)=>{if(!pointers.has(e.pointerId))return;pointers.delete(e.pointerId);rig.touchMove=0;if(!moved&&!dual&&e.type!=='pointercancel')hit(e.clientX/canvas.clientWidth,e.clientY/canvas.clientHeight);};
+  const finish=(e:PointerEvent)=>{if(!pointers.has(e.pointerId))return;pointers.delete(e.pointerId);rig.touchMove=0;if(!moved&&!dragOnly&&e.type==='pointerup')hit(e.clientX/canvas.clientWidth,e.clientY/canvas.clientHeight);};
   canvas.addEventListener('pointerup',finish);canvas.addEventListener('pointercancel',finish);
+  canvas.addEventListener('lostpointercapture',finish);canvas.addEventListener('contextmenu',e=>e.preventDefault());
   canvas.addEventListener('wheel',e=>{e.preventDefault();rig.wheel(e.deltaY);},{passive:false});
   window.addEventListener('pointerdown',()=>sound.unlock(),{once:true});
   window.addEventListener('keydown',e=>{
