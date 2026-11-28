@@ -11,6 +11,7 @@ import {displayGLSL,volumeGLSL,measureVolume} from './water-volume';
 import {vec} from './shared';
 import {motionShadows} from './motion-shadows';
 import {algae} from './algae';
+import {roomReflectionUniforms} from './room-light';
 export type Housing=ReturnType<typeof housing>;
 export function createRenderer(canvas:HTMLCanvasElement,studio=false){
   const renderer=new T.WebGLRenderer({canvas,antialias:studio,alpha:false,powerPreference:'default',preserveDrawingBuffer:false});
@@ -80,6 +81,7 @@ export function optics(renderer:T.WebGLRenderer,scene:T.Scene,house:Housing,lite
       'if(enableVolume>.5&&waterEnabled>.5&&path>.001)c=waterVolume(c,eye+ray*(seg.x+seg.y)*.5,path);',
       'if(waterEnabled>.5){c+=texture2D(motesImage,uv).rgb;'+(lite?'if(shaftWeight>.5)c+=vec3(.91,1.,.79)*texture2D(shaftImage,uv).r;':'c+=vec3(.91,1.,.79)*shafts(ray,seg);')+'}float bin=path<=10.?1.:path<=20.?2.:path<=35.?3.:4.;',
       'gl_FragColor=vec4(displayRGB(c+halo*.047),proof>.5?bin/255.:1.);}'].join('\n')});
+  Object.assign(fx.uniforms,roomReflectionUniforms);
   post.add(fullTriangle(fx));
   if(shaftTarget){
     const {waveMap,depthMap,eye,cameraWorld,inverseProjection,clock,night,evening,enableVolume}=fx.uniforms;

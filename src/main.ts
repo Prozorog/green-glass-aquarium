@@ -14,6 +14,7 @@ import {fishStudio,makeThumbnails,skinWorker} from './studio';
 import {speciesIndex} from './animals/catalog';
 import {motionShadows} from './motion-shadows';
 import {ageingDetails,algae} from './algae';
+import {roomLight} from './room-light';
 
 const query=new URLSearchParams(location.search);
 const canvas=document.querySelector<HTMLCanvasElement>('#water')!,root=document.querySelector<HTMLElement>('#interface')!;
@@ -27,8 +28,8 @@ async function run(){
   if(query.get('studio')==='fish'){await fishStudio(canvas,root,query);loading.remove();return;}
   const assets=Promise.all([scenery(),skinWorker()]);
   const {renderer,gpu,lite}=createRenderer(canvas);const scene=new T.Scene();scene.background=new T.Color(0x86867d);
-  const environment=studioEnvironment(renderer,scene),camera=new T.PerspectiveCamera(24,innerWidth/innerHeight,.095,1600);
-  const lights=lighting(scene,lite),house=housing(scene);
+  const environment=studioEnvironment(renderer,scene),camera=new T.PerspectiveCamera(24,innerWidth/innerHeight,.095,6200);
+  const lights=lighting(scene,lite),house=housing(scene),apartment=roomLight(renderer,house.group);
   const [data,skins]=await assets,scape=addScape(scene,data,lite,query.get('debug')==='plants'),life=new AquariumLife(scene,data,scape,skins,lite),rig=new Cameras(camera,life,capture);
   const shadows=lite?undefined:motionShadows(renderer,lights.led,[...scape.moving,...life.batches.flatMap(({low,high})=>[low.mesh,high.mesh])]);
   const pipeline=optics(renderer,scene,house,lite,capture,shadows);
@@ -42,7 +43,8 @@ async function run(){
   let mode='Day',n=0,e=0,fromN=0,fromE=0,blend=3,fixed=capture,elapsed=0;
   const dayReflection=new T.Color(.145,.140,.125),nightReflection=new T.Color(.018,.030,.055);
   const weights:[number,number]=[0,0];
-  const illuminate=()=>{lights.illuminate(n,e);house.illuminate(n,e);scene.environmentIntensity=.40*(1-.68*n);(scene.background as T.Color).copy(dayReflection).lerp(nightReflection,n);};
+  const roomState={hour:13,dark:0,warm:0,rain:0,clouds:0,sun:0,ray:new T.Vector3(.80,-.19,-.56).normalize(),lamp:0,tank:1,moon:0};
+  const illuminate=()=>{lights.illuminate(n,e);house.illuminate(n,e);scene.environmentIntensity=.40*(1-.68*n);(scene.background as T.Color).copy(dayReflection).lerp(nightReflection,n);apartment.update(roomState,elapsed,0);};
   const chooseLight=(name:string,snap=false)=>{if(!['Day','Evening','Night','Auto'].includes(name))return;fromN=n;fromE=e;blend=snap?3:0;mode=name;if(snap){[n,e]=modeWeights(mode,life.time,weights);illuminate();}};
   const ui=interfaceUI(root,rig,life,sound,()=>mode,chooseLight,gpu,()=>Math.round(algae.value*100),setAlgae);bindTank(canvas,rig,life,fx,sound,ui);
   if(!capture)ui.thumbs(await makeThumbnails(renderer,life.batches.map(b=>b.high),environment.texture));
@@ -55,7 +57,7 @@ async function run(){
     life.step(dt,rig.inside?camera.position:undefined);rig.update(dt);elapsed+=dt;clock.value=waveClock.value=life.time;
     if(audit&&++auditTick%3===0){audit.samples++;if(rig.inside)audit.camera=Math.min(audit.camera,life.field.at(camera.position.x,camera.position.y,camera.position.z));life.inspectClearance(audit.fish);}
   }
-  function draw(){camera.updateMatrixWorld();life.render(camera,rig.follow);fx.draw(life.time);pipeline.draw(camera,rig.inside,rig.focusDistance,rig.ripple);}
+  function draw(){camera.updateMatrixWorld();apartment.visible(camera);life.render(camera,rig.follow);fx.draw(life.time);pipeline.draw(camera,rig.inside,rig.focusDistance,rig.ripple);}
   let last=performance.now(),sampleCount=0,nextFps=last,fpsMs=0,fpsFrames=0;
   const samples=new Float64Array(4096),cpuSamples=new Float64Array(samples.length);
   function readSamples(buffer:Float64Array){const length=Math.min(sampleCount,buffer.length),start=sampleCount-length;return Array.from({length},(_,i)=>buffer[(start+i)%buffer.length]);}
@@ -85,7 +87,7 @@ async function run(){
     stats:()=>({gpu,mode:rig.mode,glide:rig.glide,lighting:mode,algae:Math.round(algae.value*100),lightBlend:[n,e],time:life.time,elapsed,triangles:renderer.info.render.triangles,drawCalls:renderer.info.render.calls,instances:scape.counts,animals:life.animals.length,flakes:life.flakes.filter(f=>!f.gone).length,position:camera.position.toArray(),clearance:rig.inside?life.field.at(camera.position.x,camera.position.y,camera.position.z):null,fishMargins:life.animals.filter(a=>a.kind<5).map(a=>life.field.at(a.p.x,a.p.y,a.p.z)),fishPhases:life.animals.map(a=>a.phase)})
   };
   illuminate();if(capture)rig.photo('front-wide');
-  await pipeline.prepare(camera);draw();
+  await apartment.prepare();await pipeline.prepare(camera);draw();
   api.firstFrameMs=Math.round(performance.now());Object.assign(window,{__aq:api});
   loading.classList.add('ready');setTimeout(()=>loading.remove(),600);
   window.addEventListener('resize',()=>{resize();draw();});
