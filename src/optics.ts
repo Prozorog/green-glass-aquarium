@@ -56,12 +56,12 @@ export function optics(renderer:T.WebGLRenderer,scene:T.Scene,house:Housing,lite
   const shaftTarget=lite?new T.WebGLRenderTarget(1,1,{format:T.RedFormat,type:T.HalfFloatType,depthBuffer:false}):undefined;
   const shaftScene=new T.Scene(),shaftWeight={value:0};
   const fx=new T.ShaderMaterial({depthTest:false,depthWrite:false,defines:history?{MIRROR_HISTORY:1}:{},
-    uniforms:{...panes.uniforms,worldClip:{value:new T.Matrix4()},source:{value:main.texture},motesImage:{value:motes.texture},depthMap:{value:main.depthTexture},px:{value:new T.Vector2()},focus:{value:10},dof:{value:0},crossing:{value:0},nearFar:{value:new T.Vector2(.09,1400)},inverseProjection:{value:new T.Matrix4()},cameraWorld:{value:new T.Matrix4()},eye:{value:vec()},enableVolume:{value:1},proof:{value:0},night,evening,clock,algae,waterEnabled:waterSwitch,waveMap:waveTexture,surfaceMirror:top.image,surfaceMatrix:{value:top.matrix},priorSurfaceMirror:top.priorImage,priorSurfaceMatrix:top.priorMatrix,mixSurfaceMirror:top.blend,mirrorPixel:{value:1/(lite?384:640)},shaftImage:{value:shaftTarget?.texture??null},shaftWeight},
+    uniforms:{...panes.uniforms,worldClip:{value:new T.Matrix4()},source:{value:main.texture},motesImage:{value:motes.texture},depthMap:{value:main.depthTexture},px:{value:new T.Vector2()},focus:{value:10},dof:{value:0},crossing:{value:0},nearFar:{value:new T.Vector2(.09,1400)},inverseProjection:{value:new T.Matrix4()},cameraWorld:{value:new T.Matrix4()},eye:{value:vec()},enableVolume:{value:1},proof:{value:0},night,evening,clock,algae,waterEnabled:waterSwitch,waveMap:waveTexture,surfaceMirror:top.image,surfaceMatrix:{value:top.matrix},priorSurfaceMirror:top.priorImage,priorSurfaceMatrix:top.priorMatrix,mixSurfaceMirror:top.blend,mirrorPixel:{value:1/(lite?384:640)},shaftWeight},
     vertexShader:fullVertex,
     toneMapped:false,fragmentShader:[volumeGLSL,displayGLSL,waveSample,'uniform sampler2D source;uniform float waterEnabled;uniform float clock;',surfaceGLSL,paneGLSL,
-      lite?'uniform sampler2D shaftImage;uniform float shaftWeight;':shaftGLSL(false),
-      'uniform float proof;uniform sampler2D depthMap,motesImage,roomAO;uniform float roomAOWeight;uniform vec2 px;uniform vec2 nearFar;uniform float focus;uniform float dof;uniform float crossing;uniform vec4 tankScreen;varying vec2 q;',
-      'float roomAmbient(vec2 uv){return roomAOWeight>.001?1.-texture2D(roomAO,uv).r*roomAOWeight:1.;}',
+      lite?'uniform float shaftWeight;':shaftGLSL(false),
+      'uniform float proof;uniform sampler2D depthMap,motesImage,auxiliaryImage;uniform float roomAOWeight;uniform vec2 px;uniform vec2 nearFar;uniform float focus;uniform float dof;uniform float crossing;uniform vec4 tankScreen;varying vec2 q;',
+      'float roomAmbient(vec2 uv){return roomAOWeight>.001?1.-texture2D(auxiliaryImage,uv).r*roomAOWeight:1.;}',
       lite?`float luma(vec3 c){return dot(c,vec3(.25,.66,.09));}
       vec3 antialias(vec2 uv,vec3 c){
         float a=luma(texture2D(source,uv+vec2(-px.x,px.y)).rgb), b=luma(texture2D(source,uv+px).rgb);
@@ -91,12 +91,12 @@ export function optics(renderer:T.WebGLRenderer,scene:T.Scene,house:Housing,lite
       'float topHit=-1.;if(waterEnabled>.5){c=interfaceTop(c,uv,ray,length(p-eye),topHit);float stop=topHit>0.?topHit:length(p-eye);if(path>.005){c=paneAt(c,uv,ray,seg.x,stop,true);c=paneAt(c,uv,ray,seg.y,stop,false);}if(topHit>0.){halo=vec3(0.);seg=waterBox(eye,ray,topHit);path=seg.y-seg.x;}}',
       'if(enableVolume>.5&&waterEnabled>.5&&path>.001)c=waterVolume(c,eye+ray*(seg.x+seg.y)*.5,path);',
       'if(path<=.001&&topHit<0.&&proof<.5)c*=roomAmbient(uv);',
-      'if(waterEnabled>.5){c+=texture2D(motesImage,uv).rgb;'+(lite?'if(shaftWeight>.5)c+=vec3(.91,1.,.79)*texture2D(shaftImage,uv).r;':'c+=vec3(.91,1.,.79)*shafts(ray,seg);')+'}float bin=path<=10.?1.:path<=20.?2.:path<=35.?3.:4.;',
+      'if(waterEnabled>.5){c+=texture2D(motesImage,uv).rgb;'+(lite?'if(shaftWeight>.5)c+=vec3(.91,1.,.79)*texture2D(auxiliaryImage,uv).r;':'c+=vec3(.91,1.,.79)*shafts(ray,seg);')+'}float bin=path<=10.?1.:path<=20.?2.:path<=35.?3.:4.;',
       'gl_FragColor=vec4(displayRGB(c+halo*.047),proof>.5?bin/255.:1.);}'].join('\n')});
   const {tankPower,moonPower,roomDark}=roomUniforms;
   const {depthMap,inverseProjection,cameraWorld,nearFar}=fx.uniforms;
   const ambient=roomOcclusion(renderer,{depthMap,inverseProjection,cameraWorld,nearFar},lite),roomAOWeight={value:0};
-  Object.assign(fx.uniforms,roomReflectionUniforms,{tankPower,moonPower,roomDark,tankScreen,roomAO:{value:ambient.texture},roomAOWeight});
+  Object.assign(fx.uniforms,roomReflectionUniforms,{tankPower,moonPower,roomDark,tankScreen,auxiliaryImage:{value:ambient.texture},roomAOWeight});
   post.add(fullTriangle(fx));
   if(shaftTarget){
     const {waveMap,depthMap,eye,cameraWorld,inverseProjection,clock,night,evening,enableVolume}=fx.uniforms;
@@ -158,11 +158,14 @@ export function optics(renderer:T.WebGLRenderer,scene:T.Scene,house:Housing,lite
     fx.uniforms.inverseProjection.value.copy(camera.projectionMatrixInverse);fx.uniforms.cameraWorld.value.copy(camera.matrixWorld);fx.uniforms.eye.value.copy(camera.position);
     fx.uniforms.focus.value=focus;fx.uniforms.dof.value=inside?.72:0;fx.uniforms.crossing.value=ripple;
     fx.uniforms.nearFar.value.set(camera.near,camera.far);
-    roomAOWeight.value=inside||!timers.includes('room ambient')?0:T.MathUtils.smoothstep(surfaceBounds.distanceToPoint(camera.position),218,298);
+    const distance=surfaceBounds.distanceToPoint(camera.position);
+    roomAOWeight.value=inside||!timers.includes('room ambient')?0:T.MathUtils.smoothstep(distance,218,298);
+    // The distant room and nearby light shafts share one sampler on 16-unit GPUs.
+    fx.uniforms.auxiliaryImage.value=roomAOWeight.value>.001||!shaftTarget?ambient.texture:shaftTarget.texture;
     if(roomAOWeight.value>.001)timers.run('room ambient',ambient.draw);
     if(shaftTarget){
-      shaftWeight.value=Number(waterSwitch.value>.5&&surfaceBounds.distanceToPoint(camera.position)<126);
-      if(shaftWeight.value&&timers.includes('light shafts')){
+      shaftWeight.value=Number(waterSwitch.value>.5&&distance<126&&timers.includes('light shafts'));
+      if(shaftWeight.value){
         timers.begin('light shafts');renderer.setRenderTarget(shaftTarget);renderer.render(shaftScene,cam);timers.end();
       }
     }
