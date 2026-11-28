@@ -2,24 +2,10 @@ import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {random,vec} from './shared';
-import {grainMaterial} from './room-materials';
+import {grainMaterial,roomUniforms} from './room-materials';
+import {bay,bookcase,ground,lampPosition,pendantPosition,room,table} from './apartment-plan';
 
-export const ground=-70.5;
-export const roomBounds=new T.Box3(vec(-330,ground,-182.5),vec(330,229.7,570));
-export const windowFrame={x:-329.9,bottom:-10.5,top:159.5,near:233,far:-7};
-export const lampPosition=vec(212,64,24);
-export const pendantPosition=vec(-33,169,343);
-export const sofaEye=vec(41,43,392);
-
-// Low furniture is excluded from the tank orbit's swept eye ray.
-export const roomFurniture=[
-  new T.Box3(vec(-104,ground,339),vec(114,19,434)),
-  new T.Box3(vec(-177,ground,299),vec(-115,-17,356)),
-  new T.Box3(vec(296,ground,-117),vec(328,110,47)),
-  new T.Box3(vec(190,ground,5),vec(234,85,43))
-];
-
-export const rounded=(w:number,h:number,d:number,r:number)=>new RoundedBoxGeometry(w,h,d,2,r);
+export const rounded=(w:number,h:number,d:number,r:number)=>new RoundedBoxGeometry(w,h,d,r<1.7?1:2,r);
 
 function object(parent:T.Object3D,geometry:T.BufferGeometry,material:T.Material,x:number,y:number,z:number){
   const mesh=new T.Mesh(geometry,material);
@@ -42,19 +28,22 @@ function turn(parent:T.Object3D,material:T.Material,x:number,y:number,z:number,p
 
 export function consolidateRoom(group:T.Group){
   group.updateMatrixWorld(true);
-  const buckets=new Map<T.Material,T.BufferGeometry[]>();
-  const parts:T.Mesh[]=[];
+  const buckets=new Map<T.Material,Map<number,T.BufferGeometry[]>>();
+  const parts:T.Mesh[]=[],center=vec();
   group.traverse(node=>{
     if(!(node instanceof T.Mesh)||Array.isArray(node.material)||node.userData.moving)return;
     const geometry=node.geometry.index?node.geometry.toNonIndexed():node.geometry.clone();
     geometry.applyMatrix4(node.matrixWorld);
-    const batch=buckets.get(node.material)??[];
+    node.getWorldPosition(center);
+    const cell=Math.floor((center.x-room.left)/165)*16+Math.floor((center.z-room.back)/188);
+    const spatial=buckets.get(node.material)??new Map<number,T.BufferGeometry[]>();
+    const batch=spatial.get(cell)??[];
     batch.push(geometry);
-    buckets.set(node.material,batch);
+    spatial.set(cell,batch);buckets.set(node.material,spatial);
     parts.push(node);
   });
   for(const part of parts){part.removeFromParent();part.geometry.dispose();}
-  for(const [material,batch] of buckets){
+  for(const [material,spatial] of buckets)for(const batch of spatial.values()){
     const geometry=mergeGeometries(batch);
     if(geometry){geometry.computeBoundingSphere();group.add(new T.Mesh(geometry,material));}
     for(const part of batch)part.dispose();
@@ -65,12 +54,13 @@ const rand=random(7120);
 const standard=(color:T.ColorRepresentation,roughness=.8)=>new T.MeshStandardMaterial({color,roughness});
 const cloth=(color:T.ColorRepresentation)=>new T.MeshPhysicalMaterial({color,roughness:.89,sheen:.65,sheenColor:new T.Color(color).lerp(new T.Color(0xcbbda4),.52),sheenRoughness:.76});
 
-function cushion(w:number,h:number,d:number,r:number,fold:number){
-  const geometry=rounded(w,h,d,r),p=geometry.attributes.position;
+function cushion(w:number,h:number,d:number,fold:number){
+  const geometry=new T.SphereGeometry(1,32,20),p=geometry.attributes.position;
+  const puff=(n:number,exponent:number)=>Math.sign(n)*Math.abs(n)**exponent;
   for(let i=0;i<p.count;i++){
-    const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
-    const wave=fold*(Math.sin(x*.11+z*.12)+.5*Math.sin(x*.26-z*.19));
-    p.setXYZ(i,x,y+wave*(.35+.65*Math.abs(y)/(h*.5)),z+.36*wave);
+    const x=puff(p.getX(i),.38)*w*.5,y=puff(p.getY(i),.49)*h*.5,z=puff(p.getZ(i),.37)*d*.5;
+    const wave=fold*(Math.sin(x*.12+z*.11)+.43*Math.sin(x*.28-z*.22));
+    p.setXYZ(i,x,y+wave*(.32+.68*Math.abs(y)/(h*.5)),z+.31*wave);
   }
   geometry.computeVertexNormals();
   return geometry;
@@ -85,6 +75,18 @@ function seam(parent:T.Object3D,material:T.Material,x:number,y:number,z:number,w
   line(parent,material,points,.14,true);
 }
 
+function houseLeaf(parent:T.Object3D,mat:T.Material,start:T.Vector3,bearing:number,lean:number,length:number,width:number){
+  const shape=new T.PlaneGeometry(1,1,4,9),p=shape.attributes.position,uv=shape.attributes.uv;
+  for(let i=0;i<p.count;i++){
+    const t=uv.getY(i),across=uv.getX(i)*2-1;
+    const span=width*Math.pow(Math.max(0,Math.sin(Math.PI*t)),.72)*(1.12-.34*t);
+    p.setXYZ(i,across*span,length*t,length*(.24*t*t+.071*across*across*Math.sin(Math.PI*t)));
+  }
+  shape.computeVertexNormals();
+  const leaf=object(parent,shape,mat,start.x,start.y,start.z);
+  leaf.rotation.set(lean,bearing,.16*Math.sin(bearing*4),'YXZ');
+}
+
 export function pottedPlant(parent:T.Object3D,x:number,y:number,z:number,size:number,stone:T.Material,greens:T.Material[],trailing=false){
   const g=new T.Group();g.position.set(x,y,z);parent.add(g);
   turn(g,stone,0,0,0,[[.04,0],[.72*size,0],[.83*size,.09*size],[size,1.06*size],[1.05*size,1.16*size],[1.03*size,1.24*size],[.89*size,1.24*size],[.87*size,1.07*size]],24);
@@ -96,14 +98,18 @@ export function pottedPlant(parent:T.Object3D,x:number,y:number,z:number,size:nu
     const foot=vec(0,size*1.11,0),tip=vec(Math.cos(a)*l,trail?size*(.25-rand()*2.2):h,Math.sin(a)*l);
     const bend=tip.clone().lerp(foot,.42);bend.y=trail?size*2.1:bend.y+.42*size;
     line(g,greens[0],[foot,bend,tip],Math.max(.07,size*.029));
-    const leaf=object(g,new T.SphereGeometry(1,12,7),greens[i%greens.length],tip.x,tip.y,tip.z);
-    leaf.scale.set(size*(.32+rand()*.22),size*.055,size*(.67+rand()*.48));
-    leaf.rotation.set(.25+rand()*.85,a+Math.PI/2,.11);
+    houseLeaf(g,greens[i%greens.length],tip,a,trailing?1.2+rand()*.63:.65+rand()*1.31,size*(.94+rand()*.66),size*(.32+rand()*.27));
+  }
+  if(trailing)for(let i=0;i<4;i++){
+    const start=vec(-2+i*2,5,1),end=vec((i-1.5)*size*.96,-size*(5.1+i*1.3),size*(1.5+i*.47));
+    const endward=new T.CatmullRomCurve3([start,vec(i-2,2,size*2.0),vec(end.x-3,end.y*.44,end.z+1.7),end]);
+    const path=endward.getPoints(12);line(g,greens[0],path,.12);
+    for(let j=3;j<path.length;j++)houseLeaf(g,greens[(i+j)%greens.length],path[j],j*2.54+i*.68,1.45+(j%3)*.39,size*(.77+rand()*.65),size*(.29+rand()*.27));
   }
 }
 
 function openBook(parent:T.Object3D,x:number,y:number,z:number,cover:T.Material){
-  const g=new T.Group();g.position.set(x,y,z);g.rotation.y=.18;parent.add(g);
+  const g=new T.Group();g.position.set(x,y,z);g.rotation.y=-.26;g.scale.setScalar(.60);parent.add(g);
   const paper=standard(0xd6c8a6),ink=standard(0x827867);
   soft(g,cover,0,.19,0,27,.38,20,.18);
   for(const s of [-1,1]){
@@ -114,7 +120,7 @@ function openBook(parent:T.Object3D,x:number,y:number,z:number,cover:T.Material)
 }
 
 function roomClock(parent:T.Object3D,oak:T.Material,dark:T.Material){
-  const g=new T.Group();g.position.set(326,152,-69);g.rotation.y=-Math.PI/2;parent.add(g);
+  const g=new T.Group();g.position.set(room.right-2.5,147,67);g.rotation.y=-Math.PI/2;parent.add(g);
   const face=standard(0xd4cbb8);
   const disk=(r:number,y:number,material:T.Material)=>object(g,new T.CylinderGeometry(r,r,y,54),material,0,0,0);
   disk(17.5,2.5,oak).rotation.x=Math.PI/2;
@@ -138,7 +144,7 @@ function roomClock(parent:T.Object3D,oak:T.Material,dark:T.Material){
 }
 
 function framedPrint(parent:T.Object3D,oak:T.Material){
-  const g=new T.Group();g.position.set(327,92,87);g.rotation.y=-Math.PI/2;parent.add(g);
+  const g=new T.Group();g.position.set(room.right-2,94,118);g.rotation.y=-Math.PI/2;parent.add(g);
   const cream=standard(0xdfd3b8),image=standard(0xbeb495);
   soft(g,oak,0,0,0,35,43,2,1);
   soft(g,cream,0,0,1.05,31,39,.29,.14);
@@ -154,134 +160,266 @@ function framedPrint(parent:T.Object3D,oak:T.Material){
 
 export function furnish(group:T.Group){
   const staticRoom=new T.Group();group.add(staticRoom);
-  const oak=grainMaterial(0xa58a67,true,true),walnut=grainMaterial(0x5e4a38,false,true),dark=standard(0x303333);
-  const fabric=cloth(0x74775b),piping=cloth(0x62654d),seat=cloth(0x81846a);
-  const pillow=cloth(0xc1b395),slate=cloth(0x555e50),throwMat=cloth(0xa99878),rugMat=cloth(0xaea088);
-  const offWhite=standard(0xb9ad94,.4),sageCeramic=standard(0x72816c,.37),shade=cloth(0xd0c0a0),steel=standard(0x62635e,.35);
-  const greens=[standard(0x40523a),standard(0x52684a),standard(0x667751)];
+  const oak=grainMaterial(0xa9825d,true,true),uprightOak=grainMaterial(0x9a6b46,false,true);
+  const walnut=grainMaterial(0x574031,false,true),dark=standard(0x27282b,.54);
+  const sofaFabric=cloth(0x5c5b48),seatFabric=cloth(0x666450),binding=cloth(0x524e3f);
+  const cushionFabric=cloth(0x817661),accentCushion=cloth(0x48493e),throwFabric=cloth(0x966244);
+  const rug=cloth(0x94816b),rugEdge=cloth(0x82705e);
+  const offWhite=standard(0xbeb29b,.44),sageCeramic=standard(0x777a60,.45),tableStone=standard(0xb19778,.74);
+  const steel=standard(0x62635e,.36);
+  const greens=[standard(0x374c26,.36),standard(0x4a5c2e,.49),standard(0x66713c,.54)];
   for(const mat of greens)mat.side=T.DoubleSide;
+
   const contacts=new T.Group();group.add(contacts);
   const contactMaterial=new T.ShaderMaterial({
     transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,
     vertexShader:'varying vec2 q;void main(){q=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader:'varying vec2 q;void main(){vec2 d=max(abs(q)-vec2(.51,.55),0.);float a=exp(-dot(d,d)*21.)*(1.-smoothstep(.82,1.,max(abs(q.x),abs(q.y))));gl_FragColor=vec4(.020,.016,.011,a*.33);}'
+    fragmentShader:'varying vec2 q;void main(){vec2 d=max(abs(q)-vec2(.48,.49),0.);float s=exp(-dot(d,d)*23.);float f=1.-smoothstep(.76,1.,max(abs(q.x),abs(q.y)));gl_FragColor=vec4(.009,.006,.004,s*f*.43);}'
   });
-  function contact(parent:T.Object3D,x:number,y:number,z:number,w:number,d:number){
-    const m=object(parent,new T.PlaneGeometry(w,d),contactMaterial,x,y,z);m.rotation.x=-Math.PI/2;
+  function contact(x:number,y:number,z:number,w:number,d:number){
+    const m=object(contacts,new T.PlaneGeometry(w,d),contactMaterial,x,y,z);m.rotation.x=-Math.PI/2;
   }
 
-  soft(staticRoom,rugMat,0,ground+.30,223,244,.60,266,.29);
-  const rugBinding=cloth(0x9d9077);
-  for(const x of [-120,120])soft(staticRoom,rugBinding,x,ground+.62,223,1.1,.24,260,.11);
-  for(const z of [93,353])soft(staticRoom,rugBinding,0,ground+.62,z,240,.24,1.1,.11);
-  const tassels=new T.InstancedMesh(new T.CapsuleGeometry(.13,3.7,2,5),rugBinding,122);
-  const transform=new T.Object3D();
-  for(let i=0;i<122;i++){
-    transform.position.set((i%61-30)*3.90,ground+.30,i<61?88:358);
-    transform.rotation.set(Math.PI/2,0,.05+rand()*.18);transform.updateMatrix();tassels.setMatrixAt(i,transform.matrix);
-  }
-  tassels.userData.moving=true;staticRoom.add(tassels);
-  contact(contacts,6,ground+.82,385,236,117);
-  for(const x of [-89,99])for(const z of [349,424]){
-    const leg=object(staticRoom,new T.CylinderGeometry(2.5,2.0,11,12),walnut,x,ground+5.5,z);
-    leg.rotation.z=(x>0?-1:1)*.10;
-  }
-  soft(staticRoom,fabric,5,-51,387,215,20,90,6);
-  object(staticRoom,cushion(210,58,23,8,.82),fabric,5,-14,423).rotation.x=-.12;
-  for(const x of [-93,103]){
-    object(staticRoom,cushion(21,38,87,8,.45),fabric,x,-33,384);
-    seam(staticRoom,piping,x,-16.3,384,19,79);
-  }
-  for(const x of [-41,51]){
-    object(staticRoom,cushion(89,14,63,6,.70),seat,x,-35,377);
-    seam(staticRoom,piping,x,-29,376.8,86,59);
-    const back=object(staticRoom,cushion(89,39,15,6,1.0),seat,x,-9,410);
-    back.rotation.x=-.16;
-  }
-  for(const [x,a,material] of [[-70,-.21,pillow],[76,.24,slate]] as const){
-    const pillowGroup=new T.Group();pillowGroup.position.set(x,-14,395);pillowGroup.rotation.set(-.27,.08,a);staticRoom.add(pillowGroup);
-    object(pillowGroup,cushion(30,30,11,5,.86),material,0,0,0);
-    const edge=new T.Group();edge.rotation.x=Math.PI/2;pillowGroup.add(edge);seam(edge,material,0,0,0,29,29);
-  }
-  for(let i=0;i<3;i++)object(staticRoom,cushion(32,2.6,33,1.2,.35),throwMat,48,-27+i*2.1,363).rotation.y=.10;
-  for(let i=0;i<13;i++)line(staticRoom,throwMat,[vec(34+i*2.1,-22,347),vec(34+i*2.1,-23.2,344),vec(34+i*2.1,-26.3,343)],.13);
-  const tableX=-145,tableZ=326;
-  contact(contacts,tableX,ground+.08,tableZ,78,71);
-  soft(staticRoom,oak,tableX,-22,tableZ,57,5,51,2.1);
-  for(const x of [-166,-124])for(const z of [308,344])soft(staticRoom,oak,x,-47,z,4.8,46,4.8,1.6).rotation.z=(x<tableX?-1:1)*.055;
-  contact(contacts,tableX+16,-19.48,320,15,15);
-  turn(staticRoom,offWhite,tableX+16,-19.5,320,[[.1,0],[3.8,0],[4.1,.45],[4.4,7.9],[4.2,8.2],[3.8,8.2],[3.6,.62],[.1,.62]],28);
-  object(staticRoom,new T.CircleGeometry(3.65,24),standard(0x4e3225),tableX+16,-13.7,320).rotation.x=-Math.PI/2;
-  object(staticRoom,new T.TorusGeometry(2.5,.52,9,20),offWhite,tableX+20.4,-15,320);
-  contact(contacts,tableX-6,-19.48,332,31,23);
-  openBook(staticRoom,tableX-7,-19.5,331,slate);
+  soft(staticRoom,rug,-9,ground+.31,199,273,.63,226,.30);
+  for(const x of [-143,125])soft(staticRoom,rugEdge,x,ground+.65,199,1.2,.23,221,.11);
+  for(const z of [88,310])soft(staticRoom,rugEdge,-9,ground+.65,z,268,.23,1.3,.11);
 
-  const shelf=new T.Group();shelf.position.set(313,ground,-36);shelf.rotation.y=-Math.PI/2;staticRoom.add(shelf);
-  for(const x of [-77,77])soft(shelf,oak,x,86,0,4.3,171,30,1.5);
-  soft(shelf,walnut,0,85,-13.65,153,165,1.8,.65);
-  const spines=[0x765447,0xb7a58b,0x5c665c,0x989287,0x76685a,0x454a4d,0x957b55,0x706e54,0x5b676e].map(c=>standard(c,.88));
-  const bookPaper=standard(0xc5b696);
-  for(let level=0;level<5;level++){
-    const y=8+level*39;
-    soft(shelf,oak,0,y,0,154,3.9,30,1.45);
-    let x=level%2===0?-70:-45;
-    for(let i=0;i<15&&x<(level===3?21:40);i++){
-      const width=2+rand()*5,height=16+rand()*15,z=2+rand()*3;
+  const sofa=new T.Group();sofa.position.set(-131,0,204);sofa.rotation.y=-.21;staticRoom.add(sofa);
+  contact(-126,ground+.74,204,159,115);
+  for(const x of [-62,62])for(const z of [-39,39]){
+    const m=object(sofa,new T.CylinderGeometry(2.9,2.15,9,14),walnut,x,ground+4.5,z);
+    m.rotation.z=(x>0?-1:1)*.09;
+  }
+  soft(sofa,sofaFabric,0,-51,0,147,23,95,6.8);
+  object(sofa,cushion(143,53,23,.77),sofaFabric,0,-20.5,38).rotation.x=-.13;
+  for(const x of [-63,63]){
+    const arm=object(sofa,cushion(23,41,88,.68),sofaFabric,x,-31,0);
+    arm.rotation.z=x>0?-.034:.034;
+    seam(sofa,binding,x,-15.4,0,18.8,81);
+  }
+  for(const x of [-28.8,28.8]){
+    object(sofa,cushion(57,12,57,.66),seatFabric,x,-37.5,-7);
+    seam(sofa,binding,x,-38.7,-7,55,54);
+    object(sofa,cushion(60,42,17,.87),seatFabric,x,-16.8,25).rotation.x=-.18;
+  }
+  for(const [x,angle,mat] of [[-38,-.21,accentCushion],[29,.22,cushionFabric]] as const){
+    const pad=new T.Group();pad.position.set(x,-15,19);pad.rotation.set(-.23,.19,angle);sofa.add(pad);
+    object(pad,cushion(40,38,16,1.0),mat,0,0,0);
+    const hem=new T.Group();hem.rotation.x=Math.PI/2;pad.add(hem);seam(hem,binding,0,0,0,39,37);
+  }
+
+  const cover=new T.PlaneGeometry(1,1,49,36),coverPoints=cover.attributes.position,coverUV=cover.attributes.uv;
+  const crossArm=new T.CatmullRomCurve3([
+    vec(22,-30.2,0),vec(40,-26,0),vec(48,-17,0),vec(53,-8.2,0),vec(60,-6.7,0),
+    vec(68,-6.9,0),vec(74,-10,0),vec(77.7,-17.7,0),vec(78.2,-35,0),vec(77.3,-53,0)
+  ]);
+  const foldAt=(u:number,v:number,out:T.Vector3)=>{
+    crossArm.getPoint(v,out);
+    const ridges=Math.sin(u*26+v*2.4)*.77+Math.sin(u*72-v*3.14)*.25;
+    out.x+=ridges*(.42+.17*v);
+    out.y+=ridges*(1.02-.30*v);
+    out.z=-43+u*50+2.1*Math.sin(v*3.1+u*5)+.69*Math.sin(u*24);
+    return out;
+  };
+  const foldPoint=vec();
+  for(let i=0;i<coverPoints.count;i++){
+    const p=foldAt(coverUV.getX(i),coverUV.getY(i),foldPoint);
+    coverPoints.setXYZ(i,p.x,p.y,p.z);
+  }
+  cover.computeVertexNormals();throwFabric.side=T.DoubleSide;
+  object(sofa,cover,throwFabric,0,0,0);
+  for(let i=0;i<31;i++){
+    const a=foldAt(i/30,1,vec()),b=a.clone().add(vec(.46,-1.6,.47*Math.sin(i*3.1)));
+    const c=b.clone().add(vec(-.1,-.6-rand()*1.35,.24));
+    line(sofa,throwFabric,[a,b,c],.105);
+  }
+
+  contact(table.x,ground+.74,table.z,45,45);
+  const tableHeight=table.top-ground;
+  turn(staticRoom,tableStone,table.x,ground,table.z,[
+    [.04,.04],[table.radius-2,.04],[table.radius-.62,.43],[table.radius,1.7],
+    [table.radius,tableHeight-1.6],[table.radius-.35,tableHeight-.4],[table.radius-1.2,tableHeight],[.04,tableHeight]
+  ],60);
+  const waxedCup=standard(0xc7ae91,.36),cupX=table.x-1.6,cupZ=table.z+1.7;
+  contact(cupX,table.top+.025,cupZ,15,14);
+  turn(staticRoom,waxedCup,cupX,table.top,cupZ,[
+    [.05,0],[3.65,0],[4.22,.45],[4.7,8.24],[4.58,8.62],[4.12,8.62],[3.98,8.24],[3.52,.68],[.05,.68]
+  ],34);
+  object(staticRoom,new T.CircleGeometry(3.83,28),standard(0x37251d,.33),cupX,table.top+7.1,cupZ).rotation.x=-Math.PI/2;
+  object(staticRoom,new T.TorusGeometry(2.4,.46,8,18),waxedCup,cupX+5.3,table.top+4.6,cupZ+.33).rotation.y=-.13;
+  const saucer=turn(staticRoom,standard(0x96745c,.65),cupX,table.top+.03,cupZ,[
+    [3.93,.04],[5.08,.04],[5.3,.17],[5.15,.34],[3.95,.29]
+  ],28);
+  saucer.name='Mug coaster';
+  openBook(staticRoom,table.x+5.1,table.top+.035,table.z-8.8,walnut);
+  const steamPoints=new Float32Array(27*3);
+  for(let i=0;i<steamPoints.length;i++)steamPoints[i]=rand();
+  const steamGeometry=new T.BufferGeometry();
+  steamGeometry.setAttribute('position',new T.BufferAttribute(steamPoints,3));
+  const steamMaterial=new T.ShaderMaterial({
+    uniforms:{roomSeconds:roomUniforms.roomSeconds},transparent:true,depthWrite:false,
+    vertexShader:`
+      uniform float roomSeconds;
+      varying float haze;
+      void main(){
+        float age=fract(position.x+roomSeconds*(.16+.06*position.y));
+        vec3 p=vec3(sin(age*7.+position.y*4.+roomSeconds*.3)*(age*2.2+.34),age*15.,
+          cos(age*5.+position.z*4.)*(age*1.3+.38));
+        vec4 v=modelViewMatrix*vec4(p,1.);
+        gl_Position=projectionMatrix*v;
+        gl_PointSize=clamp((590.+age*2730.)/max(29.,-v.z),2.,20.);
+        haze=smoothstep(.01,.23,age)*(1.-smoothstep(.47,1.,age));
+      }`,
+    fragmentShader:`varying float haze;void main(){vec2 p=gl_PointCoord*2.-1.;float a=exp(-dot(p,p)*5.)*haze*.084;gl_FragColor=vec4(.42,.37,.31,a);}`
+  });
+  const steam=new T.Points(steamGeometry,steamMaterial);
+  steam.position.set(cupX,table.top+8,cupZ);steam.frustumCulled=false;steam.renderOrder=7;group.add(steam);
+
+  const shelf=new T.Group();shelf.position.set(bookcase.center,ground,room.back+20.5);staticRoom.add(shelf);
+  const shelfWidth=bookcase.width,levels=[51,88,126,166,208,252];
+  soft(shelf,walnut,0,133,-19.1,shelfWidth,266.5,2.2,.62);
+  for(const x of [-73.9,73.9])soft(shelf,uprightOak,x,136,0,4.8,271,41,1.2);
+  soft(shelf,oak,0,5,1,shelfWidth,9,37,1.43);
+  const panelWidth=49.2;
+  for(const x of [-49.5,0,49.5]){
+    soft(shelf,uprightOak,x,30,18.45,panelWidth,42,3.7,.62);
+    soft(shelf,dark,x,50.6,19.62,8.5,.43,1.3,.20);
+  }
+  for(const y of [...levels,269.4]){
+    soft(shelf,oak,0,y,.6,shelfWidth,3.8,41.9,1.32);
+    soft(shelf,uprightOak,0,y-.9,21.8,shelfWidth-.7,1.44,.8,.38);
+  }
+  contact(bookcase.center,ground+.035,room.back+21,160,57);
+
+  const spines=[0x554338,0x93816a,0x6f6b51,0x9c8670,0x403b31,0x494b49,0x7e6b53,0x5b5e4e,0x82735a].map(c=>standard(c,.89));
+  const paper=standard(0xc5ad91,.94),gilt=standard(0x9e8a61,.72);
+  function volumes(y:number,from:number,to:number,count:number){
+    let x=from;
+    for(let i=0;i<count&&x<to-2;i++){
+      const width=Math.min(to-x,2.35+rand()*4.2),height=17+rand()*11,depth=12+rand()*4.4,z=3+rand()*6;
       const m=spines[Math.floor(rand()*spines.length)],book=new T.Group();book.position.set(x+width*.5,y+2,0);shelf.add(book);
-      if(i%7===6)book.rotation.z=-.13;
-      soft(book,m,0,height*.5,z,width,height,18,.46);
-      soft(book,bookPaper,0,height-.16,z-.38,width*.69,.3,15.4,.12);
-      if(i%3!==1)for(let band=0;band<2;band++)soft(book,bookPaper,0,height*(.18+.057*band),z+9.01,width*.67,.27,.055,.022);
-      x+=width+.36+(i%5===4?3.5:0);
-    }
-    if(level===0||level===2||level===4)for(let i=0;i<3;i++){
-      const book=soft(shelf,spines[(level+i)%spines.length],57,y+3.15+i*2.4,3,20-i*1.7,2.35,15,.48);
-      book.rotation.y=(i-1)*.08;
-      soft(shelf,bookPaper,57,y+3.15+i*2.4,10.4,18-i*1.7,1.45,.26,.11);
+      book.rotation.z=i%8===6?-.12:(rand()-.5)*.04;
+      soft(book,m,0,height*.5,z,width,height,depth,.40);
+      soft(book,paper,0,height-.14,z-.35,width*.73,.30,depth-.91,.13);
+      if(i%3!==1)for(let band=0;band<2;band++)soft(book,gilt,0,height*(.17+.065*band),z+depth*.5+.04,width*.65,.18,.09,.034);
+      x+=width+.37+(i%6===4?1.42:0);
     }
   }
-  contact(contacts,313,ground+.05,-36,50,174);
-  pottedPlant(shelf,55,127,4,5.5,sageCeramic,greens,true);
-  pottedPlant(shelf,-64,166,0,5.7,offWhite,greens);
-  turn(shelf,offWhite,-57,49,3,[[.1,0],[4.4,0],[5.8,2.5],[6.5,6.2],[5.9,11],[3.8,15.6],[3.2,19.1],[3.8,20],[3.8,20.6],[2.9,20.6],[2.9,17],[3.4,13]],32);
-  soft(shelf,dark,-62,95,2,17,14,14,2.6);
-  const speaker=cloth(0x52534e);soft(shelf,speaker,-62,95,9.1,14,11.5,1,.49);
+  volumes(51,-59,-21,10);volumes(88,11,62,12);volumes(126,-28,27,10);volumes(166,15,57,9);volumes(208,35,69,7);volumes(252,-11,34,8);
+  for(const [x,y,z] of [[-5,51,7],[41,51,3],[-45,126,0],[27,166,4],[-38,208,1]]){
+    for(let i=0;i<3;i++){
+      const m=soft(shelf,spines[(Math.floor(Math.abs(x))+i)%spines.length],x,y+3.24+i*2.65,z,22-i*1.75,2.42,16-i*.9,.43);
+      m.rotation.y=(i-1)*.08;
+      soft(shelf,paper,x,y+3.24+i*2.65,z+7.8-i*.46,20.7-i*1.8,1.45,.26,.09);
+    }
+  }
+  pottedPlant(shelf,-29,209.9,7,8.2,sageCeramic,greens,true);
+  pottedPlant(shelf,50,128.0,4,5.7,offWhite,greens);
+  const vaseX=-12,vaseY=89.9,vaseZ=7;
+  turn(shelf,standard(0x77614a,.47),vaseX,vaseY,vaseZ,[
+    [.05,0],[10,0],[12.9,2.9],[14.5,8.3],[13,15.4],[8.2,19.3],[5.12,21.3],[5.25,22.2],[4.4,22.2],[4.15,20],[6,18]
+  ],38);
+  const twigs=standard(0x867458,.75);
+  for(let i=0;i<14;i++){
+    const e=vec(vaseX-17+rand()*35,vaseY+26+rand()*11,vaseZ+rand()*7-3);
+    const start=vec(vaseX+(rand()-.5)*4,vaseY+19,vaseZ);
+    const middle=start.clone().lerp(e,.51);middle.z+=.9;
+    line(shelf,twigs,[start,middle,e],.10+rand()*.12);
+    for(let j=0;j<2;j++){
+      const tip=e.clone().add(vec((rand()-.5)*3,.8+rand()*3,(rand()-.5)*3));
+      line(shelf,twigs,[middle.clone().lerp(e,.59+j*.16),tip],.07);
+      object(shelf,new T.IcosahedronGeometry(.37,0),twigs,tip.x,tip.y,tip.z);
+    }
+  }
+  soft(shelf,dark,51,62,6,17,17,15,2.1);
+  soft(shelf,cloth(0x4b4942),51,62,13.4,14,13.5,1,.48);
   const updateClock=roomClock(staticRoom,oak,dark);framedPrint(staticRoom,oak);
 
-  contact(contacts,lampPosition.x,ground+.06,lampPosition.z,53,49);
-  turn(staticRoom,dark,lampPosition.x,ground,lampPosition.z,[[.05,0],[17,0],[18,1.7],[16.8,3.5],[1.6,3.7],[1.25,124],[.05,124]],28);
-  const lampShade=turn(staticRoom,shade,lampPosition.x,47,lampPosition.z,[[16.5,0],[17,.6],[12.8,31],[12.5,31.5],[11.9,31.5],[12.2,30],[16.3,.6],[16.5,0]],40);
-  const litShade=lampShade.material as T.MeshPhysicalMaterial;
-  litShade.emissive.set(0xf5b76b);litShade.emissiveIntensity=0;
-  const bulb=new T.MeshBasicMaterial({color:0xc0a78b});
-  object(group,new T.SphereGeometry(3.9,24,14),bulb,lampPosition.x,63,lampPosition.z);
-  const pendantShade=shade.clone();
-  turn(staticRoom,pendantShade,pendantPosition.x,pendantPosition.y,pendantPosition.z,[[20,0],[20.9,.7],[18.7,4.4],[13.1,15.3],[7.6,19],[4.1,19.2],[3.7,18.6],[7.2,18.1],[12.8,14.4],[18.2,4.1],[20,0]],40);
-  line(staticRoom,dark,[vec(pendantPosition.x,188,pendantPosition.z),vec(pendantPosition.x,208,pendantPosition.z),vec(pendantPosition.x,230,pendantPosition.z)],.38);
-
-  const {x,bottom,top,near,far}=windowFrame;
-  const frame=standard(0x363c3c,.33);
-  for(const z of [near,far,(near+far)*.5])soft(staticRoom,frame,x+.82,(top+bottom)*.5,z,5.4,top-bottom,2.6,.40);
-  for(const y of [bottom,top,bottom+(top-bottom)*.46])soft(staticRoom,frame,x+.82,y,(far+near)*.5,5.4,2.6,near-far,.40);
-  soft(staticRoom,oak,x+9,bottom-2.4,(far+near)*.5,24,4.6,near-far+9,1.7);
-  pottedPlant(staticRoom,x+12,bottom,near-26,5.8,offWhite,greens);
-  line(staticRoom,dark,[vec(x+14,top+14,far-9),vec(x+14,top+14,near*.47),vec(x+14,top+14,near+9)],.64);
-  const curtain=cloth(0xdacfbb);curtain.side=T.DoubleSide;
-  const clothMesh=new T.PlaneGeometry(1,1,60,32),p=clothMesh.attributes.position,uv=clothMesh.attributes.uv;
-  for(let i=0;i<p.count;i++){
-    const u=uv.getX(i),v=uv.getY(i),gather=.58+.42*v+.055*Math.sin(v*8);
-    const z=far-6+u*100*gather+v*8;
-    const fold=Math.sin(u*13*Math.PI+.62*v)*2.45+Math.sin(u*25*Math.PI-v)*.55;
-    p.setXYZ(i,x+15+fold*(.84+.16*v),bottom-22+v*(top-bottom+35)+Math.sin(u*34)*.8*(1-v),z);
+  const shade=cloth(0xc8a479);
+  const shadeBottom=-18,shadeHeight=84;
+  const lampRadius=(t:number)=>2.4+18.9*Math.pow(Math.max(0,Math.sin(t*Math.PI)),.53)*(1-.054*(t-.5));
+  const shadeShape=Array.from({length:45},(_,i)=>{
+    const t=i/44;return [lampRadius(t),shadeHeight*t];
+  });
+  turn(staticRoom,shade,lampPosition.x,shadeBottom,lampPosition.z,shadeShape,64);
+  const cane=standard(0x886548,.76);
+  for(let i=1;i<22;i++){
+    const t=i/22,m=object(staticRoom,new T.TorusGeometry(lampRadius(t)+.05,.114,5,52),cane,
+      lampPosition.x,shadeBottom+shadeHeight*t,lampPosition.z);
+    m.rotation.x=Math.PI/2;
   }
-  clothMesh.computeVertexNormals();object(staticRoom,clothMesh,curtain,0,0,0);
-  for(let i=0;i<12;i++)object(staticRoom,new T.TorusGeometry(.85,.15,5,12),dark,x+14,top+13.6,far-5+i*9).rotation.y=Math.PI/2;
+  for(let i=0;i<3;i++){
+    const a=i*2.094+.62,dx=Math.sin(a),dz=Math.cos(a);
+    line(staticRoom,dark,[
+      vec(lampPosition.x+dx*17.8,ground+.33,lampPosition.z+dz*17.8),
+      vec(lampPosition.x+dx*9,-43,lampPosition.z+dz*9),
+      vec(lampPosition.x+dx*3.1,-11,lampPosition.z+dz*3.1)
+    ],.51);
+    contact(lampPosition.x+dx*17.8,ground+.027,lampPosition.z+dz*17.8,8,7);
+  }
+  const pendantShade=cloth(0xc5b098);
+  turn(staticRoom,pendantShade,pendantPosition.x,pendantPosition.y,pendantPosition.z,
+    [[20,0],[20.9,.7],[18.7,4.4],[13.1,15.3],[7.6,19],[4.1,19.2],[3.7,18.6],[7.2,18.1],[12.8,14.4],[18.2,4.1],[20,0]],40);
+  line(staticRoom,dark,[vec(pendantPosition.x,188,pendantPosition.z),vec(pendantPosition.x,205,pendantPosition.z),vec(pendantPosition.x,room.ceiling,pendantPosition.z)],.34);
 
-  for(const z of [-180.7,568.2])soft(staticRoom,offWhite,0,ground+3,z,658,6,1.6,.76);
-  for(const x of [-328.6,328.6])soft(staticRoom,offWhite,x,ground+3,193,1.6,6,747,.76);
-  soft(staticRoom,oak,208,35,567.7,83,211,4.1,1.3);
-  soft(staticRoom,walnut,208,35,565.45,73,202,1.35,.66);
-  soft(staticRoom,steel,178,27,563.9,7.4,1.25,2.5,.61);
+  const {left,right,back,returnEnd,sill,head,rail,transom,backPost,returnPost}=bay;
+  const frame=standard(0x26292c,.42),gasket=standard(0x1e2021,.89),wallBase=standard(0x8e7d69);
+  for(const x of [left,backPost,right]){
+    soft(staticRoom,frame,x,(head+sill)*.5,back-.03,x===left?5.5:3.7,head-sill,6.4,.44);
+    soft(staticRoom,gasket,x+(x===right?-1.91:1.91),(head+sill)*.5,back+3.36,.54,head-sill,.62,.25);
+  }
+  for(const z of [returnPost,returnEnd])soft(staticRoom,frame,left-.03,(head+sill)*.5,z,6.4,head-sill,3.7,.43);
+  for(const y of [sill,rail,transom,head]){
+    const height=y===head||y===sill?4.3:4.0;
+    soft(staticRoom,frame,(left+right)*.5,y,back,right-left,height,6.3,.42);
+    soft(staticRoom,frame,left,y,(back+returnEnd)*.5,6.3,height,returnEnd-back,.42);
+    if(y> sill){
+      soft(staticRoom,gasket,(left+right)*.5,y-1.88,back+3.27,right-left,.56,.61,.22);
+      soft(staticRoom,gasket,left+3.27,y-1.88,(back+returnEnd)*.5,.61,.56,returnEnd-back,.22);
+    }
+  }
+  soft(staticRoom,tableStone,(left+right)*.5,sill-2.7,back+4,right-left+8,3.6,14.4,.82);
+  soft(staticRoom,tableStone,left+4,sill-2.7,(back+returnEnd)*.5,14.4,3.6,returnEnd-back+8,.82);
+
+  const curtain=cloth(0xc4ad92);curtain.side=T.DoubleSide;
+  const linen=new T.PlaneGeometry(1,1,72,38),curtainP=linen.attributes.position,curtainUV=linen.attributes.uv;
+  for(let i=0;i<curtainP.count;i++){
+    const u=curtainUV.getX(i),v=curtainUV.getY(i);
+    const fold=Math.sin(u*11.1*Math.PI+v*.39)*3.8+Math.sin(u*23.7*Math.PI-v*.61)*.72;
+    const z=-32+fold*(1.05-.21*v)+1.6*Math.sin(v*5.2+u*2)+u*4.2;
+    const x=left-4+u*(46+2.6*Math.sin(v*4.45))+1.45*Math.sin(v*2.5+u*3.0);
+    const y=ground+1.35+v*(head+17-ground)+Math.sin(u*41.29)*.79*(1-v);
+    curtainP.setXYZ(i,x,y,z);
+  }
+  linen.computeVertexNormals();object(staticRoom,linen,curtain,0,0,0);
+  soft(staticRoom,dark,left+20,head+17,-31,52,2.2,2.8,.83);
+
+  function foregroundPlant(){
+    const x=-151,z=121,size=15.0;
+    turn(staticRoom,walnut,x,ground,z,[
+      [.05,0],[10.9,0],[12.7,1.2],[size,17.5],[15.3,18.8],[14.2,18.9],[13.8,17.3]
+    ],30);
+    object(staticRoom,new T.CircleGeometry(13.1,24),walnut,x,ground+16.9,z).rotation.x=-Math.PI/2;
+    for(let stem=0;stem<4;stem++){
+      const end=vec(x-7+stem*3.3,ground+118+stem*7,z+8-rand()*14);
+      const start=vec(x+rand()*6-3,ground+16,z+rand()*6-3);
+      const path=new T.CatmullRomCurve3([start,vec(x-2,ground+54,z+7),end]);
+      line(staticRoom,greens[0],path.getPoints(8),.35);
+      for(let i=2;i<9;i++){
+        const p=path.getPoint(.16+i*.092);
+        houseLeaf(staticRoom,greens[(i+stem)%3],p,i*2.36+stem*.93,1.2+(i%3)*.24,11+rand()*8,3.1+rand()*2.1);
+      }
+    }
+  }
+  foregroundPlant();
+
+  soft(staticRoom,wallBase,(right+room.right)*.5,ground+2.9,room.back+.84,room.right-right,5.8,1.55,.74);
+  soft(staticRoom,wallBase,(room.left+room.right)*.5,ground+2.9,room.front-.8,room.right-room.left,5.8,1.55,.74);
+  soft(staticRoom,wallBase,room.left+.84,ground+2.9,(returnEnd+room.front)*.5,1.55,5.8,room.front-returnEnd,.74);
+  soft(staticRoom,wallBase,room.right-.84,ground+2.9,(room.back+room.front)*.5,1.55,5.8,room.front-room.back,.74);
+  soft(staticRoom,uprightOak,168,36,room.front-2.25,83,213,4.1,1.31);
+  soft(staticRoom,walnut,168,36,room.front-4.43,74,202,1.35,.66);
+  soft(staticRoom,steel,138,27,room.front-5.61,7.4,1.25,2.35,.59);
 
   const tankTools=new T.Group();group.add(tankTools);
   const tin=standard(0x8c755a,.43),tinBand=standard(0xb7a282);
@@ -291,5 +429,5 @@ export function furnish(group:T.Group){
   line(tankTools,dark,[vec(-44.87,.13,21),vec(-44.86,.17,12),vec(-45.7,.3,5.9)],.10);
   const net=object(tankTools,new T.TorusGeometry(1.19,.10,7,22),steel,-45.7,.28,4.7);net.rotation.x=-Math.PI/2;net.scale.x=.66;
   for(let i=0;i<5;i++)line(tankTools,dark,[vec(-46.45,.27,4.36+i*.17),vec(-45.7,.04,4.36+i*.17),vec(-44.95,.27,4.36+i*.17)],.022);
-  return {staticRoom,contacts,tankTools,shade:litShade,curtain,bulb,updateClock};
+  return {staticRoom,contacts,tankTools,shade,curtain,tableStone,rug,updateClock};
 }

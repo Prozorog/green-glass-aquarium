@@ -1,18 +1,18 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {cityWindow} from './city';
-import {ground,roomFurniture,windowFrame} from './room-layout';
+import {bay,glslNumber as number,ground,lampPosition,roomFurniture} from './apartment-plan';
 import {RoomLight,roomUniforms,roomLightGLSL} from './room-materials';
 import {clamp,random,vec} from './shared';
 import type {GpuTimers} from './gpu-timers';
 
 const mapWidth=512;
 const bias=new T.Matrix4().set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1);
-const initialRay=vec(.80,-.19,-.56).normalize();
+const initialRay=vec(.80,-.19,.56).normalize();
 
 function sunShadows(renderer:T.WebGLRenderer,timers:GpuTimers){
-  const world=new T.Scene(),camera=new T.OrthographicCamera(-180,180,150,-150,1,1055);
-  const old=vec(-2,-2,-2),center=vec(windowFrame.x-12,74,113),target=vec();
+  const world=new T.Scene(),camera=new T.OrthographicCamera(-204,204,164,-164,1,1000);
+  const old=vec(-2,-2,-2),center=vec(-224,66,bay.back-53),target=vec();
   const targets=[0,1].map(()=>{
     const rt=new T.WebGLRenderTarget(mapWidth,mapWidth,{minFilter:T.NearestFilter,magFilter:T.NearestFilter});
     rt.depthTexture=new T.DepthTexture(mapWidth,mapWidth,T.UnsignedIntType);
@@ -78,35 +78,42 @@ vec3 roomEnvironment(vec3 direction){
 function reflectRoom(){
   const backdrop=new Float32Array(envW*envH),windows=new Float32Array(backdrop.length);
   const lamps=new Float32Array(backdrop.length),ceiling=new Float32Array(backdrop.length);
+  const lantern=lampPosition.clone().sub(vec(0,22,0)).normalize();
+  const frame=(u:number,y:number,low:number,high:number,post:number)=>{
+    const inset=Math.min(u-low,high-u,y-bay.sill,bay.head-y);
+    const sash=Math.min(Math.abs(y-bay.rail),Math.abs(y-bay.transom),Math.abs(u-post));
+    return clamp((inset+3)/9,0,1)*(.28+.72*clamp(sash/8,0,1));
+  };
   for(let j=0;j<envH;j++)for(let i=0;i<envW;i++){
     const a=((i+.5)/envW-.5)*Math.PI*2,b=((j+.5)/envH-.5)*Math.PI;
     const dx=Math.cos(a)*Math.cos(b),dy=Math.sin(b),dz=Math.sin(a)*Math.cos(b);
-    const t=windowFrame.x/Math.min(-.001,dx),z=t*dz,y=22+t*dy,index=j*envW+i;
-    const sash=Math.min(z-windowFrame.far,windowFrame.near-z,y-windowFrame.bottom,windowFrame.top-y);
-    const aperture=dx<-.1?clamp((sash+6)/14,0,1):0;
-    windows[index]=aperture*(.46+.54*clamp((z-47)/54,0,1))*(.25+.75*clamp(Math.abs(z-113)/8,0,1))*(.25+.75*clamp(Math.abs(y-67.7)/7,0,1));
+    const tb=bay.back/Math.min(-.001,dz),ts=bay.left/Math.min(-.001,dx),index=j*envW+i;
+    windows[index]=tb<ts&&dz<-.009
+      ?frame(tb*dx,22+tb*dy,bay.left,bay.right,bay.backPost)
+      :dx<-.009?frame(ts*dz,22+ts*dy,bay.back,bay.returnEnd,bay.returnPost)*(.89-.61*clamp((ts*dz+62)/41,0,1)):0;
     backdrop[index]=.121+.040*dy-.034*dz;
     ceiling[index]=Math.max(0,dy)*.064;
-    lamps[index]=Math.exp(-((dx-.976)**2+(dy-.179)**2+(dz-.111)**2)*121)+.15*Math.exp(-((dx-.976)**2+(dy-.179)**2+(dz-.111)**2)*23);
+    const angle=(dx-lantern.x)**2+.30*(dy-lantern.y)**2+(dz-lantern.z)**2;
+    lamps[index]=Math.exp(-angle*74)+.14*Math.exp(-angle*18);
   }
-  let active=1,ready=false,blend=1,prevDark=-1,prevWarm=-1,prevRain=-1,prevLamp=-1,prevCloud=-1;
+  let active=1,ready=false,blend=1,prevDark=-1,prevWarm=-1,prevRain=-1,prevLamp=-1,prevCloud=-1,prevTwilight=-1;
   return (s:RoomLight,dt:number,snap:boolean)=>{
     blend=snap?1:Math.min(1,blend+dt/1.3);
     if(blend===1&&(!ready||snap||Math.abs(s.dark-prevDark)>.055||Math.abs(s.warm-prevWarm)>.07||
-      Math.abs(s.rain-prevRain)>.07||Math.abs(s.lamp-prevLamp)>.075||Math.abs(s.clouds-prevCloud)>.11)){
+      Math.abs(s.rain-prevRain)>.07||Math.abs(s.lamp-prevLamp)>.075||Math.abs(s.clouds-prevCloud)>.11||Math.abs(s.twilight-prevTwilight)>.10)){
       active=1-active;
       const offset=active*envW*envH*4;
       const dim=1-.88*s.dark,sky=(1-.88*s.dark)*(1-.54*s.rain-.22*s.clouds);
       for(let i=0;i<backdrop.length;i++){
         const b=backdrop[i]*dim,c=ceiling[i]*s.tank,w=windows[i]*sky,l=lamps[i]*s.lamp,k=offset+i*4;
         envPixels[k]=255*Math.min(1,b+w*(.80+.11*s.warm)+l*.94+c+.013);
-        envPixels[k+1]=255*Math.min(1,b+w*(.80-.25*s.warm)+l*.52+c+windows[i]*s.dark*.040+.011);
-        envPixels[k+2]=255*Math.min(1,b*.94+w*(.88-.51*s.warm)+l*.20+c+windows[i]*s.dark*.16+.013);
+        envPixels[k+1]=255*Math.min(1,b+w*(.80-.25*s.warm)+l*.52+c+windows[i]*s.dark*(.046+.085*s.twilight)+.011);
+        envPixels[k+2]=255*Math.min(1,b*.94+w*(.88-.51*s.warm)+l*.20+c+windows[i]*s.dark*(.134+.115*s.twilight)+.013);
         envPixels[k+3]=255;
       }
       envTexture.needsUpdate=true;
       roomReflectionUniforms.roomEnvRow.value=active*.5;
-      prevDark=s.dark;prevWarm=s.warm;prevRain=s.rain;prevLamp=s.lamp;prevCloud=s.clouds;
+      prevDark=s.dark;prevWarm=s.warm;prevRain=s.rain;prevLamp=s.lamp;prevCloud=s.clouds;prevTwilight=s.twilight;
       blend=ready&&!snap?0:1;ready=true;
     }
     roomReflectionUniforms.roomEnvBlend.value=blend*blend*(3-2*blend);
@@ -124,7 +131,7 @@ function sunDust(parent:T.Object3D){
       varying float glow;
       void main(){
         float travel=13.+position.z*184.;
-        vec3 p=vec3(-330.,-4.+position.y*152.,5.+position.x*212.)+sunRay*travel;
+        vec3 p=vec3(mix(${number(bay.left)},${number(bay.right)},position.x),-44.+position.y*206.,${number(bay.back)})+sunRay*travel;
         p+=vec3(sin(roomSeconds*.4+position.x*37.),cos(roomSeconds*.33+position.y*22.),sin(roomSeconds*.3+position.z*97.))*3.0;
         vec4 v=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*v;
         gl_PointSize=clamp(380./max(60.,-v.z),1.,4.2);
@@ -143,7 +150,7 @@ export function roomLight(renderer:T.WebGLRenderer,group:T.Group,timers:GpuTimer
     visible(camera:T.PerspectiveCamera){city.visible(camera);dust.visible=city.group.visible&&roomUniforms.sunStrength.value>.004;},
     update(state:RoomLight,seconds:number,dt:number,snap=false){
       const u=roomUniforms;
-      u.roomHour.value=state.hour;u.roomDark.value=state.dark;u.roomWarm.value=state.warm;
+      u.roomHour.value=state.hour;u.roomDark.value=state.dark;u.roomWarm.value=state.warm;u.roomTwilight.value=state.twilight;
       u.roomRain.value=state.rain;u.roomCloud.value=state.clouds;u.roomSeconds.value=seconds;
       u.lampPower.value=state.lamp;u.tankPower.value=state.tank;u.moonPower.value=state.moon;
       u.sunStrength.value=state.sun;u.sunRay.value.copy(state.ray);

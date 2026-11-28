@@ -2,7 +2,7 @@ import * as T from 'three';
 import {AquariumLife,Creature} from './life';
 import {species} from './animals/catalog';
 import {clamp,floorY,mix,vec} from './shared';
-import {roomBounds,roomFurniture,sofaEye,windowFrame} from './room-layout';
+import {bay,roomBounds,roomEye,roomFurniture,roomFov,roomLook} from './apartment-plan';
 export type View='Tank'|'Room'|'Follow'|'Swim in';
 const tour=new T.CatmullRomCurve3([vec(-4,22,15),vec(-15,18,12),vec(-12,10.9,15),vec(0,10.6,15),vec(12,14.5,14),vec(17,22,8),vec(7,27,3),vec(-5,24,4)],true,'centripetal');
 const sweepInside=[
@@ -136,22 +136,25 @@ export class Cameras{
       c.fov=44;c.updateProjectionMatrix();c.position.set(58.6,14.0,-41.7);this.look.set(43.2,12.0,-20.3);c.lookAt(this.look);return;
     }
     if(this.mode==='Room'){
-      let fov=63;
+      let fov=roomFov;
       const window=this.still==='window-rain-close'||this.still==='window-night-close';
       if(this.still==='room-day'){
         direction(.29,T.MathUtils.degToRad(25),front);
-        this.look.set(13,35,134);c.position.copy(this.look).addScaledVector(front,432);fov=78;
+        this.look.set(-4,28,96);c.position.copy(this.look).addScaledVector(front,397);fov=67;
       }else if(window){
-        c.position.set(-179,86,166);
-        this.look.set(windowFrame.x,76,134);fov=47;
+        c.position.set(-165,46,38);
+        this.look.set(-178,42,bay.back);fov=46;
       }else if(this.still==='tank-glow-night'){
-        c.position.set(52,62,426);this.look.set(-45,42,51);fov=62;
+        c.position.set(2,33,349);this.look.set(-39,10,7);fov=38;
       }else{
         this.shownRoomYaw=mix(this.shownRoomYaw,this.roomYaw,snap?1:1-Math.exp(-dt*6));
         this.shownRoomPitch=mix(this.shownRoomPitch,this.roomPitch,snap?1:1-Math.exp(-dt*6));
-        c.position.copy(sofaEye);
-        direction(this.shownRoomYaw+.312,-this.shownRoomPitch+.108,front);
-        this.look.copy(c.position).addScaledVector(front,-365);
+        c.position.copy(roomEye);
+        const azimuth=Math.atan2(roomEye.x-roomLook.x,roomEye.z-roomLook.z);
+        const incline=Math.atan2(roomEye.y-roomLook.y,roomEye.z-roomLook.z);
+        direction(azimuth+this.shownRoomYaw,incline-this.shownRoomPitch,front);
+        this.look.copy(c.position).addScaledVector(front,-360);
+        if(c.aspect<1.5)fov=T.MathUtils.radToDeg(2*Math.atan(Math.tan(T.MathUtils.degToRad(roomFov*.5))*Math.min(1.9,1.48/c.aspect)));
       }
       if(c.fov!==fov){c.fov=fov;c.updateProjectionMatrix();}
       c.lookAt(this.look);this.focusDistance=c.position.distanceTo(this.look);return;
@@ -166,7 +169,7 @@ export class Cameras{
       target.set(0,this.capture?23.5:24.5,0).add(this.panAt);
       direction(this.orbitYaw,this.orbitPitch,front);
       const distance=orbitLimit(target,front,wanted);
-      const roomView=mix(1,4.45,T.MathUtils.smoothstep(this.orbitZoom,1.30,1.95));
+      const roomView=mix(1,2.8,T.MathUtils.smoothstep(this.orbitZoom,1.30,1.95))+1.65*T.MathUtils.smoothstep(this.orbitZoom,1.77,1.95);
       const fov=T.MathUtils.radToDeg(2*Math.atan(halfLens*Math.max(1,wanted/distance)*roomView));
       if(Math.abs(c.fov-fov)>.0001){c.fov=fov;c.updateProjectionMatrix();}
       c.position.copy(target).addScaledVector(front,distance);this.look.copy(target);c.lookAt(target);

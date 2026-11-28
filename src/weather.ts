@@ -12,7 +12,7 @@ function forecast(seed:number){
   const rand=random(seed),spells:Spell[]=[];
   let start=0,previous:WeatherMode='clear';
   while(start<24){
-    const n=rand(),kind=previous==='rain'?(n<.31?'clouds':'clear'):(n<.25?'rain':n<.49?'clouds':'clear');
+    const n=rand(),kind:WeatherMode=previous==='rain'?(n<.31?'clouds':'clear'):(n<.25?'rain':n<.49?'clouds':'clear');
     const end=Math.min(24,start+1+rand()*3);
     spells.push({start,end,kind});
     start=end;previous=kind;
@@ -63,7 +63,7 @@ vec4 windowWater(vec2 p){
   vec2 id=floor(p/vec2(4.9,5.8));
   float a=rainHash(id),b=rainHash(id+11.7),c=rainHash(id+32.1);
   vec2 local=fract(p/vec2(4.9,5.8))-.5-(vec2(a,b)-.5)*.59;
-  float beadSize=.035+.089*a*a;
+  float beadSize=.033+.077*a*a;
   vec2 bead=local/vec2(beadSize,beadSize*(1.02+.37*a));
   float d=length(bead),m=step(.20,c);
   float edge=m*smoothstep(.52,.89,d)*(1.-smoothstep(.89,1.07,d));
@@ -79,7 +79,15 @@ vec4 windowWater(vec2 p){
   float trail=run*(1.-smoothstep(.012,.052,abs(slide.x+sway)))*smoothstep(.455,.52,age)*(1.-smoothstep(.56,.94,age));
   float rim=run*smoothstep(.43,.84,dr)*(1.-smoothstep(.86,1.12,dr));
   bend+=-drop*max(0.,1.-dr)*run*2.4+vec2(-(slide.x+sway)*7.*trail,trail*.16);
-  float shine=edge*.57+spec*.94+rim*.55+trail*.25;
-  return vec4(bend*roomRain,shine*roomRain,(.34*edge+.57*trail+.16*rim)*roomRain);
+  vec2 spray=p/vec2(2.16,2.81)+vec2(3.36,6.19),cell=floor(spray);
+  float grain=rainHash(cell+12.4);
+  vec2 seed2=vec2(rainHash(cell+22.1),rainHash(cell+27.7));
+  vec2 fleck=(fract(spray)-.5-(seed2-.5)*.71)/(.024+.075*grain*grain);
+  float dd=length(fleck);
+  float fine=step(.47,grain)*exp(-dd*dd*2.23);
+  float micro=step(.51,grain)*exp(-length(fleck-vec2(-.32,.38))*4.69);
+  bend+=-fleck*max(0.,1.-dd)*.27;
+  float shine=edge*.55+spec*.93+rim*.47+trail*.21+micro*.43;
+  return vec4(bend*roomRain,shine*roomRain,(.32*edge+.55*trail+.13*rim+.28*fine)*roomRain);
 }
 `;
