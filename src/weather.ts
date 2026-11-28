@@ -76,7 +76,8 @@ vec4 windowWater(vec2 p){
   float sway=sin(p.y*.41+column*3.)*.016;
   vec2 drop=vec2((slide.x+sway)/(.045+.020*seed),head/.041);
   float dr=length(drop),run=step(.46,seed);
-  float trail=run*(1.-smoothstep(.012,.052,abs(slide.x+sway)))*smoothstep(.455,.52,age)*(1.-smoothstep(.56,.94,age));
+  float trail=run*(1.-smoothstep(.010,.041,abs(slide.x+sway)))*smoothstep(.455,.51,age)*(1.-smoothstep(.61,1.,age));
+  float trickle=run*(.47+.53*sin(p.y*.19+seed*9.5))*exp(-abs(slide.x+sway*.71)*51.);
   float rim=run*smoothstep(.43,.84,dr)*(1.-smoothstep(.86,1.12,dr));
   bend+=-drop*max(0.,1.-dr)*run*2.4+vec2(-(slide.x+sway)*7.*trail,trail*.16);
   vec2 spray=p/vec2(2.16,2.81)+vec2(3.36,6.19),cell=floor(spray);
@@ -87,7 +88,7 @@ vec4 windowWater(vec2 p){
   float fine=step(.47,grain)*exp(-dd*dd*2.23);
   float micro=step(.51,grain)*exp(-length(fleck-vec2(-.32,.38))*4.69);
   bend+=-fleck*max(0.,1.-dd)*.27;
-  float shine=edge*.55+spec*.93+rim*.47+trail*.21+micro*.43;
-  return vec4(bend*roomRain,shine*roomRain,(.32*edge+.55*trail+.13*rim+.28*fine)*roomRain);
+  float shine=edge*.47+spec*.81+rim*.49+trail*.27+micro*.46+trickle*.092;
+  return vec4(bend*roomRain,shine*roomRain,(.32*edge+.55*trail+.13*rim+.28*fine+.14*trickle)*roomRain);
 }
 `;

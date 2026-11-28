@@ -25,7 +25,7 @@ export function housing(scene:T.Scene){
       'float glow=exp(-dot((w-vec3(-7.,106.,-14.))/vec3(94.,108.,173.),(w-vec3(-7.,106.,-14.))/vec3(94.,108.,173.)));',
       'vec3 col=vec3(.190,.183,.166)+spot*.053-shaded*.086+glow*vec3(.041,.049,.050);',
       'vec3 normal=normalize(n);vec2 plane=abs(normal.x)>.5?w.zy:abs(normal.y)>.5?w.xz:w.xy;',
-      'float longgrain=finishNoise(plane*vec2(.048,.069))-.50;float finegrain=finishNoise(plane*.314)-.50;',
+      'vec2 trowel=vec2(plane.x+plane.y*.79,plane.y-plane.x*.21);float longgrain=finishNoise(trowel*vec2(.083,.038))-.50;float finegrain=finishNoise(plane*.314)-.50;',
       'col*=1.+longgrain*.070+finegrain*.034*(1.-smoothstep(.23,.58,length(fwidth(plane))));',
       `float corners=exp(-min(abs(w.x-(${glslNumber(apartment.left)})),abs(w.x-${glslNumber(apartment.right)}))*.064)+exp(-(w.y+70.5)*.081)+exp(-(${glslNumber(apartment.ceiling)}-w.y)*.068);col*=1.-.135*min(1.,corners);`,
       'vec2 ceilingPatch=vec2(w.x*.37,(w.z+5.)*.21);float spill=exp(-dot(ceilingPatch/vec2(35.,19.),ceilingPatch/vec2(35.,19.)));',
@@ -33,10 +33,15 @@ export function housing(scene:T.Scene){
       'float d=1./(1.+dot(w-vec3(-161.,81.,-105.),w-vec3(-161.,81.,-105.))*.000033);',
       'col*=mix(.89,1.13,smoothstep(.09,.69,d))*(1.-.19*roomCloud)*mix(vec3(1.),vec3(.78,.89,1.05),pale*.65);',
       'col=mix(col,col*vec3(1.10,.85,.72),roomWarm);',
-      'vec3 nightPlaster=col*vec3(.094,.094,.124)+vec3(.010,.011,.020)+roomTwilight*vec3(.025,.020,.013);',
-      'nightPlaster*=1.+longgrain*.11+finegrain*.041;',
+      'float baySide=1./(1.+dot(w-bayLight,w-bayLight)*.000076);',
+      'vec3 nightPlaster=col*vec3(.088,.081,.090)+vec3(.012,.010,.010)+roomTwilight*vec3(.023,.025,.034)*(.43+.77*baySide);',
+      'float mottling=1.+longgrain*.13+finegrain*.062+(finishNoise(trowel*.133)-.5)*.048;',
+      'nightPlaster*=mottling;',
       'col=mix(col,nightPlaster,roomDark);',
-      'col+=lampFalloff(w)*vec3(.258,.135,.057);if(roomDark>.01)col+=aquariumSpill(w)*vec3(.092,.115,.086)*roomDark;',
+      'if(lampPower>.005){float direct=lampVisibility(w,normal);float face=max(0.,dot(normal,normalize(roomLamp-w)));',
+      '   col+=lampFalloff(w)*vec3(.453,.220,.094)*mottling*(.13+.87*face)*(.25+.75*direct);',
+      '   vec3 bounce=(w-vec3(66.,88.,-92.))/vec3(149.,161.,200.);col+=vec3(.033,.021,.013)*lampPower*exp(-dot(bounce,bounce));}',
+      'if(roomDark>.01)col+=aquariumSpill(w)*vec3(.072,.083,.057)*roomDark;',
       'col+=windowSun(w+normal*.6)*vec3(.44,.204,.083)*(.26+.74*max(0.,-dot(sunRay,normal)));',
       'float ripplePower=tankPower+.24*moonPower;',
       'if(waterEnabled>.5&&spill>.025&&w.y>121.){vec4 ripple=wavesAt(ceilingPatch);float light=wavesAt(ceilingPatch-ripple.yz*3.6).a;col+=vec3(.046,.055,.048)*spill*light*smoothstep(121.,215.,w.y)*ripplePower*(1.+.60*roomDark);}',
@@ -60,12 +65,14 @@ export function housing(scene:T.Scene){
   box(group,[width+2,height,2],[xc,yc,front+1],wallMat);
   box(group,[2,height,depth+2],[right+1,yc,zc],wallMat);
   box(group,[width+3,.6,depth+3],[xc,ceiling+.30,zc],wallMat);
-  const floorMat=new T.MeshStandardMaterial({color:0x9c7353,roughness:.49});roomMaterial(floorMat,'floor');
+  const floorMat=new T.MeshStandardMaterial({color:0x926d4f,roughness:.49});roomMaterial(floorMat,'floor');
   box(group,[width+2,1,depth+2],[xc,ground-.5,zc],floorMat);
   const room=furnish(group);
   const furniture=new Set<T.MeshStandardMaterial>();
   room.staticRoom.traverse(o=>{if(o instanceof T.Mesh&&o.material instanceof T.MeshStandardMaterial)furniture.add(o.material);});
-  for(const mat of furniture)roomMaterial(mat,mat===room.curtain?'curtain':mat===room.shade?'lantern':mat===room.tableStone?'stone':mat===room.rug?'rug':'furniture');
+  for(const mat of furniture)roomMaterial(mat,
+    mat===room.curtain?'curtain':mat===room.shade?'lantern':mat===room.tableStone?'stone':mat===room.rug?'rug':
+    room.greens.includes(mat)?'leaf':room.ceramics.includes(mat)?'ceramic':'furniture');
   consolidateRoom(room.staticRoom);consolidateRoom(room.tankTools);
   const contactMat=new T.ShaderMaterial({uniforms:{night},transparent:true,depthWrite:false,
     vertexShader:'varying vec2 p;void main(){p=(uv-.5)*2.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
