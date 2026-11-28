@@ -157,7 +157,7 @@ export function housing(scene:T.Scene){
   const {center:pc,width:pw,depth:pd,height:ph}=pendant;
   const body=new T.Mesh(rounded(pw,ph,pd,.55,3),black);body.position.set(pc.x,pc.y+ph*.5,pc.z);group.add(body);
   const emitter=new T.MeshBasicMaterial({color:new T.Color(2.6,2.72,2.62)});
-  box(group,[pw-1.6,.08,pd-1.6],[pc.x,pc.y-.03,pc.z],emitter);
+  box(group,[pw-1.6,.08,pd-1.6],[pc.x,pc.y-.03,pc.z],emitter).layers.enable(1);
   for(const sx of [-1,1]){
     const x=pc.x+sx*(pw*.5-5.5);
     const cable=new T.Mesh(new T.CylinderGeometry(.07,.07,wall.top-pc.y,6),steel);cable.position.set(x,(wall.top+pc.y+ph)*.5,pc.z);group.add(cable);
@@ -181,6 +181,8 @@ export function housing(scene:T.Scene){
   for(const z of [-21.9,21.9])box(group,[89,.065,.08],[0,43,z],meniscus);
   for(const x of [-44.44,44.44])box(group,[.085,.07,44],[x,43,0],meniscus);
   glassPatina(group);
+  // The wall, floor, table and pendant also appear in the capture seen from under the water.
+  for(const mesh of [wallMesh,floorMesh,tableMesh,body])mesh.layers.enable(1);
 
   // Filter: lily pipes in the back-right corner, hoses down behind the table to a canister on the floor.
   const tubing=new T.MeshPhysicalMaterial({color:0xc4cfc1,roughness:.13,metalness:.21,transparent:true,opacity:.30,depthWrite:false});

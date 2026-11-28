@@ -1,8 +1,10 @@
 import * as T from 'three';
 import {LeafKind,MeshData,clamp,vec} from './shared';
 
-export const isRosette=(kind:LeafKind)=>kind==='sword'||kind==='crypt'||kind==='fern';
-export const isGroundCover=(kind:LeafKind)=>kind==='moss'||kind==='carpet';
+export const isRosette=(kind:LeafKind)=>kind==='sword'||kind==='crypt'||kind==='fern'||kind==='airfern'||kind==='grass';
+export const isGroundCover=(kind:LeafKind)=>kind==='moss'||kind==='carpet'||kind==='airmoss';
+// Leaves that grow in air above the water: the tree, emersed moss, grass and small ferns.
+export const isAir=(kind:LeafKind)=>kind==='leaf'||kind==='airmoss'||kind==='grass'||kind==='airfern';
 
 export function leafWidth(kind:LeafKind,t:number){
   const sine=Math.max(0,Math.sin(Math.PI*t));
@@ -11,19 +13,24 @@ export function leafWidth(kind:LeafKind,t:number){
     const v=clamp((t-.055)/.94,0,1);
     return Math.max(.035,(.13+.35*Math.sin((.065+v*.935)*Math.PI))*(1-.35*v)+.026);
   }
-  if(kind==='moss')return .48*Math.min(1,t*8);
+  if(kind==='moss'||kind==='airmoss')return .48*Math.min(1,t*8);
+  if(kind==='grass')return Math.max(.004,sine**.35*(1-.9*t))*9/128+.004;
+  if(kind==='leaf')return Math.pow(Math.max(0,Math.sin(Math.PI*Math.pow(t,.82))),.72)*56/128*(1-.1*t);
   const width=kind==='crypt'?sine**.75*52/128*(1+.095*Math.sin(t*43)):
-    sine**(kind==='fern'?.76:.80)*54/128*(.82+.31*t);
+    sine**(kind==='fern'||kind==='airfern'?.76:.80)*54/128*(.82+.31*t);
   return isRosette(kind)?width*(.16+.84*T.MathUtils.smoothstep(t,.07,.22)):width;
 }
 export const leafAxis=(t:number)=>.5+Math.sin(t*5)*.0234;
 export const swayX=.012,swayZ=.008;
+// Air leaves move less and faster: a breeze flutter rather than a current.
+export const airSwayX=.006,airSwayZ=.005;
+export const swayFor=(kind:LeafKind):[number,number]=>isAir(kind)?[airSwayX,airSwayZ]:[swayX,swayZ];
 
 function profile(kind:LeafKind,u:number,t:number,out:T.Vector3){
   const edge=u*2-1,wide=leafWidth(kind,t),long=isRosette(kind);
   const x=wide*edge,y=t-(long?.22:.08)*t*t*t;
-  const roll=t*(kind==='crypt'?.72:kind==='fern'?-.43:.45);
-  const arch=(kind==='sword'?.35:kind==='crypt'?.40:kind==='fern'?.28:.23)*t*t;
+  const roll=t*(kind==='crypt'?.72:kind==='fern'||kind==='airfern'?-.43:kind==='grass'?.2:kind==='leaf'?.1:.45);
+  const arch=(kind==='sword'||kind==='grass'?.35:kind==='crypt'?.40:kind==='fern'||kind==='airfern'?.28:kind==='leaf'?.12:.23)*t*t;
   const cup=x*x*.16*Math.sin(Math.PI*t),ripple=kind==='crypt'?.023*x*x*Math.sin(32*t):0;
   return out.set(x*Math.cos(roll)+.085*Math.sin(t*5)*t, y, arch+x*Math.sin(roll)*.31+cup+ripple);
 }
@@ -43,7 +50,7 @@ export function leafSurface(kind:LeafKind,far=false){
     }
   }
   if(!isGroundCover(kind)){
-    append(isRosette(kind)?16:kind==='feather'?6:4,isRosette(kind)?4:2,(u,t,out)=>profile(kind,u,t,out),
+    append(isRosette(kind)?(kind==='grass'?10:16):kind==='feather'?6:4,isRosette(kind)?(kind==='grass'?1:4):2,(u,t,out)=>profile(kind,u,t,out),
       (u,t)=>kind==='feather'?.5+(2*u-1)*leafWidth(kind,t):leafAxis(t)+(2*u-1)*leafWidth(kind,t)*1.025);
   }else{
     function small(origin:T.Vector3,angle:number,lean:number,width:number,length:number,bow:number,rows:number){

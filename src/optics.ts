@@ -13,6 +13,7 @@ import {motionShadows} from './motion-shadows';
 import {algae} from './algae';
 import {roomReflectionUniforms} from './room-light';
 import {roomUniforms} from './room-materials';
+import {aboveWater,airUniforms} from './above-water';
 import type {GpuTimers} from './gpu-timers';
 export type Housing=ReturnType<typeof housing>;
 export function createRenderer(canvas:HTMLCanvasElement,studio=false){
@@ -55,7 +56,7 @@ export function optics(renderer:T.WebGLRenderer,scene:T.Scene,house:Housing,lite
   const shaftTarget=lite?new T.WebGLRenderTarget(1,1,{format:T.RedFormat,type:T.HalfFloatType,depthBuffer:false}):undefined;
   const shaftScene=new T.Scene(),shaftWeight={value:0};
   const fx=new T.ShaderMaterial({depthTest:false,depthWrite:false,defines:history?{MIRROR_HISTORY:1}:{},
-    uniforms:{...panes.uniforms,worldClip:{value:new T.Matrix4()},source:{value:main.texture},motesImage:{value:motes.texture},depthMap:{value:main.depthTexture},px:{value:new T.Vector2()},focus:{value:10},dof:{value:0},crossing:{value:0},nearFar:{value:new T.Vector2(.09,1400)},inverseProjection:{value:new T.Matrix4()},cameraWorld:{value:new T.Matrix4()},eye:{value:vec()},enableVolume:{value:1},proof:{value:0},night,evening,clock,algae,waterEnabled:waterSwitch,waveMap:waveTexture,surfaceMirror:top.image,surfaceMatrix:{value:top.matrix},priorSurfaceMirror:top.priorImage,priorSurfaceMatrix:top.priorMatrix,mixSurfaceMirror:top.blend,mirrorPixel:{value:1/(lite?384:640)},shaftWeight,exposure:{value:1}},
+    uniforms:{...panes.uniforms,worldClip:{value:new T.Matrix4()},source:{value:main.texture},motesImage:{value:motes.texture},depthMap:{value:main.depthTexture},px:{value:new T.Vector2()},focus:{value:10},dof:{value:0},crossing:{value:0},nearFar:{value:new T.Vector2(.09,1400)},inverseProjection:{value:new T.Matrix4()},cameraWorld:{value:new T.Matrix4()},eye:{value:vec()},enableVolume:{value:1},proof:{value:0},night,evening,clock,algae,waterEnabled:waterSwitch,waveMap:waveTexture,surfaceMirror:top.image,surfaceMatrix:{value:top.matrix},priorSurfaceMirror:top.priorImage,priorSurfaceMatrix:top.priorMatrix,mixSurfaceMirror:top.blend,mirrorPixel:{value:1/(lite?384:640)},shaftWeight,exposure:{value:1},...airUniforms},
     vertexShader:fullVertex,
     toneMapped:false,fragmentShader:[volumeGLSL,displayGLSL,waveSample,'uniform sampler2D source;uniform float waterEnabled;uniform float clock;',surfaceGLSL,paneGLSL,
       lite?'uniform float shaftWeight;':shaftGLSL(false),
@@ -101,8 +102,9 @@ export function optics(renderer:T.WebGLRenderer,scene:T.Scene,house:Housing,lite
         'void main(){vec3 p=surfacePosition(q,texture2D(depthMap,q).r)-eye;float stop=length(p);vec3 ray=p/max(.0001,stop);gl_FragColor=vec4(shafts(ray,waterBox(eye,ray,stop)),0.,0.,1.);}'});
     shaftScene.add(fullTriangle(beam));
   }
+  const air=aboveWater(renderer,scene,lite);
   const screen=new T.Vector2();
-  let mirrorFrame=0;
+  let mirrorFrame=0,airFrame=0;
   function resize(w:number,h:number,dpr:number){
     renderer.setPixelRatio(dpr);renderer.setSize(w,h,false);renderer.getDrawingBufferSize(screen);
     main.setSize(screen.x,screen.y);motes.resize(screen.x,screen.y);fx.uniforms.px.value.set(1/screen.x,1/screen.y);
@@ -112,6 +114,7 @@ export function optics(renderer:T.WebGLRenderer,scene:T.Scene,house:Housing,lite
     await shadows?.prepare();await bakeWaves.prepare();await motes.prepare(camera);
     if(shaftTarget){renderer.setRenderTarget(shaftTarget);await renderer.compileAsync(shaftScene,cam);}
     renderer.setRenderTarget(main);await renderer.compileAsync(scene,camera);
+    air.prepare();
     renderer.setRenderTarget(null);await renderer.compileAsync(post,cam);
   }
   function draw(camera:T.PerspectiveCamera,inside:boolean,focus:number,ripple:number){
@@ -135,6 +138,7 @@ export function optics(renderer:T.WebGLRenderer,scene:T.Scene,house:Housing,lite
       house.group.visible=true;
       timers.end();
     }
+    if(waterSwitch.value>.5&&airFrame++%(lite?3:1)===0)timers.run('air capture',air.update);
     timers.run('suspended particles',()=>motes.draw(camera,focus,inside));
     const matrix=fx.uniforms.worldClip.value.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
     const rect=tankScreen.value;rect.set(0,0,1,1);

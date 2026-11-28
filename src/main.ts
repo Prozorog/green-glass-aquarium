@@ -1,6 +1,6 @@
 import * as T from 'three';
 import './style.css';
-import {resetRipples,waveClock,waterSwitch,pearlingPower,resting} from './waves';
+import {resetRipples,rootCrossing,waveClock,waterSwitch,pearlingPower,resting} from './waves';
 import {WorldData} from './shared';
 import {clock,evening,lighting,night} from './lighting';
 import {housing} from './housing';
@@ -38,7 +38,8 @@ async function run(){
   const environment=studioEnvironment(renderer,scene),camera=new T.PerspectiveCamera(24,innerWidth/innerHeight,.095,6200);
   const lights=lighting(scene,lite),house=housing(scene);
   const corner=roomLight();
-  const [data,skins]=await assets,scape=addScape(scene,data,lite,query.get('debug')==='plants'),life=new AquariumLife(scene,data,scape,skins,lite),rig=new Cameras(camera,life,capture);
+  const [data,skins]=await assets;rootCrossing.value.fromArray(data.hard.crossing);
+  const scape=addScape(scene,data,lite,query.get('debug')==='plants'),life=new AquariumLife(scene,data,scape,skins,lite),rig=new Cameras(camera,life,capture);
   const shadows=lite?undefined:motionShadows(renderer,lights.led,[...scape.moving,...life.batches.flatMap(({low,high})=>[low.mesh,high.mesh])]);
   const pipeline=optics(renderer,scene,house,lite,capture,timers,shadows);
   const pearlDraw=pearling(scene,data.plants.batches);

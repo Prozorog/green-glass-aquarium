@@ -1,6 +1,6 @@
 import type {WebGLRenderer} from 'three';
 
-export const renderPasses=['wave field','moving shadows','scene and corner','tank mirrors','suspended particles','light shafts','water and display','Calm dissolve'] as const;
+export const renderPasses=['wave field','moving shadows','scene and corner','tank mirrors','air capture','suspended particles','light shafts','water and display','Calm dissolve'] as const;
 type Pass=typeof renderPasses[number];
 interface TimerExtension {TIME_ELAPSED_EXT:number;GPU_DISJOINT_EXT:number}
 interface Pending {pass:Pass;query:WebGLQuery}

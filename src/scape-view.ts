@@ -4,7 +4,7 @@ import {Batch,LeafKind,WorldData,floorY,geometry,vec} from './shared';
 import {waveTexture,waterSwitch,resting} from './waves';
 import {bitmapTexture,causticFunction,clock,evening,night,wet} from './lighting';
 import {motionGLSL,motionUniforms,shadowClock} from './motion-shadows';
-import {leafSurface,swayX,swayZ} from './leaf-shape';
+import {airSwayX,airSwayZ,isAir,leafSurface,swayX,swayZ} from './leaf-shape';
 import {algae,patinaNoise} from './algae';
 
 const leafWorld=`
@@ -16,13 +16,27 @@ const leafWorld=`
     wp.x+=sin(clock*.73+phase)*excursion*${swayX};
     wp.z+=cos(clock*.46+phase*.9)*excursion*${swayZ};
   }`;
+// In air the leaves flutter in a faint room draught: quicker, smaller and in gusts. Never beyond the audited sway.
+const airWorld=(still:number)=>`
+  vec3 root=instanceMatrix[3].xyz;
+  vec4 wp=instanceMatrix*vec4(position,1.);
+  float excursion=length(wp.xyz-root)*uv.y;
+  float phase=root.x*.37+root.z*.29+root.y*.21;
+  if(clock>=0.){
+    float gust=(.62+.38*sin(clock*.23+root.x*.05))*${still.toFixed(2)};
+    wp.x+=(sin(clock*1.9+phase)*.38+sin(clock*.53+phase*.3)*.62)*excursion*${airSwayX}*gust;
+    wp.z+=(cos(clock*1.6+phase*1.3)*.38+cos(clock*.41+phase*.2)*.62)*excursion*${airSwayZ}*gust;
+    wp.y+=sin(clock*2.3+phase*1.7)*excursion*${airSwayZ}*.5*gust;
+  }`;
+const worldFor=(kind:LeafKind)=>isAir(kind)?airWorld(kind==='airmoss'?.25:1):leafWorld;
 
 function leafDepth(tex:T.Texture,kind:LeafKind){
+  const world=worldFor(kind);
   const material=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map:tex,alphaTest:.34,side:T.DoubleSide});
   material.onBeforeCompile=shader=>{
     shader.uniforms.clock=shadowClock;
     shader.vertexShader='uniform float clock;\n'+shader.vertexShader;
-    shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>',leafWorld+'\nvec4 mvPosition=viewMatrix*wp;gl_Position=projectionMatrix*mvPosition;');
+    shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>',world+'\nvec4 mvPosition=viewMatrix*wp;gl_Position=projectionMatrix*mvPosition;');
   };
   material.customProgramCacheKey=()=>kind+'-planted-depth';return material;
 }
@@ -51,13 +65,13 @@ function tileInstances(records:Batch,width:number,depth:number){
   });
 }
 function leafMaterial(tex:T.Texture,kind:LeafKind,lite:boolean){
-  const moss=kind==='moss',carpet=kind==='carpet',fine=kind==='stem'||kind==='feather';
+  const moss=kind==='moss'||kind==='airmoss',carpet=kind==='carpet',fine=kind==='stem'||kind==='feather',air=isAir(kind);
   return new T.ShaderMaterial({
     vertexColors:true,lights:true,uniforms:{...T.UniformsUtils.clone(T.UniformsLib.lights),...motionUniforms,waveMap:waveTexture,waterEnabled:waterSwitch,atlas:{value:tex},clock,night,evening,algae,resting},side:T.DoubleSide,alphaToCoverage:!lite,
     vertexShader:[
       'uniform float clock,algae,resting;attribute float leafAge;varying float age;varying vec2 vUv;varying vec3 col;varying vec3 w;varying vec3 norm;',
       '#if NUM_DIR_LIGHT_SHADOWS > 0','uniform mat4 directionalShadowMatrix[NUM_DIR_LIGHT_SHADOWS]; varying vec4 leafShadow;','#endif',
-      'void main(){vUv=uv;age=leafAge;',leafWorld,
+      'void main(){vUv=uv;age=leafAge;',worldFor(kind),
       kind==='feather'?'float tuck=resting*smoothstep(22.,34.,root.y)*uv.y*uv.y;wp.xz=mix(wp.xz,root.xz,tuck*.21);wp.y=min(42.69,wp.y+length(wp.xz-root.xz)*tuck*.25);':'',
       carpet?'wp.xyz=mix(root,wp.xyz,1.-.89*smoothstep(.12,.67,algae)*clamp(-leafAge,0.,1.));':'',
       'w=wp.xyz;mat3 m=mat3(instanceMatrix);vec3 lengths=vec3(dot(m[0],m[0]),dot(m[1],m[1]),dot(m[2],m[2]));norm=normalize(m*(normal/lengths));col=instanceColor*color;',
@@ -73,25 +87,27 @@ function leafMaterial(tex:T.Texture,kind:LeafKind,lite:boolean){
       'float scatter=patinaNoise(vUv*vec2(11.,15.)+seed);dryTip=progress*smoothstep(.60,1.,vUv.y+.21*scatter);dryEdge=progress*pow(min(1.,abs(vUv.x-.50)*2.12),2.7)*scatter;',
       'wear=min(.85,1.30*dryTip+1.68*dryEdge);float tear=patinaNoise(floor(vUv*vec2(20.,28.))+seed);if(tear>.963&&scatter<.42&&vUv.y>.56&&progress>.24)discard;',
       'a*=1.-.72*dryTip*smoothstep(.63,.86,scatter);if(a<'+(lite?'.44':'.035')+')discard;}',
-      'vec3 n=normalize(norm);vec3 l=normalize(vec3(-.30,.92,.35));vec3 eye=normalize(cameraPosition-w);',
+      'vec3 n=normalize(norm);vec3 l=normalize('+(air?'vec3(-.07,.99,.02)':'vec3(-.30,.92,.35)')+');vec3 eye=normalize(cameraPosition-w);',
       'float sun=1.;',
       '#if NUM_DIR_LIGHT_SHADOWS > 0','vec3 sc=leafShadow.xyz/leafShadow.w;sc.z-=.00042;',
       lite?'vec3 tap=vec3(1.20/1024.,1.20/1024.,0.);sun=(texture(directionalShadowMap[0],sc+tap)+texture(directionalShadowMap[0],sc-tap))*.5;':
         'vec2 texel=vec2(1.65/2048.);sun=.25*(texture(directionalShadowMap[0],sc+vec3(texel,0.))+texture(directionalShadowMap[0],sc-vec3(texel,0.))+texture(directionalShadowMap[0],sc+vec3(texel.x,-texel.y,0.))+texture(directionalShadowMap[0],sc+vec3(-texel.x,texel.y,0.)));',
       '#endif',lite?'':'sun=min(sun,movingShade(w));',
       fine?'float resolved=smoothstep(28.,110.,distance(cameraPosition,w));sun=mix(sun,.50,resolved*.82);':'',
-      'float incidence=abs(dot(n,l));float back=max(0.,-dot(n,eye)*dot(n,l));float sky=smoothstep(8.,31.,w.y);float shade=.46+(.67+1.02*incidence)*sun+.35*back+.32*sky;shade*=mix(1.,depthLight(w.y),waterEnabled);',
+      'float incidence=abs(dot(n,l));float back=max(0.,-dot(n,eye)*dot(n,l));float sky=smoothstep(8.,31.,w.y);float shade=.46+(.67+1.02*incidence)*sun+.35*back+.32*sky;'+(air?'':'shade*=mix(1.,depthLight(w.y),waterEnabled);'),
       moss?'shade*=.72+.46*vUv.y;':carpet?'shade*=.66+.49*vUv.y+.06*sin(w.x*4.+w.z*2.);':'shade*=.72+.38*vUv.y;',
       'float glint=pow(max(0.,dot(faceforward(n,-eye,n),normalize(l+eye))),19.)*.037;',
-      'float pocket=.655+.770*smoothstep(7.,32.,w.y);vec3 val=col*(.24+1.04*tex.rgb)*shade*vec3(.78,.98,.83)*pocket+col*glint*.7;',
+      air?'vec3 val=col*(.24+1.04*tex.rgb)*shade*vec3(.93,1.,.90)*1.05+col*glint*.9;':'float pocket=.655+.770*smoothstep(7.,32.,w.y);vec3 val=col*(.24+1.04*tex.rgb)*shade*vec3(.78,.98,.83)*pocket+col*glint*.7;',
       fine?'val*=1.-.075*resolved;':!moss&&!carpet?'val*=1.+.098*sky;':'',
       kind==='crypt'?'if(!gl_FrontFacing)val*=vec3(1.29,.79,.58);':'',
       'if(wear>0.){vec3 senescent=val*mix(vec3(1.91,1.31,.46),vec3(1.35,.69,.28),min(1.,dryEdge*2.7));val=mix(val,senescent,wear);}',
-      'val+=col*vec3(.42,.45,.10)*back*(.24+.76*sun);val=mix(val,vec3(dot(val,vec3(.24,.67,.09))),.030);if(n.y>.02)val*=1.+waterLight(w,clock)*smoothstep(.0,.74,n.y)*(1.-night);val=mix(val,val*vec3(1.12,.79,.55),evening);',
+      air?'val+=col*vec3(.62,.70,.22)*back*(.30+.70*sun)'+(kind==='leaf'?'*1.6':'')+';val=mix(val,val*vec3(1.12,.79,.55),evening);':'val+=col*vec3(.42,.45,.10)*back*(.24+.76*sun);val=mix(val,vec3(dot(val,vec3(.24,.67,.09))),.030);if(n.y>.02)val*=1.+waterLight(w,clock)*smoothstep(.0,.74,n.y)*(1.-night)*(.3+.7*sun);val=mix(val,val*vec3(1.12,.79,.55),evening);',
       'val=mix(val,dot(val,vec3(.22,.70,.08))*vec3(.082,.16,.32)+vec3(.0013,.0027,.0054),night);if(col.r<0.)val=vec3(1.,.006,.005);gl_FragColor=vec4(val,a);',
       '#include <tonemapping_fragment>','#include <colorspace_fragment>','}'].join('\n')
   });
 }
+// Objects above the water are also drawn into the capture seen through Snell's window.
+export const airLayer=1;
 export function addScape(scene:T.Scene,data:WorldData,lite:boolean,showFaults=false) {
   const solids:T.Mesh[]=[], counts:Record<string,number>={};
   const moving:T.InstancedMesh[]=[],detail:{mesh:T.InstancedMesh;near:T.BufferGeometry;far:T.BufferGeometry;bounds:T.Box3}[]=[];
@@ -101,6 +117,7 @@ export function addScape(scene:T.Scene,data:WorldData,lite:boolean,showFaults=fa
     if(key==='wood'){mat.normalMap=bitmapTexture(data.maps.barkNormal);mat.normalMap.colorSpace=T.NoColorSpace;mat.normalScale.set(.82,.82);mat.bumpMap=null;}
     const geo=geometry(data.hard[key]),mesh=new T.Mesh(geo,mat);
     computeBoundsTree.call(geo);mesh.raycast=acceleratedRaycast;mesh.castShadow=true;mesh.receiveShadow=true;mesh.name=key;
+    if(key==='wood')mesh.layers.enable(airLayer);
     scene.add(mesh);solids.push(mesh);
   }
   const gMat=wet(new T.MeshStandardMaterial({color:0xffffff,roughness:.86}));
@@ -110,7 +127,7 @@ export function addScape(scene:T.Scene,data:WorldData,lite:boolean,showFaults=fa
     const mesh=batch(grainGeometry,gMat,records);mesh.receiveShadow=true;mesh.computeBoundingBox();scene.add(mesh);return mesh;
   });
   counts.granules=data.plants.grains.colors.length/3;
-  const stems=new T.Mesh(geometry(data.plants.stalks),wet(new T.MeshStandardMaterial({vertexColors:true,roughness:.7})));stems.castShadow=true;scene.add(stems);
+  const stems=new T.Mesh(geometry(data.plants.stalks),wet(new T.MeshStandardMaterial({vertexColors:true,roughness:.7})));stems.castShadow=true;stems.layers.enable(airLayer);scene.add(stems);
   for(const key of Object.keys(data.plants.batches) as LeafKind[]){
     const tex=bitmapTexture(data.maps[key],false),mat=leafMaterial(tex,key,lite),near=geometry(leafSurface(key)),records=data.plants.batches[key];
     const depth=leafDepth(tex,key);
@@ -135,6 +152,7 @@ export function addScape(scene:T.Scene,data:WorldData,lite:boolean,showFaults=fa
     }
     near.setAttribute('leafAge',new T.InstancedBufferAttribute(records.age!,1));
     const inst=batch(near,mat,records);inst.name=key;inst.receiveShadow=true;inst.castShadow=true;inst.customDepthMaterial=depth;
+    if(isAir(key))inst.layers.enable(airLayer);
     scene.add(inst);
     if(key==='sword'||key==='crypt'||key==='fern')moving.push(inst);
   }

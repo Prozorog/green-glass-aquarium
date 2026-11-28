@@ -17,7 +17,7 @@ export function leafPaint(kind:LeafKind){
       ctx.strokeStyle=j>10?'#e8eed2':'#c3d8ad';ctx.lineWidth=4.8-1.6*t;ctx.beginPath();ctx.moveTo(64,y);
       ctx.quadraticCurveTo(64+side*reach*.67,y-1.8,64+side*reach,y-10-reach*.23);ctx.stroke();
     }
-  }else if(kind==='moss'){
+  }else if(kind==='moss'||kind==='airmoss'){
     ctx.lineCap='round';ctx.strokeStyle='#b6c4a3';ctx.lineWidth=2.3;ctx.beginPath();ctx.moveTo(63,255);ctx.quadraticCurveTo(67,112,62,3);ctx.stroke();
     const rnd=random(448);
     for(let i=0;i<15;i++)for(const side of [-1,1]){
@@ -47,7 +47,7 @@ export function leafPaint(kind:LeafKind){
         ctx.quadraticCurveTo(64+s*width(t)*.6,249-t*250,64+s*width(t+.04)*1.06,239-t*250-rng()*12);ctx.stroke();
       }
     }
-    ctx.strokeStyle=kind==='fern'?'rgba(65,80,58,.55)':'rgba(243,240,203,.60)';ctx.lineWidth=kind==='stem'?1:1.8;
+    ctx.strokeStyle=kind==='fern'||kind==='airfern'?'rgba(65,80,58,.55)':'rgba(243,240,203,.60)';ctx.lineWidth=kind==='stem'?1:1.8;
     ctx.beginPath();ctx.moveTo(64,254);ctx.bezierCurveTo(66,185,68,83,61,2);ctx.stroke();
     ctx.restore();
     const img=ctx.getImageData(0,0,canvas.width,canvas.height),pixels=img.data;
@@ -247,6 +247,64 @@ export function plantLayout(hard:Hardscape,masks:Record<LeafKind,LeafMask>):Plan
       }
     }
   }
+  // Above the water: grass tufts and small ferns near the waterline, emersed moss cushions on the top faces
+  // and the tree's open crown of small leaves along its fine twigs.
+  const front=vec(0,0,-1),onRoot=(x:number,y:number,z:number)=>checks.cast(vec(x,y,z+9),front,14);
+  function tuft(kind:'grass'|'airfern',base:T.Vector3,normal:T.Vector3,count:number,height:number){
+    plant++;const arr:typeof broad=[];crowns.push({kind,first:raws[kind].bases.length,leaves:arr});
+    const facing=Math.atan2(normal.x,normal.z),open=Math.acos(clamp(normal.y,-1,1));
+    for(let i=0;i<count;i++){
+      const radial=(i+.5)/count,l=height*mix(.55,1.12,r());
+      const c=kind==='grass'?shade(0x5f8f33,0xd3e88e,.25+r()*.7):shade(0x3f6e2c,0x9cc457,.3+r()*.6);
+      for(let trial=0;trial<14;trial++){
+        const spread=(r()-.5)*(1.1+trial*.25),azimuth=facing+spread;
+        const lean=Math.min(1.35,(kind==='grass'?.12+radial*.45:.4+radial*.6)+open*.55+(r()-.5)*.2);
+        const w=kind==='grass'?l*mix(.28,.42,r()):l*mix(.17,.24,r());
+        if(place(kind,base,azimuth,lean,(r()-.5)*.3,w,l,c,.82+.2*r(),0,arr))break;
+      }
+    }
+  }
+  for(const [x,y,kind,count,height] of [[29.4,47.6,'grass',16,7.5],[32.4,52.4,'grass',12,6],[27.6,45.4,'grass',10,5],[33.8,49.6,'airfern',7,5],[28.6,56.2,'airfern',6,4.4],[31.4,45.2,'airfern',5,3.8]] as const){
+    const hit=onRoot(x,y,-13);if(!hit?.face)continue;
+    const n=hit.face.normal.clone().normalize();
+    tuft(kind,hit.point.clone().addScaledVector(n,.12),n,count,height);
+  }
+  for(const [x,z,count,height] of [[24.4,-13.2,18,6.5],[-14,-9.9,14,5.2],[6,-11,12,4.6],[-4,-10.6,10,4],[15,-12.4,12,5.4],[-20,-9.7,9,3.8]] as const){
+    const y=checks.support(x,z,80,25,true);if(y===undefined)continue;
+    tuft('grass',vec(x,y+.05,z),vec(0,1,0),count,height);
+  }
+  for(const a of hard.anchors){
+    if(a.tag!=='air')continue;
+    plant++;
+    const [x,y,z]=a.p,rad=Math.min(4.8,a.r*1.2),n=Math.ceil(22+rad*rad*16);
+    for(let j=0;j<n;j++){
+      const angle=r()*TAU,rr=Math.sqrt(r()),rough=.8+.3*noise(x+Math.cos(angle)*3,z+Math.sin(angle)*3);
+      const dx=Math.cos(angle)*rr*rad*rough,dz=Math.sin(angle)*rr*rad*.82*rough;
+      const under=checks.support(x+dx,z+dz,y+rad*.7+1,rad*1.9+1.5,true);
+      if(under===undefined||under<43.7)continue;
+      const dome=Math.sqrt(1-rr*rr),h=mix(.55,1.3,r())*(.62+.5*dome);
+      const col=shade(0x4a7a1e,0xbad85c,clamp(.22+dome*.4+(noise(x*.4+dx*.3,z*.3)+r())*.22,0,1));
+      const node=vec(x+dx,under+.03,z+dz),turn=angle+mix(-1,1,r()),roll=r()*.5-.25,w=h*mix(.55,.8,r());
+      for(let trial=0;trial<3;trial++)if(place('airmoss',node,turn+trial*1.98,(.05+rr*.62+r()*.22)/(1+trial),roll,w,h,col,.62+.36*dome+.12*r()))break;
+    }
+  }
+  // Leaves sit in loose alternate pairs along each twig, tilted up and out toward the light.
+  const tilt=new T.Quaternion(),outward=vec();
+  for(const [sx,sy,sz,size,tx,ty,tz] of hard.twigs){
+    plant++;
+    const at=vec(sx,sy,sz),along=vec(tx,ty,tz).normalize(),arr:typeof broad=[];
+    crowns.push({kind:'leaf',first:raws.leaf.bases.length,leaves:arr});
+    for(const side of [-1,1,0]){
+      if(r()<(side?.12:.55))continue;
+      const l=mix(1.45,2.15,r())*size,c=shade(0x6c9e33,0xcfe887,clamp(.3+r()*.6,0,1));
+      for(let trial=0;trial<4;trial++){
+        outward.set(-along.z,0,along.x).multiplyScalar(side).add(vec(0,.55+r()*.5,0)).addScaledVector(along,side?.5:1.2).normalize();
+        tilt.setFromAxisAngle(along,(r()-.5)*(.6+trial*.5));outward.applyQuaternion(tilt);
+        const yaw=Math.atan2(outward.x,outward.z),lean=Math.acos(clamp(outward.y,-1,1));
+        if(place('leaf',at.clone().addScaledVector(outward,.08),yaw,lean,(r()-.5)*.7,l*.62,l,c,.82+.22*r(),0,arr))break;
+      }
+    }
+  }
   // Each runner carries opposite pairs of coin-shaped leaves on short petioles.
   plant++;
   for(let i=0;i<10550;i++){
@@ -268,7 +326,7 @@ export function plantLayout(hard:Hardscape,masks:Record<LeafKind,LeafMask>):Plan
   function flag(kind:LeafKind,index:number){if(!offenders.has(kind))offenders.set(kind,new Set());offenders.get(kind)!.add(index);}
   for(const kind of leafKinds){
     const b=raws[kind],batch=packBatch(b.m,b.c);batches[kind]=batch;batch.age=new Float32Array(b.ages);
-    const count=kind==='moss'?3:kind==='carpet'?6:1;
+    const count=kind==='moss'||kind==='airmoss'?3:kind==='carpet'?6:1;
     for(let i=0;i<b.bases.length;i++){
       mat.fromArray(batch.matrices,i*16);const faults=checks.inspect(kind,mat,b.bases[i],false);
       if(faults&1)audit.hardscapeIntersections+=count;

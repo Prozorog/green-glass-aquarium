@@ -3,6 +3,7 @@ import {Anchor,Capsule,Hardscape,MeshData,P3,P3Plane,Stone,TAU,array3,clamp,floo
 
 type Limb=[P3[],number,number];
 // Major snags and roots follow the grain of two separate root plates.
+// Limb 6 is the main root of the right island: it rises out of the water at the back right.
 const limbs:Limb[]=[
   [[[-36,6.5,5],[-31,8.4,5.8],[-26.2,10.7,2.3],[-22.4,13.2,1.0],[-16.6,13.8,3.2],[-11.1,12.4,3.5],[-5,12.6,2.1],[1.4,15.2,.1]],4.25,1.0],
   [[[-22.9,12.6,1.3],[-25.5,17.2,-.3],[-26.1,21.1,-2.2],[-29.9,25,-2.6],[-32.3,29.5,-4],[-35.3,32,-5]],3.0,.89],
@@ -10,36 +11,60 @@ const limbs:Limb[]=[
   [[[-22.4,12.9,1.6],[-19.4,16.2,-.4],[-18.1,20.2,-.1],[-14.4,22.4,-1.9]],2.12,.77],
   [[[-31,8.7,5],[-32.1,7.9,8.6],[-35.3,6.7,11.4],[-39.9,6.0,12.2]],2.55,.43],
   [[[32.9,6.5,5.8],[28.5,8.2,6.8],[23.7,10.2,3.5],[19.8,12.2,-1.2],[15.2,12.5,-2.1],[11,13.2,-.4],[7.2,12.6,2.1],[2.2,10.0,5.5]],4.65,1.03],
-  [[[17.2,12.6,-1.8],[19.2,17.1,-3.9],[22.8,20.2,-3.5],[23.3,25.9,-5.5],[26.7,29.0,-7.1],[29.7,34.3,-8.9]],3.52,1.18],
+  [[[17.2,12.6,-1.8],[19.4,17.1,-3.9],[22.6,20.6,-4.0],[24.0,26.0,-6.2],[26.8,31.0,-8.6],[29.0,36.5,-11.0],[30.4,42.0,-13.0],[31.2,48.0,-14.4],[31.6,55.0,-15.2],[31.0,61.5,-15.6],[30.3,67.0,-15.8],[29.8,71.0,-15.9]],4.3,2.55],
   [[[22.3,19.7,-3.7],[26.6,20.7,-.4],[30.7,22.8,1.0],[34.2,25.4,.2]],2.36,.79],
   [[[17.8,14,-2.4],[15.9,17.8,-4.1],[13.3,19.8,-5.1],[11.8,23.5,-6.8],[9.5,26.3,-7.6]],2.59,.90],
-  [[[22.3,10.4,1.1],[21.8,8.6,4.4],[24.1,7.5,8.3],[28.4,6.1,11.2]],2.52,.48]
+  [[[22.3,10.4,1.1],[21.8,8.6,4.4],[24.1,7.5,8.3],[28.4,6.1,11.2]],2.52,.48],
+  // The long arm overhangs the tank to the left, 17–22 cm above the water.
+  [[[31.0,59.8,-15.4],[26.0,63.0,-14.2],[19.0,64.5,-12.9],[11.0,65.0,-11.8],[3.0,64.6,-11.0],[-5.0,64.0,-10.4],[-12.5,63.0,-10.0],[-19.0,61.6,-9.8],[-23.5,60.6,-9.6]],4.7,3.0],
+  // Broken splinters crown the top of the root.
+  [[[29.9,68.5,-15.9],[31.5,72.5,-16.5],[33.0,76.4,-17.1]],1.75,.55],
+  [[[29.5,69.0,-15.6],[27.9,72.6,-15.0],[27.2,75.8,-14.7]],1.3,.42],
+  [[[30.8,64.5,-15.5],[33.8,67.0,-15.5],[36.4,68.8,-15.9]],1.25,.45],
+  [[[30.6,47,-13.9],[34.3,49.2,-14.6],[37.0,52.6,-15.3]],1.35,.5]
+];
+// The tree: a gnarled trunk on the moss at the top of the root, its open crown leaning left over the arm.
+const tree:Limb[]=[
+  [[[29.0,70.6,-15.2],[27.8,74.3,-14.6],[25.5,77.4,-14.0],[24.1,80.4,-13.2],[21.6,83.4,-12.6],[19.6,86.0,-12.0]],.95,.42],
+  [[[24.6,79.4,-13.5],[20.0,81.9,-12.1],[15.0,83.9,-11.2],[10.0,85.4,-10.6],[6.0,86.5,-10.2]],.46,.17],
+  [[[21.6,83.4,-12.6],[19.1,87.9,-12.5],[16.1,90.8,-12.8],[13.1,92.8,-12.5]],.40,.16],
+  [[[26.0,77.0,-14.0],[29.0,80.4,-14.6],[32.0,83.0,-15.0],[34.4,85.5,-15.4]],.38,.15],
+  [[[19.6,86.0,-12.0],[20.6,90.0,-10.6],[22.0,93.4,-9.6]],.32,.13],
+  [[[23.0,81.0,-13.1],[22.0,83.5,-9.2],[20.6,85.6,-6.6]],.30,.12],
+  [[[25.4,77.6,-14.1],[23.6,81.0,-17.0],[22.0,83.6,-19.0]],.28,.11]
 ];
 
 function growWood() {
-  const data=new MeshData(), caps:Capsule[]=[], anchors:Anchor[]=[], rng=random(8149);
-  function limb(path:P3[],base:number,end:number,attached:boolean) {
+  const data=new MeshData(), caps:Capsule[]=[], anchors:Anchor[]=[], rng=random(8149), twigs:number[][]=[];
+  let crossing:[number,number,number]=[30.5,-13.2,3.3];
+  function limb(path:P3[],base:number,end:number,attached:boolean,sides=64,twig=false) {
     const curve=new T.CatmullRomCurve3(path.map(p=>vec(...p)));
-    const length=curve.getLength(), slices=Math.max(7,Math.ceil(length*2.4)), sides=64;
+    const length=curve.getLength(), slices=Math.max(twig?4:7,Math.ceil(length*(twig?1.2:2.4)));
     const frames=curve.computeFrenetFrames(slices,false);
-    const seed=rng()*80, ridges=12+Math.floor(rng()*6);
+    const seed=rng()*80, ridges=twig?5:12+Math.floor(rng()*6);
     const start=data.p.length/3;
     let last=curve.getPointAt(0),lastR=base;
-    const ring=(t:number)=>mix(base,end,t**.82)*(1+.28*Math.exp(-t*7.)+.12*Math.sin(t*12+seed)+.074*Math.sin(t*25+seed))
+    const ring=(t:number)=>mix(base,end,t**.82)*(1+(twig?.12:.28)*Math.exp(-t*7.)+.12*Math.sin(t*12+seed)+.074*Math.sin(t*25+seed))
       *(attached?mix(.56,1,T.MathUtils.smoothstep(t,0,.15)):1);
     for(let j=0;j<=slices;j++){
       const t=j/slices,center=curve.getPointAt(t),rad=ring(t);
       if(j>0 && (j%4===0||j===slices)){
         caps.push({a:array3(last),b:array3(center),r:lastR*1.11,end:rad*1.11});last=center;lastR=rad;
       }
-      if(j%5===2 && t<.86 && center.y<30 && rng()>.09)
+      if(!twig&&j%5===2 && t<.86 && center.y<30 && rng()>.09)
         anchors.push({p:[center.x,center.y+rad*.85,center.z],r:rad*mix(.67,1.16,rng()),tag:'wood'});
+      if(!twig&&j%3===1&&center.y>44.5&&rng()>.12)
+        anchors.push({p:[center.x,center.y+rad*.86,center.z],r:rad*mix(.85,1.25,rng()),tag:'air'});
+      if(!twig&&j>0){
+        const below=curve.getPointAt((j-1)/slices);
+        if(below.y<43&&center.y>=43){const f=(43-below.y)/(center.y-below.y);crossing=[mix(below.x,center.x,f),mix(below.z,center.z,f),rad];}
+      }
       for(let k=0;k<=sides;k++){
         const a=k/sides*TAU, q=a+Math.sin(t*6+seed)*.24+t*.46+.08*Math.sin(t*11+a*2.4);
         const grooves=Math.sin(q*ridges+.7*Math.sin(q*3+seed+t*6));
         const valley=Math.pow(.5+.5*grooves,3.2);
-        const splinter=(j===slices?(.27+.73*noise(Math.cos(a)*4+seed,Math.sin(a)*4))*base*.9:0);
-        const r=rad*(.92+.13*Math.sin(q*3+.6*seed)+.10*Math.sin(q*5+seed)-.235*valley+.055*Math.sin(q*7+t*12+seed));
+        const splinter=(j===slices&&!twig?(.27+.73*noise(Math.cos(a)*4+seed,Math.sin(a)*4))*base*.9:0);
+        const r=rad*(.92+.13*Math.sin(q*3+.6*seed)+.10*Math.sin(q*5+seed)-(twig?.12:.235)*valley+.055*Math.sin(q*7+t*12+seed));
         const n=frames.normals[j].clone().multiplyScalar(Math.cos(a)).addScaledVector(frames.binormals[j],Math.sin(a));
         const p=center.clone().addScaledVector(n,r).addScaledVector(frames.tangents[j],splinter);
         const nc=n.clone().addScaledVector(frames.normals[j],.18*Math.cos(q*ridges)*Math.sin(a)).normalize();
@@ -59,9 +84,43 @@ function growWood() {
         if(k)data.ix.push(ci,tip?id-1:id,tip?id:id-1);
       }
     }
-
+    return curve;
   }
-  limbs.forEach(([p,r,e],i)=>limb(p,r,e,i!==0&&i!==5));return {wood:data.pack(),caps,anchors};
+  limbs.forEach(([p,r,e],i)=>limb(p,r,e,i!==0&&i!==5));
+  // Tree limbs, then fine twigs and twiglets. Leaves grow along the outer part of every twig.
+  const twigRng=random(5521);
+  const sites=(curve:T.CatmullRomCurve3,from:number,step:number,size:number)=>{
+    const length=curve.getLength();
+    for(let d=from*length;d<=length;d+=step*mix(.8,1.2,twigRng())){
+      const t=d/length,p=curve.getPointAt(t),tan=curve.getTangentAt(t);
+      twigs.push([p.x,p.y,p.z,size,tan.x,tan.y,tan.z]);
+    }
+  };
+  const sprout=(from:T.Vector3,dir:T.Vector3,len:number,radius:number,depth:number)=>{
+    const side=vec(twigRng()-.5,twigRng()*.55-.08,twigRng()-.5).normalize();
+    const bend=dir.clone().multiplyScalar(.5).add(side).normalize();
+    const mid=from.clone().addScaledVector(bend,len*.5).add(vec(0,len*.10,0));
+    const end=from.clone().addScaledVector(bend,len).add(vec(0,len*.08,0));
+    end.y=Math.min(end.y,97.4);mid.y=Math.min(mid.y,97);
+    if(end.y<from.y-1.5)end.y=from.y-1.5;
+    const curve=limb([array3(from),array3(mid),array3(end)],radius,radius*.45,true,depth?5:6,true);
+    sites(curve,.15,.24,depth?.82:1);
+    if(depth)return;
+    for(let k=0;k<3;k++){
+      const t=mix(.3,.92,twigRng()),p=curve.getPointAt(t);
+      sprout(p,curve.getTangentAt(t),mix(1.6,3.0,twigRng()),radius*.5,1);
+    }
+  };
+  tree.forEach(([p,r,e],i)=>{
+    const curve=limb(p,r,e,i>0,i===0?18:10,true);
+    if(i>0)sites(curve,.5,.36,1);
+    const count=i===0?4:8;
+    for(let k=0;k<count;k++){
+      const t=mix(.32,.98,(k+twigRng())/count);
+      sprout(curve.getPointAt(t),curve.getTangentAt(t),mix(3.4,6.8,twigRng()),mix(.13,.09,t),0);
+    }
+  });
+  return {wood:data.pack(),caps,anchors,crossing,twigs};
 }
 
 function growRocks(anchors:Anchor[]){

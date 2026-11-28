@@ -11,7 +11,8 @@ const shots=[
   {seconds:30,view:'Tank',a:vec(-13,25,328),b:vec(13,27,305),lookA:vec(0,23,0),lookB:vec(1,23,0),fov:10.7},
   {seconds:29,view:'Tank',a:vec(-253.9,72,228.6),b:vec(-212.1,82.2,252.7),lookA:vec(1,23,0),lookB:vec(0,24,0),fov:11.2},
   {seconds:28,view:'Tank',a:vec(-14,43.02,63),b:vec(8,43.02,57),lookA:vec(0,43.02,-10),lookB:vec(5,43.02,-12),fov:40},
-  {seconds:38,view:'Swim in'},
+  // Under the water, drifting toward the root and looking up through the surface at the tree.
+  {seconds:36,view:'Swim in',a:vec(-4,23,12),b:vec(9,26.5,8),lookA:vec(12,43,-6),lookB:vec(23,43.5,-11),fov:72},
   {seconds:29,view:'Tank',a:vec(261,78,219),b:vec(218.2,64.8,251),lookA:vec(0,24,0),lookB:vec(1,23,0),fov:11.2},
   {seconds:32,view:'Wide',a:vec(-26,38,190),b:vec(-20,44,176),lookA:vec(6,58,-12),lookB:vec(14,90,-12),fov:30},
   {seconds:31,view:'Follow'}
@@ -121,7 +122,7 @@ export class CalmDirector {
     const v=shots[this.take].view;
     if(v==='Wide')this.rig.wide(true);
     else if(v==='Tank')this.rig.tank(true);
-    else if(v==='Swim in'){this.rig.swim(true);this.rig.setGlide(true);this.rig.update(0,true);}
+    else if(v==='Swim in'){this.rig.swim(true);this.rig.setGlide(false);}
     else{
       const group=this.rig.life.groups[[1,0,3,2,5,4][this.serial++%6]];
       this.rig.followFish(group[Math.floor(group.length*.37)],true);

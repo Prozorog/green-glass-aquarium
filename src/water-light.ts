@@ -16,6 +16,13 @@ float depthLight(float y){return mix(.60,1.,clamp((y-4.)/39.,0.,1.));}
 `;
 
 export const shaftGLSL=(lite:boolean)=>`
+// The tree crown and the long arm shade the surface below them.
+float canopy(vec2 xz){
+  vec2 c=(xz-vec2(19.,-12.))/vec2(17.,9.5);float crown=1.-smoothstep(.55,1.15,length(c));
+  vec2 a=vec2(31.,-15.),ba=vec2(-23.5,-9.6)-a,pa=xz-a;float h=clamp(dot(pa,ba)/dot(ba,ba),0.,1.);
+  float arm=1.-smoothstep(3.,6.,length(pa-ba*h));
+  return 1.-max(crown*.62,arm*.72);
+}
 float shafts(vec3 r,vec2 interval){
   float lengthInWater=interval.y-interval.x;if(lengthInWater<.001||interval.x>96.)return 0.;
   vec3 start=eye+r*interval.x;float integrated=0.;
@@ -33,7 +40,7 @@ float shafts(vec3 r,vec2 interval){
     float overlap=min(lengthInWater,2.8*width/max(.13,length(drift)));
     if(d2<5.){
       float ripple=wavesAt(center+tilt*(43.-at.y)).a;
-      integrated+=exp(-d2*1.6)*overlap*(.49+.51*ripple)*smoothstep(4.,34.,at.y);
+      integrated+=exp(-d2*1.6)*overlap*(.49+.51*ripple)*smoothstep(4.,34.,at.y)*canopy(center);
     }
   }
   float view=1.-smoothstep(10.,96.,interval.x);

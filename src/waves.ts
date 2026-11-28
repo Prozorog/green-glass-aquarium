@@ -5,6 +5,8 @@ export const waveClock={value:0};
 
 export const waterSwitch={value:1},inAquarium={value:0};
 export const waveTexture:{value:T.Texture|null}={value:null};
+// Where the emersed root pierces the surface (x, z, radius): ripples bend and scatter around it.
+export const rootCrossing={value:new T.Vector3(30.5,-13.2,3.3)};
 const drops=Array.from({length:8},()=>new T.Vector4(0,0,-100,.0));
 export const bubbleWakes=Array.from({length:6},()=>new T.Vector4(0,0,-100,0));
 let cursor=0;
@@ -26,8 +28,8 @@ export function fullTriangle(material:T.Material){
 export function waveField(renderer:T.WebGLRenderer,lite:boolean){
   const target=new T.WebGLRenderTarget(lite?256:384,lite?128:192,{type:T.HalfFloatType,depthBuffer:false});
   waveTexture.value=target.texture;inAquarium.value=1;
-  const material=new T.ShaderMaterial({uniforms:{t:waveClock,drops:{value:drops},wakes:{value:bubbleWakes}},toneMapped:false,depthTest:false,depthWrite:false,vertexShader:fullVertex,fragmentShader:`
-    uniform float t;uniform vec4 drops[8],wakes[6];varying vec2 q;
+  const material=new T.ShaderMaterial({uniforms:{t:waveClock,drops:{value:drops},wakes:{value:bubbleWakes},rootCrossing},toneMapped:false,depthTest:false,depthWrite:false,vertexShader:fullVertex,fragmentShader:`
+    uniform float t;uniform vec4 drops[8],wakes[6];uniform vec3 rootCrossing;varying vec2 q;
     void wave(inout vec4 f,vec2 p,vec2 dir,float k,float amplitude,float phase){
       vec2 gradient=k*normalize(dir);float u=dot(p,gradient)+phase-t*k*2.55;
       f+=amplitude*vec4(sin(u),gradient*cos(u),-k*k*sin(u));
@@ -39,8 +41,13 @@ export function waveField(renderer:T.WebGLRenderer,lite:boolean){
     }
     void main(){
       vec2 p=(q-.5)*vec2(89.,44.);vec4 f=vec4(0.);
-      wave(f,p,vec2(.91,.40),.77,.115,.7);wave(f,p,vec2(-.26,.96),1.22,.062,2.3);
-      wave(f,p,vec2(.82,-.48),1.84,.037,sin(t*.29)*.5);wave(f,p,vec2(.48,.71),2.6,.016,2.7);
+      vec2 rel=p-rootCrossing.xy;float rd=max(length(rel),.01),rim=rd-rootCrossing.z;
+      // Wavefronts wrap around the trunk and a faint scattered ring spreads from it.
+      vec2 bent=p+rel/rd*rootCrossing.z*1.25*exp(-max(rim,0.)*.24);
+      wave(f,bent,vec2(.91,.40),.77,.115,.7);wave(f,bent,vec2(-.26,.96),1.22,.062,2.3);
+      wave(f,bent,vec2(.82,-.48),1.84,.037,sin(t*.29)*.5);wave(f,bent,vec2(.48,.71),2.6,.016,2.7);
+      float scatter=rim*2.2-t*5.6;f+=vec4(sin(scatter),rel/rd*2.2*cos(scatter),-4.84*sin(scatter))*.026*exp(-max(rim,0.)*.2);
+      f*=smoothstep(-.3,.5,rim);
       vec2 from=p-vec2(37.4,-17.8);float d=length(from);
       float envelope=exp(-d*.072)*(.45+.55*smoothstep(-.4,.82,dot(normalize(from+vec2(.001)),normalize(vec2(-.78,.42)))));
       float u=d*2.03-t*6.;f+=vec4(sin(u),from/max(d,.08)*2.03*cos(u),-4.12*sin(u))*.17*envelope;

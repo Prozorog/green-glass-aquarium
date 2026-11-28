@@ -205,7 +205,7 @@ export class Cameras{
     let cfov=this.mode==='Follow'?38:61;
     if(this.still==='carpet-close')cfov=33;
     if(this.still==='school-inside')cfov=56;
-    if(this.still==='surface-under')cfov=77;
+    if(this.still==='surface-under'||this.still==='snell-up')cfov=77;
     if(this.still==='rays-motes')cfov=65;
     if(this.still?.startsWith('sweep-inside-'))cfov=58;
     if(this.still==='algae-close-wood')cfov=52;
@@ -228,6 +228,8 @@ export class Cameras{
     if(this.still){
       if(this.still==='school-inside'){this.life.school(0,this.life.time,target);to.copy(target).add(vec(-10.4,.8,10.4));}
       else if(this.still==='surface-under'){to.set(-6.2,31.4,12.6);target.set(.2,41.4,-1.4);}
+      // Looking up through Snell's window at the emersed root and the tree.
+      else if(this.still==='snell-up'){to.set(8,26,9);target.set(22,43,-9);}
       else if(this.still==='rays-motes'){to.set(1.8,16.0,13.3);target.set(-21.,17.6,-.3);}
       else if(this.still==='pearling-close'){to.set(-1.5,14.8,17);target.set(-13.1,14.1,1.8);}
       else if(this.still==='fish-sleep'){

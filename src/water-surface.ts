@@ -1,8 +1,10 @@
 import {roomReflectionGLSL} from './room-light';
 import {glslNumber,pendant} from './corner';
+import {airGLSL} from './above-water';
 
 export const surfaceGLSL=`
 ${roomReflectionGLSL}
+${airGLSL}
 uniform sampler2D surfaceMirror;
 uniform mat4 surfaceMatrix;
 uniform float mirrorPixel,algae,tankPower,moonPower,roomDark;
@@ -23,6 +25,7 @@ vec3 projected(sampler2D image,mat4 m,vec3 point,vec2 offset){
 // Above the water: the pendant's diffuser, the lit plaster behind and the dim room.
 vec3 ceilingLight(vec3 p,vec3 air){
   vec3 room=roomEnvironment(air);
+  if(airReady>.5)return airView(p,air,room);
   if(air.y<.04)return room;
   vec2 bar=p.xz+air.xz*((${glslNumber(pendant.center.y)}-p.y)/air.y)-vec2(${glslNumber(pendant.center.x)},${glslNumber(pendant.center.z)});
   float facet=wavesAt(p.xz).z;
@@ -74,6 +77,9 @@ vec3 interfaceTop(vec3 src,vec2 uv,vec3 ray,float stop,out float topHit){
     vec3 through=texture2D(source,clamp(uv+vec2(field.y,-field.z)*.012,.001,.999)).rgb;
     src=mix(through,ceilingLight(p,bounce),f);
   }
+  // A meniscus wherever something pierces the surface: the emersed root, a shrimp at the waterline.
+  float contact=1.-smoothstep(.04,.55,stop-t);
+  src=mix(src,src*.55+vec3(.42,.46,.42)*(tankPower*.85+.12+.08*moonPower),contact*.6);
   float corners=smoothstep(34.,44.,abs(p.x))*smoothstep(13.,21.9,abs(p.z));
   float film=algae*.12*corners*smoothstep(-.12,.13,field.x*.54+.08*sin(p.x*.76+p.z*1.12));
   return mix(src,vec3(.13,.17,.085)*(1.-.70*night),film);

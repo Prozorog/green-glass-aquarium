@@ -1,22 +1,30 @@
 import * as T from 'three';
 import {ExtendedTriangle,MeshBVH} from 'three-mesh-bvh';
-import {isGroundCover,isRosette,leafSurface,swayX,swayZ} from './leaf-shape';
+import {isAir,isGroundCover,isRosette,leafSurface,swayFor} from './leaf-shape';
+import {pendantBox} from './corner';
 import {Hardscape,LeafKind,Surface,geometry,vec} from './shared';
 
-export const plantKinds:LeafKind[]=['stem','feather','sword','crypt','fern','moss','carpet'];
+export const plantKinds:LeafKind[]=['stem','feather','sword','crypt','fern','moss','carpet','leaf','airmoss','grass','airfern'];
 const pane=new T.Box3(vec(-44.39,.08,-21.88),vec(44.39,42.96,21.88));
+// Air leaves must stay above the water, inside the glass while below the rim, and clear of the pendant.
+function outsideAir(b:T.Box3){
+  if(b.min.y<43.25)return true;
+  if(b.min.y<45.2&&(b.max.x>44.39||b.min.x<-44.39||b.max.z>21.88||b.min.z<-21.88))return true;
+  return b.intersectsBox(pendantBox);
+}
+const outside=(kind:LeafKind,b:T.Box3)=>isAir(kind)?outsideAir(b):!pane.containsBox(b);
 const poses=[[-1,-1],[-1,1],[1,-1],[1,1]];
 
 class LeafSample {
   readonly points:T.Vector3[];
   readonly bounds=new T.Box3();
   private root=vec();
-  constructor(readonly template:Surface){this.points=Array.from({length:template.p.length/3},()=>vec());}
+  constructor(readonly template:Surface,readonly sway:[number,number]=[.012,.008]){this.points=Array.from({length:template.p.length/3},()=>vec());}
   set(matrix:T.Matrix4,x=0,z=0){
     this.bounds.makeEmpty();this.root.setFromMatrixPosition(matrix);
     for(let i=0;i<this.points.length;i++){
       const p=this.points[i].fromArray(this.template.p,i*3).applyMatrix4(matrix);
-      if(x||z){const d=p.distanceTo(this.root)*this.template.uv[i*2+1];p.x+=x*d*swayX;p.z+=z*d*swayZ;}
+      if(x||z){const d=p.distanceTo(this.root)*this.template.uv[i*2+1];p.x+=x*d*this.sway[0];p.z+=z*d*this.sway[1];}
       this.bounds.expandByPoint(p);
     }
     return this;
@@ -76,7 +84,7 @@ export function overlap(a:AuditedBlade,b:AuditedBlade,limit=.30){
 }
 
 export function plantChecks(hard:Hardscape,masks:Record<LeafKind,LeafMask>){
-  const samples=Object.fromEntries(plantKinds.map(kind=>[kind,new LeafSample(leafSurface(kind))])) as Record<LeafKind,LeafSample>;
+  const samples=Object.fromEntries(plantKinds.map(kind=>[kind,new LeafSample(leafSurface(kind),swayFor(kind))])) as Record<LeafKind,LeafSample>;
   const solids=[hard.wood,hard.rock].map(data=>{
     const geom=geometry(data);geom.computeBoundingBox();
     return {bounds:geom.boundingBox!,tree:new MeshBVH(geom,{indirect:true})};
@@ -121,14 +129,14 @@ export function plantChecks(hard:Hardscape,masks:Record<LeafKind,LeafMask>){
     const sample=samples[kind].set(matrix);
     const leafBase=root.setFromMatrixPosition(matrix);
     const detached=Number(leafBase.distanceToSquared(node)>.2**2);
-    let solid=intersects(sample,true),crossing=!pane.containsBox(sample.bounds);
+    let solid=intersects(sample,true),crossing=outside(kind,sample.bounds);
     const sway=isRosette(kind)?sample.bounds.getSize(root).length()*.013:isGroundCover(kind)?.026:.035;
     search.copy(sample.bounds).expandByScalar(sway);
-    if(animated&&((!solid&&solids.some(s=>s.bounds.intersectsBox(search)))||(!crossing&&!pane.containsBox(search)))){
+    if(animated&&((!solid&&solids.some(s=>s.bounds.intersectsBox(search)))||(!crossing&&outside(kind,search)))){
       for(const [x,z] of poses){
         sample.set(matrix,x,z);
         if(!solid)solid=intersects(sample,false);
-        if(!crossing)crossing=!pane.containsBox(sample.bounds);
+        if(!crossing)crossing=outside(kind,sample.bounds);
         if(solid&&crossing)break;
       }
     }
@@ -140,14 +148,18 @@ export function plantChecks(hard:Hardscape,masks:Record<LeafKind,LeafMask>){
     const {points,template:{ix}}=sample;
     for(let i=0;i<ix.length;i+=3){
       const face=new ExtendedTriangle(points[ix[i]],points[ix[i+1]],points[ix[i+2]]);
-      const first=ix[i],leaf=kind==='moss'?(first<12?0:first<21?1:2):kind==='carpet'?Math.floor(first/9):0;
+      const first=ix[i],leaf=kind==='moss'||kind==='airmoss'?(first<12?0:first<21?1:2):kind==='carpet'?Math.floor(first/9):0;
       if(face.getArea()>1.e-6&&leaf<6){
         triangles.push({face,bounds:new T.Box3().expandByPoint(face.a).expandByPoint(face.b).expandByPoint(face.c),indices:[first,ix[i+1],ix[i+2]],leaf});
       }
     }
     return {sample,triangles,mask:masks[kind]};
   }
-  return {inspect,blade,support,bounds:(kind:LeafKind,matrix:T.Matrix4)=>samples[kind].set(matrix).bounds};
+  // First wood surface along a ray, for leaves that grow from the side of the emersed root.
+  function cast(origin:T.Vector3,direction:T.Vector3,reach:number){
+    ray.set(origin,direction);return solids[0].tree.raycastFirst(ray,T.DoubleSide,0,reach)??undefined;
+  }
+  return {inspect,blade,support,cast,bounds:(kind:LeafKind,matrix:T.Matrix4)=>samples[kind].set(matrix).bounds};
 }
 
 interface RootedLeaf {
@@ -197,7 +209,7 @@ export function plantContacts(checks:ReturnType<typeof plantChecks>){
       return query(owner,bounds,()=>ready??=checks.blade(kind,matrix),true,noOp);
     },
     add(kind:LeafKind,owner:number,index:number,matrices:number[],matrix:T.Matrix4,plate?:AuditedBlade){
-      const size=kind==='carpet'?6:kind==='moss'?3:1;
+      const size=kind==='carpet'?6:kind==='moss'||kind==='airmoss'?3:1;
       const bounds=(plate?.sample.bounds??checks.bounds(kind,matrix)).clone();
       const leaf:RootedLeaf={kind,owner,index,size,bounds,matrices,plate,visited:0,order:records.length};
       records.push(leaf);

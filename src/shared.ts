@@ -48,9 +48,11 @@ export function geometry(d:Surface) {
 export interface Capsule {a:P3;b:P3;r:number;end:number}
 export interface Stone {center:P3; planes:P3Plane[]; radius:number}
 export type P3Plane=[number,number,number,number];
-export interface Anchor {p:P3; r:number; tag:'wood'|'moss'|'rock'}
-export interface Hardscape {wood:Surface; rock:Surface; soil:Surface; caps:Capsule[]; stones:Stone[]; anchors:Anchor[]}
-export type LeafKind='stem'|'feather'|'sword'|'crypt'|'fern'|'moss'|'carpet';
+export interface Anchor {p:P3; r:number; tag:'wood'|'moss'|'rock'|'air'}
+// crossing: where the emersed root pierces the water surface (x, z, radius).
+// twigs: leaf sites along the tree's fine twigs as [x, y, z, size, tangent x, y, z].
+export interface Hardscape {wood:Surface; rock:Surface; soil:Surface; caps:Capsule[]; stones:Stone[]; anchors:Anchor[]; crossing:P3; twigs:number[][]}
+export type LeafKind='stem'|'feather'|'sword'|'crypt'|'fern'|'moss'|'carpet'|'leaf'|'airmoss'|'grass'|'airfern';
 export interface Batch { matrices:Float32Array; colors:Float32Array; age?:Float32Array }
 export interface PlantAudit {
   hardscapeIntersections:number;

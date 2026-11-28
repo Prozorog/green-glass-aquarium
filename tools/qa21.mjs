@@ -66,6 +66,10 @@ async function run(){
     const [dir='qa/.work/wall']=rest;await mkdir(dir,{recursive:true});
     await open('?capture=1');await weather('clear');await at('13:00');await at(0);await photo('wide');await at(2.5);
     await shot(dir+'/wide.png');out.regions=await wallRegions();await json(dir+'/regions.json',out.regions);
+  }else if(task==='counts'){
+    await open('?capture=1');const s=await stats();out.instances=s.instances;out.audit=await aq(()=>__aq.plantAudit());
+    console.log(JSON.stringify(out.instances));const {offenders,...rest}=out.audit;console.log(JSON.stringify(rest));
+    console.log(JSON.stringify(Object.fromEntries(Object.entries(offenders).map(([k,v])=>[k,v.length]))));
   }else throw Error('Unknown task '+task);
   if(errors.length||failed.length)throw Error(`${errors.length} console errors, ${failed.length} failed requests`);
 }

@@ -10,7 +10,7 @@ export const wallZ=-34.5;
 export const wall={left:-760,right:760,top:520};
 export const floor={left:-760,right:760,front:900};
 // The pendant bar hangs above the tree crown; its lower face is about 60 cm above the water.
-export const pendant={center:vec(-1,104.2,-5),width:76,depth:10.5,height:1.9};
+export const pendant={center:vec(-1,106,-5),width:76,depth:10.5,height:1.9};
 // The daylight window is out of frame on the left. Its aperture lies on the plane x = window.x.
 export const window={x:-262,z0:-22,z1:132,y0:18,y1:205};
 // Direct sun reaches the wall only through the lower, unshaded pane of that window.
@@ -29,5 +29,9 @@ export const glslVec3=(v:T.Vector3)=>`vec3(${glslNumber(v.x)},${glslNumber(v.y)}
 export const cameraSolids:T.Box3[]=[
   new T.Box3(vec(-46.5,-1,-24),vec(46.5,52.4,24)),
   tableBox.clone().expandByScalar(1.5),
-  pendantBox.clone().expandByScalar(2)
+  pendantBox.clone().expandByScalar(2),
+  // The emersed root, its long arm and the tree crown.
+  new T.Box3(vec(23,42,-21),vec(40,80,-9)),
+  new T.Box3(vec(-29,54,-17),vec(34,71,-4)),
+  new T.Box3(vec(1,69,-23),vec(39,103,-2))
 ];
