@@ -68,9 +68,9 @@ vec3 leafSample(vec2 q){
   return texture2D(leafShadow,uv).rgb;
 }
 float rivulets(vec2 q){
-  float column=floor(q.x/3.3),seed=finishHash(vec2(column,7.3));
-  float x=fract(q.x/3.3)-.5+.18*sin(q.y*.09+seed*20.);
-  float lane=exp(-x*x*90.)*step(.38,seed);
+  float column=floor(q.x/4.2),seed=finishHash(vec2(column,7.3));
+  float x=fract(q.x/4.2)-.5+.16*sin(q.y*.07+seed*20.);
+  float lane=exp(-x*x*26.)*step(.30,seed);
   float run=fract(q.y*.011+roomSeconds*(.05+.06*seed)+seed*3.);
   float head=exp(-pow((run-.86)*9.,2.));
   float trail=smoothstep(.15,.86,run)*(1.-smoothstep(.86,.9,run));
@@ -79,7 +79,7 @@ float rivulets(vec2 q){
 vec3 skyColor(){
   vec3 sky=vec3(.87,.90,.94);
   float pale=1.-smoothstep(9.6,12.6,roomHour);
-  sky=mix(sky,vec3(.62,.75,.98),pale*.85+roomRain*.45);
+  sky=mix(sky,vec3(.76,.84,.96),pale*.8+roomRain*.5);
   return mix(sky,vec3(1.05,.78,.55),roomWarm*.55);
 }
 // Daylight from the left: soft sky from the out-of-frame window, faint swaying leaf shade and, in rain, rivulets.
@@ -89,8 +89,8 @@ vec3 daylight(vec3 p,vec3 n,float facing){
   float reach=smoothstep(${number(window.x+10)},${number(window.x+90)},p.x);
   vec3 soft=leafSample(q);
   float shade=1.-soft.g*.30*(1.-roomRain*.5)*reach;
-  float rain=1.-rivulets(q)*.34*roomRain*reach;
-  float spread=exp(-max(0.,p.x-(${number(window.x)}))/310.)*(.75+.25*smoothstep(-80.,160.,p.y));
+  float rain=1.-rivulets(q)*.58*roomRain*reach;
+  float spread=exp(-max(0.,p.x-(${number(window.x)}))/220.)*(.75+.25*smoothstep(-80.,160.,p.y));
   return skyColor()*skyLight*spread*shade*rain*facing;
 }
 vec3 sunPatch(vec3 p){
@@ -103,11 +103,11 @@ vec3 sunPatch(vec3 p){
   return vec3(1.38,.71,.33)*open*shade*sunStrength;
 }
 vec3 pendantColor(){return vec3(.97,1.,1.04)*tankPower+vec3(.040,.090,.30)*moonPower;}
-vec3 poolColor(){return vec3(.86,1.,1.15)*tankPower+vec3(.040,.090,.30)*moonPower;}
+vec3 poolColor(){return vec3(.86,1.,1.15)*tankPower+vec3(.012,.019,.040)*moonPower;}
 vec3 wallLight(vec3 p){
   vec3 light=pendantPool(p.xy)*poolColor()*1.42;
   light+=vec3(.012,.013,.015)*tankPower+vec3(.003,.006,.014)*moonPower;
-  light+=daylight(p,vec3(0.,0.,1.),.17);
+  light+=daylight(p,vec3(0.,0.,1.),.22);
   light+=sunPatch(p)*.92;
   light+=vec3(.0042,.0055,.0090)*roomDark*(.6+.4*smoothstep(300.,-300.,p.x));
   float under=smoothstep(${number(table.top)},${number(table.top-14)},p.y)*(1.-smoothstep(${number(table.x1+18)},${number(table.x1+46)},abs(p.x)));

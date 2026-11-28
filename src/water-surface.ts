@@ -73,8 +73,6 @@ vec3 interfaceTop(vec3 src,vec2 uv,vec3 ray,float stop,out float topHit){
   }else{
     vec3 through=texture2D(source,clamp(uv+vec2(field.y,-field.z)*.012,.001,.999)).rgb;
     src=mix(through,ceilingLight(p,bounce),f);
-    float glint=pow(max(0.,dot(bounce,normalize(vec3(-.12,.97,-.19)))),116.);
-    src+=vec3(.33,.37,.28)*glint*(tankPower+.11*moonPower);
   }
   float corners=smoothstep(34.,44.,abs(p.x))*smoothstep(13.,21.9,abs(p.z));
   float film=algae*.12*corners*smoothstep(-.12,.13,field.x*.54+.08*sin(p.x*.76+p.z*1.12));

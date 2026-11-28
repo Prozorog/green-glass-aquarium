@@ -37,7 +37,9 @@ vec3 waterVolume(vec3 c,vec3 midpoint,float path){
 
 // This final display transform is identical for the visible canvas and both proof readbacks.
 export const displayGLSL = `
+uniform float exposure;
 vec3 displayRGB(vec3 color){
+  color*=exposure;
   const mat3 inputMat=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777);
   const mat3 outputMat=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602);
   vec3 v=inputMat*max(color,vec3(0.))*(.96/.6);

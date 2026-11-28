@@ -7,7 +7,7 @@ import type {GpuTimers} from './gpu-timers';
 
 // Eight calm takes, each one slow continuous move joined by a two-second dissolve.
 const shots=[
-  {seconds:34,view:'Wide',a:vec(-46.7,73.8,376.2),b:vec(12.6,84.8,351.8),lookA:vec(0,47,-4),lookB:vec(2,48,-4),fov:27.2},
+  {seconds:34,view:'Wide',a:vec(-40.8,69.4,328.5),b:vec(11,76.5,312.3),lookA:vec(0,46,-4),lookB:vec(2,47,-4),fov:27.2},
   {seconds:30,view:'Tank',a:vec(-13,25,328),b:vec(13,27,305),lookA:vec(0,23,0),lookB:vec(1,23,0),fov:10.7},
   {seconds:29,view:'Tank',a:vec(-253.9,72,228.6),b:vec(-212.1,82.2,252.7),lookA:vec(1,23,0),lookB:vec(0,24,0),fov:11.2},
   {seconds:28,view:'Tank',a:vec(-14,43.02,63),b:vec(8,43.02,57),lookA:vec(0,43.02,-10),lookB:vec(5,43.02,-12),fov:40},

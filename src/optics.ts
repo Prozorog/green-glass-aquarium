@@ -55,7 +55,7 @@ export function optics(renderer:T.WebGLRenderer,scene:T.Scene,house:Housing,lite
   const shaftTarget=lite?new T.WebGLRenderTarget(1,1,{format:T.RedFormat,type:T.HalfFloatType,depthBuffer:false}):undefined;
   const shaftScene=new T.Scene(),shaftWeight={value:0};
   const fx=new T.ShaderMaterial({depthTest:false,depthWrite:false,defines:history?{MIRROR_HISTORY:1}:{},
-    uniforms:{...panes.uniforms,worldClip:{value:new T.Matrix4()},source:{value:main.texture},motesImage:{value:motes.texture},depthMap:{value:main.depthTexture},px:{value:new T.Vector2()},focus:{value:10},dof:{value:0},crossing:{value:0},nearFar:{value:new T.Vector2(.09,1400)},inverseProjection:{value:new T.Matrix4()},cameraWorld:{value:new T.Matrix4()},eye:{value:vec()},enableVolume:{value:1},proof:{value:0},night,evening,clock,algae,waterEnabled:waterSwitch,waveMap:waveTexture,surfaceMirror:top.image,surfaceMatrix:{value:top.matrix},priorSurfaceMirror:top.priorImage,priorSurfaceMatrix:top.priorMatrix,mixSurfaceMirror:top.blend,mirrorPixel:{value:1/(lite?384:640)},shaftWeight},
+    uniforms:{...panes.uniforms,worldClip:{value:new T.Matrix4()},source:{value:main.texture},motesImage:{value:motes.texture},depthMap:{value:main.depthTexture},px:{value:new T.Vector2()},focus:{value:10},dof:{value:0},crossing:{value:0},nearFar:{value:new T.Vector2(.09,1400)},inverseProjection:{value:new T.Matrix4()},cameraWorld:{value:new T.Matrix4()},eye:{value:vec()},enableVolume:{value:1},proof:{value:0},night,evening,clock,algae,waterEnabled:waterSwitch,waveMap:waveTexture,surfaceMirror:top.image,surfaceMatrix:{value:top.matrix},priorSurfaceMirror:top.priorImage,priorSurfaceMatrix:top.priorMatrix,mixSurfaceMirror:top.blend,mirrorPixel:{value:1/(lite?384:640)},shaftWeight,exposure:{value:1}},
     vertexShader:fullVertex,
     toneMapped:false,fragmentShader:[volumeGLSL,displayGLSL,waveSample,'uniform sampler2D source;uniform float waterEnabled;uniform float clock;',surfaceGLSL,paneGLSL,
       lite?'uniform float shaftWeight;':shaftGLSL(false),
@@ -151,6 +151,8 @@ export function optics(renderer:T.WebGLRenderer,scene:T.Scene,house:Housing,lite
     fx.uniforms.inverseProjection.value.copy(camera.projectionMatrixInverse);fx.uniforms.cameraWorld.value.copy(camera.matrixWorld);fx.uniforms.eye.value.copy(camera.position);
     fx.uniforms.focus.value=focus;fx.uniforms.dof.value=inside?.72:0;fx.uniforms.crossing.value=ripple;
     fx.uniforms.nearFar.value.set(camera.near,camera.far);
+    // Like an eye or a phone camera, exposure opens up when the pendant is off in daylight.
+    fx.uniforms.exposure.value=1+.75*(1-tankPower.value)*(1-roomDark.value);
     const distance=surfaceBounds.distanceToPoint(camera.position);
     if(shaftTarget){
       shaftWeight.value=Number(waterSwitch.value>.5&&distance<126&&timers.includes('light shafts'));

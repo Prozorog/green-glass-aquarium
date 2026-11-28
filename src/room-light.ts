@@ -135,7 +135,7 @@ export function roomLight(){
       u.roomHour.value=state.hour;u.roomDark.value=state.dark;u.roomWarm.value=state.warm;u.roomTwilight.value=state.twilight;
       u.roomRain.value=state.rain;u.roomCloud.value=state.clouds;u.roomSeconds.value=seconds;
       u.tankPower.value=state.tank;u.moonPower.value=state.moon;
-      const sky=(1-state.dark)*(1-.42*state.rain)*(1-.24*state.clouds);
+      const sky=(1-state.dark)*(1-.14*state.rain)*(1-.18*state.clouds);
       u.skyLight.value=sky;u.sunStrength.value=state.sun;
       // The window is on the left, so the late sun travels to +x and slightly toward the wall.
       const elevation=Math.asin(clamp(-state.ray.y,.03,.95));
