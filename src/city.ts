@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {rng,vec} from './shared';
+import {random,vec} from './shared';
 import {windowFrame} from './room-layout';
 import {roomUniforms,roomLightDeclarations} from './room-materials';
 
@@ -47,7 +47,7 @@ function tex(texture:T.CanvasTexture){
 }
 
 function buildings(level:number){
-  const w=2048,h=640,day=canvasLayer(w,h),lit=canvasLayer(w,h),rand=rng(4293+level*731);
+  const w=2048,h=640,day=canvasLayer(w,h),lit=canvasLayer(w,h),rand=random(4293+level*731);
   const c=day.context,l=lit.context,ground=level===0?520:level===1?495:483;
   const rgb=(r:number,g:number,b:number)=>`rgb(${r|0},${g|0},${b|0})`;
   const rectangle=(ctx:CanvasRenderingContext2D,color:string,x:number,y:number,w:number,h:number)=>{

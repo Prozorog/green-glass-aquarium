@@ -3,7 +3,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {cityWindow} from './city';
 import {ground,roomFurniture,windowFrame} from './room-layout';
 import {RoomLight,roomUniforms,roomLightGLSL} from './room-materials';
-import {clamp,rng,vec} from './shared';
+import {clamp,random,vec} from './shared';
 
 const mapWidth=512;
 const bias=new T.Matrix4().set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1);
@@ -112,7 +112,7 @@ function reflectRoom(){
 }
 
 function sunDust(parent:T.Object3D){
-  const rand=rng(224),data=new Float32Array(82*3);
+  const rand=random(224),data=new Float32Array(82*3);
   for(let i=0;i<data.length;i++)data[i]=rand();
   const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.BufferAttribute(data,3));
   const material=new T.ShaderMaterial({

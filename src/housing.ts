@@ -118,8 +118,14 @@ export function housing(scene:T.Scene){
   pipe(group,[[34,-53.3,-44.8],[35,-55,-48.2],[39,-69.9,-50],[46,-70.1,-58],[57,-70.1,-98],[64,-70.1,-159],[64,-64.3,-180],[64,-54,-182.2]],.23,black);
   box(group,[7.2,5.4,.32],[65,-54,-182.15],silver);
   for(const x of [64,66])box(group,[1.6,1.7,.52],[x,-54,-181.9],black);
-  const white=new T.Color(2.6,2.72,2.62),amber=new T.Color(2.1,1.18,.59),moon=new T.Color(.045,.115,.40);
+  const white=new T.Color(2.6,2.72,2.62),moon=new T.Color(.045,.115,.40),bulbColor=new T.Color(1.43,.82,.35);
   const cleanPipe=tubing.color.clone(),stainedPipe=new T.Color(0x799956),cleanHose=hose.color.clone(),stainedHose=new T.Color(0x515936);
-  return {group,room,wallMat,floor,illuminate:(n:number,e:number)=>{emitter.color.copy(white).lerp(amber,e).lerp(moon,n);waterline.opacity=.53-.39*n;meniscus.opacity=waterSwitch.value*waterline.opacity;},
+  return {group,room,illuminate:(power:number,moonlight:number,dark:number,lamp:number,hour:number)=>{
+    emitter.color.copy(white).multiplyScalar(power);
+    emitter.color.r+=moon.r*moonlight;emitter.color.g+=moon.g*moonlight;emitter.color.b+=moon.b*moonlight;
+    waterline.opacity=.53-.39*(1-power)*dark;meniscus.opacity=waterSwitch.value*waterline.opacity;
+    room.shade.emissiveIntensity=lamp*.65;room.bulb.color.copy(bulbColor).multiplyScalar(.045+lamp);
+    room.updateClock(hour);
+  },
     algae:(amount:number)=>{tubing.color.copy(cleanPipe).lerp(stainedPipe,amount*.59);hose.color.copy(cleanHose).lerp(stainedHose,amount*.59);}};
 }

@@ -2,7 +2,10 @@ import {AquariumLife} from './life';
 import {Cameras} from './camera';
 import {WaterSound} from './interactions';
 import {species} from './animals/catalog';
+import {ApartmentDay,lampModes,presets,tankModes,timeLabel,LampMode,TankMode} from './day';
 const strokes:Record<string,string>={
+  Room:'<path d="M4 17.5V7l8-3 8 3v10.5M3 18h18M8 18v-5h8v5M6 13v3m12-3v3"/><path d="M9 8h6"/>',
+  Time:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.1 1.8"/>',
   mark:'<path d="M3 13c3-5 9-6 14-2l4-3-.8 4 .8 4-4-2c-4.7 3.2-10.3 3-14-1Z"/><path d="M9 9c1-2 2-3.2 4-4 .1 1.7-.4 3-1.1 4.1M7 13h.1"/>',
   Tank:'<path d="M3 6.5h18v12.7H3zM3 9h18M6 17l3.5-3 3 2 2.8-3.2 3.1 4.2"/>',
   Follow:'<path d="M3 8V4h4m10 0h4v4m0 8v4h-4M7 20H3v-4"/><path d="M5.5 12c3-3.9 6.8-4 10-.5l3-1.8v4.7l-3-1.6c-3 3-7 2.8-10-.8Z"/><path d="M9 11.9h.1"/>',
@@ -21,27 +24,34 @@ const strokes:Record<string,string>={
   orbit:'<path d="M19 9c2.8 1.8 2.2 4.3-1.7 6.1-4.6 2.1-11.3 2-14.2-.3-2.1-1.7-.9-4 2.6-5.6M16 7l3.7 1.6-1 3.6"/><circle cx="11" cy="11.5" r="2"/>'
 };
 export const icon=(key:string,size=21)=>'<svg aria-hidden="true" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">'+(strokes[key]||strokes.Light)+'</svg>';
-export function interfaceUI(root:HTMLElement,rig:Cameras,life:AquariumLife,sound:WaterSound,getLight:()=>string,setLight:(s:string)=>void,gpu:string,getAlgae:()=>number,setAlgae:(value:number)=>void){
+export function interfaceUI(root:HTMLElement,rig:Cameras,life:AquariumLife,sound:WaterSound,day:ApartmentDay,gpu:string,getAlgae:()=>number,setAlgae:(value:number)=>void){
   let panel='',armed=false,thumbs:string[]=[],chosen=0,lastFollow='';
   let fps=0,fpsOutput:HTMLOutputElement|null=null;
-  const actions=['Tank','Follow','Swim in','Feed','Light','Sound','Species'];
-  root.innerHTML='<header class="app-header"><div class="identity"><span class="identity-mark">'+icon('mark',31)+'</span><div><h1>Planted aquarium</h1><p>Freshwater <b>·</b> 90 × 45 × 45 cm</p></div></div><div class="status"><span class="live"><i></i> Live</span><button class="round help" data-action="info" aria-label="Controls" title="Controls">'+icon('info',22)+'</button></div></header><div id="context"></div><aside id="panel" hidden></aside><div class="bottom"><nav class="dock" aria-label="Aquarium controls">'+actions.map((a,i)=>(i===3||i===6?'<i class="divider"></i>':'')+'<button type="button" data-action="'+a+'" aria-label="'+a+'" title="'+(a==='Species'?'Species drawer':a)+'">'+icon(a,22)+'<span>'+(a==='Species'?'6 species · 57':a)+'</span></button>').join('')+'</nav><p class="hint"></p></div>';
+  const actions=['Tank','Room','Follow','Swim in','Feed','Time','Sound','Species'];
+  root.innerHTML='<header class="app-header"><div class="identity"><span class="identity-mark">'+icon('mark',31)+'</span><div><h1>Planted aquarium</h1><p>Freshwater <b>·</b> 90 × 45 × 45 cm</p></div></div><div class="status"><span class="live"><i></i><span data-clock></span></span><button class="round help" data-action="info" aria-label="Settings and controls" title="Settings and controls">'+icon('info',22)+'</button></div></header><button class="sleep-chip" data-wake hidden>The tank is sleeping. Lights on for an hour?</button><div id="context"></div><aside id="panel" hidden></aside><div class="bottom"><nav class="dock" aria-label="Aquarium controls">'+actions.map((a,i)=>(i===4||i===7?'<i class="divider"></i>':'')+'<button type="button" data-action="'+a+'" aria-label="'+a+'" title="'+(a==='Species'?'Species drawer':a)+'">'+icon(a,22)+'<span>'+(a==='Species'?'6 species · 57':a)+'</span></button>').join('')+'</nav><p class="hint"></p></div>';
   const drawer=root.querySelector<HTMLElement>('#panel')!,context=root.querySelector<HTMLElement>('#context')!,hint=root.querySelector<HTMLElement>('.hint')!;
+  const clock=root.querySelector<HTMLElement>('[data-clock]')!,wake=root.querySelector<HTMLButtonElement>('[data-wake]')!;
+  const segmented=(attribute:string,labels:readonly string[],active:string)=>'<div class="segments">'+labels.map(s=>'<button data-'+attribute+'="'+s+'" aria-pressed="'+(active===s)+'">'+s+'</button>').join('')+'</div>';
   const button=(a:string)=>root.querySelector<HTMLButtonElement>('[data-action="'+a+'"]')!;
   function close(){if(!panel)return false;const prior=panel;panel='';drawer.hidden=true;drawer.innerHTML='';button(prior)?.focus({preventScroll:true});sync();return true;}
   function renderPanel(){
     if(!panel){drawer.hidden=true;return;}
     drawer.hidden=false;drawer.className='panel panel-'+panel.toLowerCase();drawer.setAttribute('role','dialog');drawer.setAttribute('aria-label',panel==='info'?'Controls':panel);
-    const name=panel==='Species'?'Inhabitants':panel==='Light'?'Lighting':panel==='Sound'?'Sound':'Controls';
+    const name=panel==='Species'?'Inhabitants':panel==='Time'?'Time':panel==='Sound'?'Sound':'Settings and controls';
     let html='<div class="panel-head"><h2>'+name+'</h2><button data-close class="round" aria-label="Close panel">'+icon('close',17)+'</button></div>';
     if(panel==='Species'){
       html+='<div class="species-list">'+species.map((s,i)=>'<button class="species-row" data-species="'+i+'"><span class="thumb">'+(thumbs[i]?'<img alt="" src="'+thumbs[i]+'">':'')+'</span><span class="species-copy"><strong>'+s.name+'</strong><small>'+s.fact+'</small></span><span class="count">'+s.count+'</span></button>').join('')+'</div>';
-    }else if(panel==='Light'){
-      html+='<div class="light-options">'+['Day','Evening','Night','Auto'].map(s=>'<button data-light="'+s+'" aria-pressed="'+(getLight()===s)+'">'+icon(s==='Day'?'Light':s,19)+'<span>'+s+'</span>'+(s===getLight()?icon('check',16):'')+'</button>').join('')+'</div>';
+    }else if(panel==='Time'){
+      html+='<div class="time-controls"><div class="time-header"><button data-live aria-pressed="'+day.live+'"><i></i>Live</button><output data-time-readout for="day-time">'+timeLabel(day.displayHour)+'</output><button data-lapse aria-pressed="'+day.lapse+'">'+(day.lapse?'End day-lapse':'Day-lapse')+'</button></div>';
+      html+='<input id="day-time" aria-label="Time of day" type="range" min="0" max="1439" value="'+Math.floor(day.displayHour*60)+'"><div class="time-marks" aria-hidden="true"><span>'+icon('Night',12)+'00:00</span><span>'+icon('Light',12)+'12:00</span><span>24:00'+icon('Night',12)+'</span></div>';
+      html+=segmented('light',Object.keys(presets),day.selection)+'</div>';
+      html+='<fieldset><legend>Tank light</legend>'+segmented('tank-light',tankModes,day.tankMode)+'<small data-boost'+(day.boosted?'':' hidden')+'>Lights on for an hour</small></fieldset>';
+      html+='<fieldset><legend>Floor lamp</legend>'+segmented('lamp',lampModes,day.lampMode)+'<div class="range-row"><label for="lamp-level">Brightness</label><input id="lamp-level" type="range" min="0" max="100" value="'+Math.round(day.lampLevel*100)+'"></div></fieldset>';
       html+='<div class="audio-controls algae-control"><label for="algae">Algae <output for="algae">'+getAlgae()+'%</output></label><input id="algae" type="range" min="0" max="100" value="'+getAlgae()+'"></div>';
     }else if(panel==='Sound'){
       html+='<div class="audio-controls"><label for="volume">Water volume <output>'+Math.round(sound.volume*100)+'%</output></label><input id="volume" type="range" min="0" max="100" value="'+Math.round(sound.volume*100)+'"><button data-mute aria-pressed="'+sound.muted+'">'+icon(sound.muted?'muted':'Sound',18)+'<span>'+(sound.muted?'Unmute':'Mute')+'</span></button></div>';
     }else{
+      html+='<label class="setting"><input data-motion type="checkbox" '+(rig.reducedMotion?'checked':'')+'> Reduce motion</label>';
       html+='<dl class="commands"><div><dt>Orbit & zoom</dt><dd>Drag · scroll</dd></div><div><dt>Pan the tank</dt><dd>Right drag · two fingers</dd></div><div><dt>Follow an animal</dt><dd>Click its body</dd></div><div><dt>Switch individual</dt><dd>← &nbsp; →</dd></div><div><dt>Feed at the pointer</dt><dd>F</dd></div><div><dt>Tap the glass</dt><dd>Click open glass</dd></div><div><dt>Swim & look</dt><dd>WASD / arrows · drag</dd></div><div><dt>Rise & sink</dt><dd>E / Q</dd></div><div><dt>Swim speed</dt><dd>Scroll</dd></div><div><dt>Swim on touch</dt><dd>Two-finger drag</dd></div><div><dt>Close / return</dt><dd>Esc</dd></div></dl>';
       html+='<p class="graphics-status"><output data-fps>'+fps+' fps</output></p>';
       if(/iris.*xe/i.test(gpu))html+='<p class="graphics-status">Running on integrated graphics. For the full look, set your browser to High performance in Windows Settings › System › Display › Graphics.</p>';
@@ -49,10 +59,12 @@ export function interfaceUI(root:HTMLElement,rig:Cameras,life:AquariumLife,sound
     drawer.innerHTML=html;
     fpsOutput=drawer.querySelector('[data-fps]');if(fpsOutput)fpsOutput.title=gpu;
     const input=drawer.querySelector<HTMLInputElement>('#volume');if(input)input.oninput=()=>{sound.level(Number(input.value)/100);drawer.querySelector('output')!.textContent=input.value+'%';};
-    const algae=drawer.querySelector<HTMLInputElement>('#algae');if(algae)algae.oninput=()=>{setAlgae(algae.valueAsNumber);drawer.querySelector('output')!.textContent=algae.value+'%';};
+    const algae=drawer.querySelector<HTMLInputElement>('#algae');if(algae)algae.oninput=()=>{setAlgae(algae.valueAsNumber);drawer.querySelector('output[for=algae]')!.textContent=algae.value+'%';};
+    const time=drawer.querySelector<HTMLInputElement>('#day-time');if(time)time.oninput=()=>{day.time(time.valueAsNumber/60);frame();};
+    const lamp=drawer.querySelector<HTMLInputElement>('#lamp-level');if(lamp)lamp.oninput=()=>{day.lampLevel=lamp.valueAsNumber*.01;};
   }
   function sync(){
-    root.dataset.view=rig.mode;root.dataset.lighting=getLight();document.body.classList.toggle('feeding',armed);
+    root.dataset.view=rig.mode;document.body.classList.toggle('feeding',armed);frame();
     for(const a of actions){const active=a===rig.mode||(a==='Feed'&&armed)||panel===a;button(a).classList.toggle('active',active);button(a).setAttribute('aria-pressed',String(active));}
     button('info').classList.toggle('active',panel==='info');
     const soundIcon=sound.muted?'muted':'Sound';if(button('Sound').dataset.icon!==soundIcon){button('Sound').innerHTML=icon(soundIcon,22)+'<span>Sound</span>';button('Sound').dataset.icon=soundIcon;}
@@ -65,20 +77,51 @@ export function interfaceUI(root:HTMLElement,rig:Cameras,life:AquariumLife,sound
       }else if(rig.mode==='Swim in')
         context.innerHTML='<button class="glide" data-glide aria-pressed="'+rig.glide+'">'+icon('glide',20)+(rig.glide?'Leave glide':'Start glide')+'</button>';
     }
-    hint.textContent=armed?'Click the water to drop food':rig.mode==='Tank'?'Drag to orbit  ·  Scroll to zoom':rig.mode==='Follow'?'← →  Switch individual  ·  Esc to return':rig.glide?'Gliding through the aquarium  ·  Esc to return':'WASD to swim  ·  Drag to look  ·  Q / E to sink or rise';
+    hint.textContent=armed?'Click the water to drop food':rig.mode==='Tank'?'Drag to orbit  ·  Scroll to zoom':rig.mode==='Room'?'Drag to look around':rig.mode==='Follow'?'← →  Switch individual  ·  Esc to return':rig.glide?'Gliding through the aquarium  ·  Esc to return':'WASD to swim  ·  Drag to look  ·  Q / E to sink or rise';
   }
+  function frame(){
+    const label=timeLabel(day.displayHour),status=day.live?'Live · '+label:label;
+    if(clock.textContent!==status)clock.textContent=status;
+    const light=day.state.dark>.64?'Night':'Day';
+    if(root.dataset.lighting!==light)root.dataset.lighting=light;
+    if(panel!=='Time')return;
+    const readout=drawer.querySelector<HTMLOutputElement>('[data-time-readout]')!;
+    if(readout.value!==label)readout.value=label;
+    const slider=drawer.querySelector<HTMLInputElement>('#day-time')!,minute=String(Math.floor(day.displayHour*60));
+    if(document.activeElement!==slider&&slider.value!==minute)slider.value=minute;
+    for(const el of drawer.querySelectorAll<HTMLButtonElement>('[data-light],[data-live],[data-lapse]')){
+      const pressed=el.hasAttribute('data-live')?day.live:el.hasAttribute('data-lapse')?day.lapse:el.dataset.light===day.selection;
+      const value=String(pressed);
+      if(el.getAttribute('aria-pressed')!==value)el.setAttribute('aria-pressed',value);
+      if(el.hasAttribute('data-lapse')){
+        const text=pressed?'End day-lapse':'Day-lapse';if(el.textContent!==text)el.textContent=text;
+      }
+    }
+    drawer.querySelector<HTMLElement>('[data-boost]')!.hidden=!day.boosted;
+  }
+  root.addEventListener('change',ev=>{
+    const target=ev.target;
+    if(target instanceof HTMLInputElement&&target.hasAttribute('data-motion')){
+      rig.reducedMotion=target.checked;document.body.classList.toggle('reduce-motion',target.checked);
+    }
+  });
   root.addEventListener('click',ev=>{
     const el=(ev.target as Element).closest('button');if(!el)return;sound.unlock();
     if(el.hasAttribute('data-close')){close();return;}
     if(el.hasAttribute('data-species')){chosen=Number(el.dataset.species);close();armed=false;rig.followFish(life.groups[chosen][0]);sync();return;}
-    if(el.hasAttribute('data-light')){setLight(el.dataset.light!);renderPanel();sync();return;}
+    if(el.hasAttribute('data-wake')){day.lightsForAnHour();wake.hidden=true;if(panel==='Time')renderPanel();return;}
+    if(el.hasAttribute('data-light')){day.choose(el.dataset.light!);frame();return;}
+    if(el.hasAttribute('data-live')){day.setLive(!day.live);frame();return;}
+    if(el.hasAttribute('data-lapse')){day.dayLapse();frame();return;}
+    if(el.hasAttribute('data-tank-light')){day.tank(el.dataset.tankLight as TankMode);renderPanel();return;}
+    if(el.hasAttribute('data-lamp')){day.lampMode=el.dataset.lamp as LampMode;renderPanel();return;}
     if(el.hasAttribute('data-mute')){sound.level(sound.volume,!sound.muted);renderPanel();sync();return;}
     if(el.hasAttribute('data-step')){rig.next(Number(el.dataset.step));sync();return;}
     if(el.hasAttribute('data-glide')){rig.setGlide(!rig.glide);sync();return;}
     const a=el.dataset.action;if(!a)return;
-    if(['Species','Light','Sound','info'].includes(a)){armed=false;if(a===panel)close();else{panel=a;renderPanel();drawer.querySelector<HTMLButtonElement>('[data-close]')?.focus({preventScroll:true});}sync();return;}
-    close();if(a==='Feed'){armed=!armed;}else{armed=false;if(a==='Tank')rig.tank();if(a==='Follow')rig.followFish(life.groups[chosen][0]);if(a==='Swim in')rig.swim();}
+    if(['Species','Time','Sound','info'].includes(a)){armed=false;if(a===panel)close();else{panel=a;renderPanel();drawer.querySelector<HTMLButtonElement>('[data-close]')?.focus({preventScroll:true});}sync();return;}
+    close();if(a==='Feed'){armed=!armed;}else{armed=false;if(a==='Tank')rig.tank();if(a==='Room')rig.room();if(a==='Follow')rig.followFish(life.groups[chosen][0]);if(a==='Swim in')rig.swim();}
     sync();
   });
-  sync();return {sync,armed:()=>armed,disarm:()=>{armed=false;},dismiss:close,escape:()=>{if(close())return true;if(armed){armed=false;return true;}return false;},thumbs:(t:string[])=>{thumbs=t;if(panel==='Species')renderPanel();},fps:(next:number)=>{if(next===fps)return;fps=next;if(panel==='info'&&fpsOutput)fpsOutput.textContent=next+' fps';}};
+  sync();return {sync,frame,offerLights:()=>{wake.hidden=false;setTimeout(()=>{wake.hidden=true;},5300);},armed:()=>armed,disarm:()=>{armed=false;},dismiss:close,escape:()=>{if(close())return true;if(armed){armed=false;return true;}return false;},thumbs:(t:string[])=>{thumbs=t;if(panel==='Species')renderPanel();},fps:(next:number)=>{if(next===fps)return;fps=next;if(panel==='info'&&fpsOutput)fpsOutput.textContent=next+' fps';}};
 }
