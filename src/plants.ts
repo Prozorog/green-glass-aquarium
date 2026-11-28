@@ -1,8 +1,9 @@
 import * as T from 'three';
-import {Anchor,Batch,Hardscape,LeafKind,MeshData,PlantSet,TAU,clamp,floorY,mix,noise,packBatch,random,thinStem,vec} from './shared';
-import {plantedSupport} from './support';
+import {Anchor,Batch,Hardscape,LeafKind,MeshData,PlantAudit,PlantSet,TAU,clamp,floorY,mix,noise,packBatch,random,thinStem,vec} from './shared';
+import {isGroundCover,isRosette,leafAxis,leafWidth} from './leaf-shape';
+import {overlap,plantChecks,plantKinds} from './plant-audit';
 
-export const leafKinds:LeafKind[]=['stem','feather','sword','crypt','fern','moss','carpet'];
+export const leafKinds=plantKinds;
 export function leafPaint(kind:LeafKind){
   const w=128,h=256,canvas=new OffscreenCanvas(w*2,h*2),ctx=canvas.getContext('2d')!;ctx.scale(2,2);
   // A bitmap's first scanline is v=0. Paint from the petiole to the tip.
@@ -12,9 +13,9 @@ export function leafPaint(kind:LeafKind){
   if(kind==='feather'){
     ctx.strokeStyle='#adba91';ctx.lineWidth=2.3;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(64,254);ctx.quadraticCurveTo(62,93,66,4);ctx.stroke();
     for(let j=0;j<15;j++)for(const side of [-1,1]){
-      const t=j/15,y=240-t*220+(side+1)*2,reach=(13+40*Math.sin((t*.91+.07)*Math.PI))*(1.-.49*t);
-      ctx.strokeStyle=j>10?'#e8eed2':'#c3d8ad';ctx.lineWidth=5.1-1.6*t;ctx.beginPath();ctx.moveTo(64,y);
-      ctx.quadraticCurveTo(64+side*reach*.54,y-4,64+side*reach,y-14-reach*.42);ctx.stroke();
+      const t=j/15,y=240-t*219+(side+1)*2+1.4*Math.sin(j*2.3),reach=(11+40*Math.sin((t*.95+.05)*Math.PI))*(1.-.49*t)*(.87+.13*Math.sin(j*4.9+side));
+      ctx.strokeStyle=j>10?'#e8eed2':'#c3d8ad';ctx.lineWidth=4.8-1.6*t;ctx.beginPath();ctx.moveTo(64,y);
+      ctx.quadraticCurveTo(64+side*reach*.67,y-1.8,64+side*reach,y-10-reach*.23);ctx.stroke();
     }
   }else if(kind==='moss'){
     ctx.lineCap='round';ctx.strokeStyle='#b6c4a3';ctx.lineWidth=2.3;ctx.beginPath();ctx.moveTo(63,255);ctx.quadraticCurveTo(67,112,62,3);ctx.stroke();
@@ -30,14 +31,10 @@ export function leafPaint(kind:LeafKind){
       }
     }
   }else{
-    const width=(t:number)=>{
-      if(kind==='carpet')return Math.pow(Math.max(0,Math.sin(Math.PI*t)),.58)*57*(1.17-.31*t);
-      if(kind==='crypt')return Math.pow(Math.max(0,Math.sin(Math.PI*t)),.75)*52*(1+.095*Math.sin(t*43));
-      return Math.pow(Math.max(0,Math.sin(Math.PI*t)),kind==='fern'?.76:.80)*54*(.82+.31*t);
-    };
+    const width=(t:number)=>leafWidth(kind,t)*128;
     ctx.beginPath();
     for(const side of [-1,1])for(let k=0;k<=42;k++){
-      const t=side<0?k/42:1-k/42,x=64+side*width(t)+Math.sin(t*5)*3,y=253-t*250;
+      const t=side<0?k/42:1-k/42,x=leafAxis(t)*128+side*width(t),y=256-t*255;
       if(side<0&&k===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
     }
     ctx.closePath();ctx.fill();ctx.save();ctx.clip();
@@ -56,7 +53,7 @@ export function leafPaint(kind:LeafKind){
     const img=ctx.getImageData(0,0,canvas.width,canvas.height),pixels=img.data;
     for(let j=0;j<canvas.height;j++)for(let i=0;i<canvas.width;i++){
       const k=(j*canvas.width+i)*4;if(!pixels[k+3])continue;
-      const t=j/canvas.height,u=i/canvas.width,axis=.501+.019*Math.sin(t*5);
+      const t=j/canvas.height,u=i/canvas.width,axis=leafAxis(t);
       const d=Math.abs(u-axis),slope=j*.037+d*8.7+Math.sin(t*8)*.28;
       const lateral=Math.max(0,1-Math.abs(slope%1-.55)*14)*Math.min(1,d*12);
       const aged=noise(i*.024+5,j*.015)*.08+noise(i*.18,j*.13)*.045;
@@ -70,66 +67,126 @@ export function leafPaint(kind:LeafKind){
 
 export function plantLayout(hard:Hardscape):PlantSet{
   const r=random(99117),stalks=new MeshData(),mat=new T.Matrix4(),q=new T.Quaternion(),e=new T.Euler();
-  const raws=Object.fromEntries(leafKinds.map(k=>[k,{m:[] as number[],c:[] as number[]}])) as Record<LeafKind,{m:number[];c:number[]}>;
+  const checks=plantChecks(hard),scale=vec();
+  const raws={} as Record<LeafKind,{m:number[];c:number[];ages:number[];bases:T.Vector3[]}>;
+  for(const kind of leafKinds)raws[kind]={m:[],c:[],ages:[],bases:[]};
   const volumes:PlantSet['volumes']=[];
-  const place=(kind:LeafKind,p:T.Vector3,yaw:number,lean:number,roll:number,w:number,h:number,c:T.Color,ao:number)=>{
-    q.setFromEuler(e.set(lean,yaw,roll,'YXZ'));mat.compose(p,q,vec(w,h,w));
-    const b=raws[kind];b.m.push(...mat.elements);b.c.push(c.r*ao,c.g*ao,c.b*ao);
-  };
+  const audit:PlantAudit={hardscapeIntersections:0,paneCrossings:0,detachedLeaves:0,unrootedStems:0,rosetteOverlap:0,rosetteLeaves:0,rosetteOverlapPct:0,leaves:0,rejected:0,offenders:{}};
+  const broad:ReturnType<typeof checks.blade>[]=[];
+  const crowns:{kind:LeafKind;first:number;leaves:typeof broad}[]=[];
+  function place(kind:LeafKind,node:T.Vector3,yaw:number,lean:number,roll:number,w:number,h:number,c:T.Color,ao:number,age=0,crown?:typeof broad){
+    q.setFromEuler(e.set(lean,yaw,roll,'YXZ'));
+    mat.compose(node,q,scale.set(w,h,isGroundCover(kind)?w:h));
+    for(let i=0;i<16;i++)mat.elements[i]=Math.fround(mat.elements[i]);
+    let faults=checks.inspect(kind,mat,node);
+    let plate:ReturnType<typeof checks.blade>|undefined;
+    if(!faults&&crown){
+      plate=checks.blade(kind,mat);
+      if(crown.some(other=>overlap(plate!,other))||broad.some(other=>overlap(plate!,other,.44)))faults|=8;
+    }
+    if(faults){audit.rejected++;return false;}
+    if(crown&&plate){crown.push(plate);broad.push(plate);}
+    const b=raws[kind];b.m.push(...mat.elements);b.c.push(c.r*ao,c.g*ao,c.b*ao);b.ages.push(age);b.bases.push(node);
+    return true;
+  }
   const shade=(low:number,high:number,t:number)=>new T.Color(low).lerp(new T.Color(high),t);
-  const stemGreen=new T.Color(0x57773a);
-  // Stems form stands with different heights and leaning, rather than a row across the rear pane.
-  for(const [cx,cz,n,sx,sz,baseHeight] of [[-36,-9,33,8,8,35],[-23,-16.5,18,8,3,26],[-7,-17,11,7,3,15],[34,-10,37,9,8,36],[19,-17,20,7,3,25],[5,-18.5,9,6,2,14]]){
-    volumes.push([cx,cz,sx,sz,baseHeight+7]);
-    for(let s=0;s<n;s++){
-      const a=r()*TAU,rr=Math.sqrt(r()),x=clamp(cx+Math.cos(a)*rr*sx,-42.5,42.5),z=clamp(cz+Math.sin(a)*rr*sz,-20.2,18);
-    const y=floorY(x,z)-.35,h=Math.min(41.55-y,baseHeight*(.68+.41*r())*(1-.12*rr));
-      const feather=(cx>12?s%5!==1:s%5===1),phase=r()*TAU,leanX=(r()-.49)*6.8,leanZ=(r()-.45)*4.6;
-      const family=feather?'feather':'stem',gene=.86+r()*.29,ageShade=.86+r()*.29;
-      function shoot(base:T.Vector3,length:number,bendX:number,bendZ:number,juvenile:boolean){
-        let prev=base,up=0,level=0;
+  const stemGreen=new T.Color(0x557241),rhizome=new T.Color(0x4c5537);
+  const clusters=[
+    [-37,-12,12,32],[-36,-6,11,34],[-29,-14,11,32],[-24,-17,9,27],[-19,-15,10,25],
+    [-11,-17,8,18],[-4,-17,6,14],[6,-17.5,7,14],[16,-16,9,23],[23,-17,11,28],
+    [32,-15,11,34],[38,-10,14,34],[38,-5,10,31]
+  ];
+  for(const [cx,cz,count,height] of clusters){
+    volumes.push([cx,cz,3.8,3.35,height+7]);
+    const planted:T.Vector3[]=[];
+    for(let s=0;s<count;s++){
+      const a=r()*TAU,rr=.24+Math.sqrt(r())*2.75,x=cx+Math.cos(a)*rr,z=cz+Math.sin(a)*rr*.83;
+      if(Math.abs(x)>43.7||Math.abs(z)>20.7)continue;
+      const y=floorY(x,z),hardTop=checks.support(x,z,y+9,9);
+      if(hardTop!==undefined&&hardTop>y+.23)continue;
+      const root=vec(x,y-.26,z);
+      if(planted.some(other=>other.distanceToSquared(root)<.24**2))continue;
+      planted.push(root);
+      const h=Math.min(41.66-y,Math.min(height,(41.32-y)/1.10)*mix(.75,1.25,r()));
+      const feather=cx>8?r()<.76:r()<.24,phase=r()*TAU;
+      const fall=mix(1.52,4.8,r()),leanX=Math.cos(a)*fall+(r()-.5)*1.5,leanZ=Math.sin(a)*fall+(r()-.5)*1.5;
+      const family=feather?'feather':'stem',gene=mix(.74,1.22,r()),ageShade=mix(.87,1.14,r());
+      function shoot(base:T.Vector3,length:number,bendX:number,bendZ:number,parent:T.Vector3|null){
+        const rooted=parent?base.distanceToSquared(parent)<.04:base.y<floorY(base.x,base.z)-.04;
+        if(!rooted){audit.unrootedStems++;return;}
+        const nodes:T.Vector3[]=[];
+        let prev=base,up=0,angle=phase+r()*TAU;
         while(up<=length){
-          const t=up/length,loc=vec(base.x+bendX*t*t+Math.sin(phase+t*4.7)*t*.68,base.y+up,base.z+bendZ*t*t);
-          if(level)thinStem(stalks,prev,loc,(juvenile?.037:.056)*(1.-t*.62),stemGreen);prev=loc;
-          const whorl=feather?8+Math.floor(r()*5):3+Math.floor(r()*2);
+          const t=up/length,young=T.MathUtils.smoothstep(t,.63,1);
+          const loc=vec(base.x+bendX*t*t+Math.sin(phase+t*4.7)*t*.84,base.y+up,base.z+bendZ*t*t+.64*t*Math.sin(phase+3.4*t));
+          if(nodes.length)thinStem(stalks,prev,loc,(parent?.033:.057)*(1.-t*.61),stemGreen);
+          prev=loc;nodes.push(loc);
+          const whorl=feather?6+Math.floor(r()*6):3+Math.floor(r()*2);
+          angle+=mix(1.26,3.71,r());
           for(let k=0;k<whorl;k++){
-            if(t<.43&&r()<(1-t)*.25)continue;
-            const angle=phase+level*2.399+TAU*(k+.22*r())/whorl;
-            const len=(feather?1.63:1.37)*gene*(.88+r()*.26)*(1.-.39*smoothCrown(t))*(juvenile?.81:1.);
-            const c=shade(feather?0x34612a:0x376533,feather?0xb3db67:0x9cdb54,Math.min(1.,.10+.82*t+.12*r()));
-            c.offsetHSL((r()-.5)*.029,(r()-.5)*.13,(r()-.5)*.026);
-            place(family,loc,angle,(feather?1.20:1.02)-.48*t+(r()-.5)*.26,(r()-.5)*.36,len*(feather?.73:.185),len,c,ageShade*(.42+.54*t+.095*r()));
+            if(t<.41&&r()<(1-t)*.29)continue;
+            const bearing=angle+TAU*(k+(r()-.5)*.61)/whorl;
+            const len=(feather?1.75:1.53)*gene*mix(.72,1.30,r())*(1-.37*young)*(parent?.83:1);
+            const c=shade(feather?0x35642a:0x35642b,feather?0xb6da68:0x9cda53,Math.min(1,.12+.83*t+.13*r()));
+            c.offsetHSL((r()-.5)*.032,(r()-.5)*.105,(r()-.5)*.034);
+            const wear=t<.57&&r()<.46?mix(.52,1,r()):0;
+            for(let trial=0;trial<4;trial++){
+              const l=len*(1-trial*.13),incline=(feather?1.22:1.04)-.31*t+(r()-.5)*(feather?1.00:.58)-trial*.09;
+              if(place(family,loc,bearing+trial*.47,incline,(r()-.5)*.49,l*(feather?.78:.19),l,c,ageShade*(.46+.54*t+.105*r()),wear))break;
+            }
           }
-          up+=(feather?1.02:.81)*(.83+r()*.28)*(1.-.25*smoothCrown(t));level++;
+          up+=(feather?1.29:.96)*mix(.52,1.53,r())*(1.-.30*young);
+        }
+        if(!parent&&nodes.length>11&&r()<.61){
+          const node=nodes[Math.floor((nodes.length-1)*mix(.37,.66,r()))],bearing=phase+mix(-1.9,1.9,r());
+          shoot(node,Math.min(10.4,(base.y+length-node.y)*.76),Math.cos(bearing)*2.55,Math.sin(bearing)*2.55,node);
         }
       }
-      function smoothCrown(t:number){return Math.max(0,(t-.61)/.39);}
-      shoot(vec(x,y,z),h,leanX,leanZ,false);
-      if(s%3!==0){const split=.42+.24*r();shoot(vec(x+leanX*split*split,y+h*split,z+leanZ*split*split),Math.min(10.,h*(1-split)*.89),Math.cos(phase)*2.4,Math.sin(phase)*2.4,true);}
+      shoot(root,h,leanX,leanZ,null);
     }
   }
+
   function rosette(kind:'sword'|'crypt'|'fern',x:number,y:number,z:number,height:number,count:number){
-    const ph=r()*TAU;
+    const crown=vec(x,y,z),arr:typeof broad=[],ph=r()*TAU;
+    crowns.push({kind,first:raws[kind].bases.length,leaves:arr});
     for(let i=0;i<count;i++){
-      const radial=(i+.5)/count,angle=ph+i*2.39996+(r()-.5)*.51;
-      const wide=kind==='sword'?mix(.15,.22,r()):kind==='fern'?mix(.12,.21,r()):mix(.13,.22,r());
-      const lng=kind==='sword'?clamp(height*mix(.69,1.15,r()),12,30):height*mix(.68,1.14,r())*(1-.15*radial);
-      const c=kind==='sword'?shade(0x365f29,0xacca58,r()*.93):kind==='fern'?shade(0x244524,0x567c32,r()):shade(smallBronze(x)?0x423d26:0x254126,smallBronze(x)?0x7d7942:0x536d37,r());
-      place(kind,vec(x+Math.sin(angle)*radial*.55,y,z+Math.cos(angle)*radial*.55),angle,.07+radial*(kind==='sword'?.78:1.18)+(r()-.5)*.19,(r()-.5)*.24,lng*wide,lng,c,.68+.31*r());
+      const radial=(i+.5)/count,azimuth=ph+i*2.39996;
+      const width=kind==='sword'?mix(.15,.23,r()):mix(.13,.25,r());
+      const length=kind==='sword'?clamp(height*mix(.68,1.16,r())*(.75+.26*radial),12,30):height*mix(.68,1.16,r());
+      const bronze=kind==='crypt'&&x>2&&x<24;
+      const young=1-radial;
+      const c=kind==='sword'?shade(0x3a6428,0xb8cd63,young*.64+.26*r()):kind==='fern'?shade(0x254a22,0x668c3a,young*.61+.2*r()):
+        shade(bronze?0x4b4029:0x2d4b27,bronze?0x91814c:0x688343,young*.68+.21*r());
+      const wear=radial>.48&&r()<.59?mix(.50,1,r()):0;
+      for(let trial=0;trial<16;trial++){
+        const angle=azimuth+(r()-.5)*.46+trial*.60;
+        const lean=.13+radial*(kind==='sword'?.87:1.12)+(r()-.5)*.19;
+        const l=length*(1-.022*trial);
+        if(place(kind,crown,angle,lean,(r()-.5)*.36,l*width,l,c,.77+.27*r(),wear,arr))break;
+      }
     }
   }
-  function smallBronze(x:number){return x>2&&x<24;}
-  for(const [x,z,h] of [[-40,-12,29],[-33,-17,32],[-26,-14,26],[-19,-18,24],[-10,-18,16],[9,-17,17],[22,-18,26],[33,-17,31],[40,-12,29]]){
-    rosette('sword',x,floorY(x,z),z,h,15);volumes.push([x,z,4,4,h+6]);
+  const swords=[[-40,-12,28],[-33,-17,30],[-26,-14,26],[-19,-18,23],[-10,-18,16],[9,-17,17],[22,-18,24],[33,-17,29],[40,-12,28]];
+  for(const [x,z,h] of swords){
+    rosette('sword',x,floorY(x,z)-.03,z,h,13);volumes.push([x,z,4,4,h+6]);
   }
-  for(let i=0;i<34;i++){
-    const side=r()>.5?1:-1,x=side*mix(15,41,r()),z=mix(-7,13,r());
-    rosette('crypt',x,floorY(x,z)-.25,z,6+r()*6,11+Math.floor(r()*6));
+  const crypts:T.Vector3[]=[];
+  for(let i=0;i<75&&crypts.length<28;i++){
+    const x=(r()>.5?1:-1)*mix(14.5,41,r()),z=mix(-7.6,13.1,r()),y=floorY(x,z),p=vec(x,y,z);
+    if(crypts.some(other=>other.distanceToSquared(p)<3.8**2)||checks.support(x,z,y+13,12.72)!==undefined)continue;
+    crypts.push(p);rosette('crypt',x,y-.04,z,mix(6.0,10.5,r()),9+Math.floor(r()*5));
   }
-  for(const [x,y,z,h] of [[-25,15,0,11],[-27,14,2,9],[-17,12,3,8],[18,13,-3,12],[22,16,-4,10],[30,18,0,9],[-34,10,4,8]]){
-    rosette('fern',x,y,z,h,12);
+  const fernSites=[[-25,0,11],[-27,2,9],[-16,3,8],[18,-3,12],[22,-4,10],[29,-7,10],[-34,4,8]];
+  for(const [x,z,h] of fernSites){
+    const y=checks.support(x,z,38,32,true);if(y===undefined)continue;
+    const crown=vec(x,y+.11,z);
+    for(const sign of [-1,1]){
+      const xx=x+sign*1.1,yy=checks.support(xx,z,y+2.5,5,true);
+      if(yy!==undefined)thinStem(stalks,crown,vec(xx,yy+.05,z),.16,rhizome);
+    }
+    rosette('fern',x,crown.y,z,h,10);
   }
-  const moss:Anchor[]=[...hard.anchors],support=plantedSupport(hard);
+  const moss:Anchor[]=[...hard.anchors];
   for(let i=0;i<175;i++){
     const x=mix(-42,42,r()),z=mix(-9,13,r()),gap=Math.exp(-((x+2)**2/68+(z-9)**2/18));
     if(r()<gap*.9 || noise(x*.09+45,z*.15)<.29)continue;
@@ -142,11 +199,14 @@ export function plantLayout(hard:Hardscape):PlantSet{
       const angle=r()*TAU,rr=Math.sqrt(r()),rough=.75+.38*noise(x+Math.cos(angle)*3,z+Math.sin(angle)*3);
       let dx=Math.cos(angle)*rr*rad*rough,dz=Math.sin(angle)*rr*rad*.85*rough;
       if(a.tag==='rock'){const across=dz*.24+Math.sin(dx*1.6)*.19;dz=dx*Math.sin(seam)+across*Math.cos(seam);dx=dx*Math.cos(seam)-across*Math.sin(seam);}
-      const under=a.tag==='moss'?floorY(x+dx,z+dz):support(x+dx,z+dz,y+rad*.62+.5,rad*1.7+.8);
+      const under=a.tag==='moss'?floorY(x+dx,z+dz):checks.support(x+dx,z+dz,y+rad*.62+.5,rad*1.7+.8);
       if(under===undefined)continue;
-      const dome=Math.sqrt(1-rr*rr),py=under-.015;
+      const dome=Math.sqrt(1-rr*rr),py=under+.047;
       const h=mix(.60,1.72,r())*(.59+.62*dome), col=shade(0x456323,0xa7c65a,clamp(.2+dome*.36+(noise(x*.35+dx*.2,z*.28)+r())*.25,0,1));
-      place('moss',vec(x+dx,py,z+dz),angle+mix(-1,1,r()),.10+rr*(a.tag==='wood'?1.32:.81)+r()*.40,r()*.6-.3,h*mix(.51,.79,r()),h,col,.41+.47*dome+.23*r());
+      const node=vec(x+dx,py,z+dz),turn=angle+mix(-1,1,r()),lean=.10+rr*(a.tag==='wood'?1.15:.78)+r()*.38,roll=r()*.56-.28,w=h*mix(.51,.79,r());
+      for(let trial=0;trial<2;trial++){
+        if(place('moss',node,turn+trial*1.98,lean/(1+trial),roll,w,h,col,.41+.47*dome+.23*r()))break;
+      }
     }
   }
   // Each runner carries opposite pairs of coin-shaped leaves on short petioles.
@@ -154,15 +214,36 @@ export function plantLayout(hard:Hardscape):PlantSet{
     const x=mix(-44,44,r()),z=mix(-6,21.7,r()),patch=noise(x*.16+27,z*.18)+noise(x*.38,z*.34)*.23;
     if(patch<.39+(Math.max(0,z)/22)*.17 || r()<.06)continue;
     const h=mix(.70,1.33,r()),c=shade(0x6a963a,0xa3cc5e,clamp(patch*.50+r()*.53,0,1));
-    place('carpet',vec(x,floorY(x,z)+.07,z),r()*TAU,(r()-.5)*.22,(r()-.5)*.18,h,h,c,.65+.33*r());
+    place('carpet',vec(x,floorY(x,z)+.055,z),r()*TAU,(r()-.5)*.22,(r()-.5)*.18,h,h,c,.65+.33*r(),r()<.14?mix(.48,.86,r()):0);
   }
   const gm:number[]=[],gc:number[]=[];
   for(let i=0;i<10900;i++){
     let x=mix(-44.32,44.32,r()),z=mix(-21.8,21.8,r()),y=floorY(x,z);
-    if(i<3600){z=21.91+(r()-.42)*.13;y=r()*floorY(x,z);}else if(i<4900){x=(i%2?1:-1)*44.42;y=r()*floorY(x,z);}
+    if(i<3100){z=21.90+(r()-.42)*.10;y=r()*floorY(x,z);}else if(i<4400){x=(i%2?1:-1)*44.42;y=r()*floorY(x,z);}
+    else if(i<5400){z=-21.90+(r()-.52)*.10;y=r()*floorY(x,z);}
     const len=mix(.105,.197,r());q.setFromEuler(e.set(r()*2,r()*4,r()*2));mat.compose(vec(x,y,z),q,vec(len,len*mix(.64,.99,r()),len*mix(.71,1.01,r())));
     gm.push(...mat.elements);const c=shade(0x1c1b19,0x37332d,r());gc.push(c.r,c.g,c.b);
   }
-  const batches={} as Record<LeafKind,Batch>;for(const k of leafKinds)batches[k]=packBatch(raws[k].m,raws[k].c);
-  return {batches,stalks:stalks.pack(),grains:packBatch(gm,gc),volumes};
+  const batches={} as Record<LeafKind,Batch>,offenders=new Map<LeafKind,Set<number>>();
+  function flag(kind:LeafKind,index:number){if(!offenders.has(kind))offenders.set(kind,new Set());offenders.get(kind)!.add(index);}
+  for(const kind of leafKinds){
+    const b=raws[kind],batch=packBatch(b.m,b.c);batches[kind]=batch;batch.age=new Float32Array(b.ages);
+    const count=kind==='moss'?3:kind==='carpet'?6:1;
+    for(let i=0;i<b.bases.length;i++){
+      mat.fromArray(batch.matrices,i*16);const faults=checks.inspect(kind,mat,b.bases[i],false);
+      if(faults&1)audit.hardscapeIntersections+=count;
+      if(faults&2)audit.paneCrossings+=count;
+      if(faults&4)audit.detachedLeaves+=count;
+      if(faults)flag(kind,i);audit.leaves+=count;
+    }
+  }
+  for(const {kind,first,leaves} of crowns){
+    const crossed=new Set<number>();audit.rosetteLeaves+=leaves.length;
+    for(let i=0;i<leaves.length;i++)for(let j=0;j<i;j++)if(overlap(leaves[i],leaves[j])){crossed.add(i);crossed.add(j);}
+    for(const i of crossed)flag(kind,first+i);
+    audit.rosetteOverlap+=crossed.size;
+  }
+  audit.rosetteOverlapPct=audit.rosetteLeaves?100*audit.rosetteOverlap/audit.rosetteLeaves:0;
+  for(const [kind,indices] of offenders)audit.offenders[kind]=[...indices];
+  return {batches,stalks:stalks.pack(),grains:packBatch(gm,gc),volumes,audit};
 }

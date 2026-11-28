@@ -28,7 +28,7 @@ async function run(){
   const {renderer,gpu,lite}=createRenderer(canvas);const scene=new T.Scene();scene.background=new T.Color(0x86867d);
   const environment=studioEnvironment(renderer,scene),camera=new T.PerspectiveCamera(24,innerWidth/innerHeight,.095,1600);
   const lights=lighting(scene,lite),house=housing(scene);
-  const [data,skins]=await assets,scape=addScape(scene,data,lite),life=new AquariumLife(scene,data,scape,skins,lite),rig=new Cameras(camera,life,capture);
+  const [data,skins]=await assets,scape=addScape(scene,data,lite,query.get('debug')==='plants'),life=new AquariumLife(scene,data,scape,skins,lite),rig=new Cameras(camera,life,capture);
   const shadows=lite?undefined:motionShadows(renderer,lights.led,[...scape.moving,...life.batches.flatMap(({low,high})=>[low.mesh,high.mesh])]);
   const pipeline=optics(renderer,scene,house,lite,shadows);
   const sound=new WaterSound(),fx=effects(scene,life,sound);
@@ -63,6 +63,7 @@ async function run(){
     ready:true,gpu,lite,firstFrameMs:0,
     setTime,advance:(dt:number)=>setTime(life.time+dt),resume:()=>{fixed=false;last=performance.now();},freeze:()=>{fixed=true;},
     orbit:(yaw:number,pitch:number,zoom?:number)=>{rig.orbit(yaw,pitch,zoom);ui.sync();draw();},
+    plantAudit:()=>structuredClone(data.plants.audit),
     ...(capture?{nonFinitePixels:pipeline.nonFinitePixels,waterProof:()=>{reset();waterSwitch.value=1;chooseLight('Day',true);rig.photo('school-inside');setTime(4);return pipeline.waterProof();}}:{}),
     tankBox:()=>rig.tankBox(canvas.width,canvas.height),
     photo:(name:string)=>{waterSwitch.value=name==='water-off'?0:1;if(name==='water-on'||name==='water-off')name='school-inside';if(name==='night')chooseLight('Night',true);else chooseLight('Day',true);rig.photo(name);if(name==='feed-frenzy')fx.feed(4,6);ui.sync();draw();},
