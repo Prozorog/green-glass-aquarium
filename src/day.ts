@@ -5,8 +5,6 @@ import type {RoomLight} from './room-materials';
 export const presets={Morning:8.5,Day:13,Golden:18.5,Night:23} as const;
 export const tankModes=['Schedule','On','Moon','Off'] as const;
 export type TankMode=typeof tankModes[number];
-export const lampModes=['Auto','On','Off'] as const;
-export type LampMode=typeof lampModes[number];
 
 const ring=(hour:number)=>(hour%24+24)%24;
 const ease=(t:number)=>t*t*(3-2*t);
@@ -40,8 +38,6 @@ interface DayState extends RoomLight {
 export class ApartmentDay {
   selection='Live';
   tankMode:TankMode='Schedule';
-  lampMode:LampMode='Auto';
-  lampLevel=.74;
   liveHour=0;
   date=new Date();
   sunrise=6;sunset=18;
@@ -63,10 +59,9 @@ export class ApartmentDay {
   private tankMoon=0;
   private wake=1;
   private pearling=0;
-  private lampPower=0;
   private returningToSchedule=false;
   private wasBoosted=false;
-  readonly state:DayState={hour:13,dark:0,warm:0,twilight:0,rain:0,clouds:0,sun:0,ray:vec(.8,-.19,.56).normalize(),lamp:0,tank:1,moon:0,awake:1,pearls:0};
+  readonly state:DayState={hour:13,dark:0,warm:0,twilight:0,rain:0,clouds:0,sun:0,ray:vec(.8,-.19,.56).normalize(),tank:1,moon:0,awake:1,pearls:0};
 
   constructor(capture:boolean){
     this.readClock();
@@ -189,8 +184,6 @@ export class ApartmentDay {
     this.wake=s.awake=snap||followsTimeline?targetWake:T.MathUtils.damp(this.wake,targetWake,rate,tankTime);
     this.pearling=s.pearls=snap||followsTimeline?targetPearls:T.MathUtils.damp(this.pearling,targetPearls,rate,tankTime);
     if(this.returningToSchedule&&(snap||Math.abs(targetWake-this.wake)<.013&&Math.abs(targetPearls-this.pearling)<.013&&Math.abs(targetOn-this.tankOn)<.013))this.returningToSchedule=false;
-    const lamp=(this.lampMode==='Off'?0:this.lampMode==='On'?1:ramp(dark,.38,.89))*this.lampLevel;
-    this.lampPower=s.lamp=snap?lamp:T.MathUtils.damp(this.lampPower,lamp,2.,dt);
     return s;
   }
 }

@@ -71,7 +71,7 @@ export function bindTank(canvas:HTMLCanvasElement,rig:Cameras,life:AquariumLife,
       if(score<1&&score<bestScore){bestScore=score;best=a;}
     }
     if(best){rig.followFish(best);ui.sync();return;}
-    if(rig.mode==='Tank'){
+    if(rig.orbiting){
       const tap=ray.ray.intersectBox(glass,point);
       if(tap&&(Math.abs(tap.x)>45||Math.abs(tap.z)>22.5))fx.tap(tap);
     }

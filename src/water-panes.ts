@@ -1,7 +1,6 @@
 import * as T from 'three';
 import {tankMirror} from './water-mirrors';
-import {roomReflectionGLSL} from './room-light';
-import {glslVec3,roomBounds} from './apartment-plan';
+import {glslNumber,table,wallZ} from './corner';
 
 const definitions=[
   ['Left',new T.Vector3(-1,0,0),new T.Vector3(-44.44,22,0)],
@@ -35,7 +34,6 @@ export function paneMirrors(renderer:T.WebGLRenderer,scene:T.Scene,size:number,h
 }
 
 export const paneGLSL=`
-${roomReflectionGLSL}
 uniform sampler2D paneLeft,paneRight,paneBack,paneFront;
 uniform mat4 matLeft,matRight,matBack,matFront,worldClip;
 #ifdef MIRROR_HISTORY
@@ -61,20 +59,16 @@ vec3 reflectedPane(vec3 p,vec3 n,vec2 offset){
   return projected(paneFront,matFront,p,offset);
   #endif
 }
+// Seen from inside, the corner beyond a pane: the lit wall behind, the table below and the dim room in front.
 vec3 roomThroughGlass(vec3 p,vec3 r,vec3 n){
   vec3 air=refract(r,-n,1.333);
   if(dot(air,air)<.1)return vec3(.11,.12,.105);
-  vec3 b=mix(${glslVec3(roomBounds.min)},${glslVec3(roomBounds.max)},step(vec3(0.),air));
-  vec3 farT=(b-p)/(sign(air+vec3(.00001))*max(abs(air),vec3(.0001)));
-  float t=min(farT.x,min(farT.y,farT.z));vec3 end=p+t*air;
-  float soft=.81+.19*clamp((end.y+45.)/166.,0.,1.);
-  vec3 room=vec3(.155,.151,.132)*soft;
-  if(air.y<0.){
-    float oak=1.-smoothstep(-12.,34.,farT.y-min(farT.x,farT.z));
-    vec3 floorColor=vec3(.151,.142,.113)*(.97+.03*sin(end.x*.08+sin(end.z*.055)));
-    room=mix(room,floorColor,oak*smoothstep(.16,.72,-air.y));
-  }
-  return mix(mix(room,room*vec3(.085,.13,.24),night),roomEnvironment(air),.44);
+  vec3 room=roomEnvironment(air);
+  if(air.z<-.02){
+    vec3 end=p+air*((${glslNumber(wallZ)}-p.z)/air.z);
+    room*=end.y<${glslNumber(table.top)}?.36:1.3;
+  }else if(air.y<-.04)room*=mix(.8,.42,smoothstep(-.04,-.4,air.y));
+  return room;
 }
 vec3 paneAt(vec3 src,vec2 uv,vec3 r,float hit,float depth,bool entering){
   if(hit<.001||hit>=depth-.012)return src;

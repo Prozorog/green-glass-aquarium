@@ -2,8 +2,8 @@ import * as T from 'three';
 import {AquariumLife,Creature} from './life';
 import {species} from './animals/catalog';
 import {clamp,floorY,mix,vec} from './shared';
-import {bay,roomBounds,roomEye,roomFurniture,roomFov,roomLook} from './apartment-plan';
-export type View='Tank'|'Room'|'Follow'|'Swim in';
+import {cameraSolids} from './corner';
+export type View='Tank'|'Wide'|'Follow'|'Swim in';
 const tour=new T.CatmullRomCurve3([vec(-4,22,15),vec(-15,18,12),vec(-12,10.9,15),vec(0,10.6,15),vec(12,14.5,14),vec(17,22,8),vec(7,27,3),vec(-5,24,4)],true,'centripetal');
 const sweepInside=[
   [vec(-33,19,11),vec(-39,23,-5)], [vec(-17,16.2,11),vec(-26,15,1)],
@@ -14,50 +14,73 @@ const sweepInside=[
 const v=vec(),to=vec(),focus=vec(),test=vec(),target=vec(),side=vec(),front=vec(),move=vec(),delta=vec();
 const candidate=vec(),chosen=vec(),head=vec();
 const sides=[1,-1],fishLift=[.15,.45],shrimpLift=[.18,.52,.86];
-const minPitch=T.MathUtils.degToRad(-6),maxPitch=T.MathUtils.degToRad(80),baseFov=10.4;
-const halfLens=Math.tan(T.MathUtils.degToRad(baseFov*.5));
-const fittedBox=new T.Box3(vec(-46.5,-71,-24),vec(46.5,52.4,24));
+const minPitch=T.MathUtils.degToRad(-5),maxPitch=T.MathUtils.degToRad(65),yawLimit=T.MathUtils.degToRad(70),baseFov=10.4;
+const halfLens=Math.tan(T.MathUtils.degToRad(baseFov*.5)),wideLens=Math.tan(T.MathUtils.degToRad(13.6));
+export const wideZoom=2;
+const wideYaw=T.MathUtils.degToRad(-3),widePitch=T.MathUtils.degToRad(4.5);
 const ray=new T.Ray();
 function direction(yaw:number,pitch:number,out:T.Vector3){
   const horizontal=Math.cos(pitch);return out.set(Math.sin(yaw)*horizontal,Math.sin(pitch),Math.cos(yaw)*horizontal);
 }
+// The camera stays outside the tank, the table, the pendant and the emersed root and tree.
 function orbitLimit(pivot:T.Vector3,dir:T.Vector3,wanted:number){
-  ray.set(pivot,dir);const near=ray.intersectBox(fittedBox,test)?.distanceTo(pivot)??0;
-  let far=ray.intersectBox(roomBounds,test)?.distanceTo(pivot)??wanted;
-  for(const box of roomFurniture)if(ray.intersectBox(box,test))far=Math.min(far,test.distanceTo(pivot));
-  return clamp(wanted,near+1,far-5);
+  ray.set(pivot,dir);let near=ray.intersectBox(cameraSolids[0],test)?.distanceTo(pivot)??0;
+  for(let pass=0;pass<2;pass++)for(let i=1;i<cameraSolids.length;i++){
+    const box=cameraSolids[i];
+    const enter=ray.intersectBox(box,test)?.distanceTo(pivot);if(enter===undefined)continue;
+    if(box.containsPoint(pivot))continue;
+    ray.at(Math.max(near+1,wanted),move);
+    if(box.containsPoint(move)){
+      // Step through the box along the ray to its far side.
+      let exit=enter;for(let k=0;k<96&&box.containsPoint(ray.at(exit+1,move));k++)exit+=1;near=Math.max(near,exit+1);
+    }
+  }
+  return Math.max(wanted,near+1);
+}
+// A soft limit: free inside, then an elastic band that never stops dead and never passes limit+give.
+function elastic(value:number,limit:number,give:number){
+  const start=limit-give,magnitude=Math.abs(value);
+  return magnitude<=start?value:Math.sign(value)*(start+2*give*Math.tanh((magnitude-start)/(2*give)));
 }
 export class Cameras{
   mode:View='Tank';follow:Creature|null=null;glide=false;glideTime=0;speed=5.2;keys=new Set<string>();touchMove=0;
   yaw=-.045;pitch=.030;zoom=1;lookYaw=0;lookPitch=-.04;idle=0;focusDistance=25;ripple=0;
-  private orbitYaw=this.yaw;private orbitPitch=this.pitch;private orbitZoom=this.zoom;
+  private orbitYaw=this.yaw;private orbitPitch=this.pitch;private orbitZoom=this.zoom;private sinceDrag=9;private drift=0;private driftSide=1;
   private panTo=vec();private panAt=vec();private orbitDistance=265;
   private look=vec(0,22,0);private entering=0;private enteredFrom=vec();private entryAim=vec();private still:string|null=null;
   private entryYaw=0;private entryPitch=0;private entryDistance=0;private entrySide=false;
-  private roomYaw=0;private roomPitch=0;private shownRoomYaw=0;private shownRoomPitch=0;
   reducedMotion=false;
   constructor(readonly camera:T.PerspectiveCamera,readonly life:AquariumLife,readonly capture:boolean){
     this.tank(true);
   }
   get inside(){return (this.mode==='Swim in'||this.mode==='Follow')&&!this.entering&&this.still!=='carpet-close';}
-  tank(snap=false){
-    this.mode='Tank';this.follow=null;this.glide=false;this.entering=0;this.still=null;this.idle=0;
+  get orbiting(){return this.mode==='Tank'||this.mode==='Wide';}
+  // How far the orbit has zoomed out toward the Wide framing (0 at the tank, 1 at Wide).
+  private get wideness(){return T.MathUtils.smoothstep(this.orbitZoom,1,wideZoom);}
+  private limits(w:number){
+    return {yaw:mix(yawLimit,T.MathUtils.degToRad(33),w),pitch:mix(maxPitch,T.MathUtils.degToRad(24),w*w)};
+  }
+  private enterOrbit(snap:boolean){
+    this.mode=this.zoom>=wideZoom-.001?'Wide':'Tank';this.follow=null;this.glide=false;this.entering=0;this.still=null;this.idle=0;
     if(snap)this.update(0,true);
   }
-  room(snap=false){
-    this.mode='Room';this.follow=null;this.glide=false;this.entering=0;this.still=null;this.idle=0;
-    this.roomYaw=this.shownRoomYaw=0;this.roomPitch=this.shownRoomPitch=0;
-    if(snap)this.update(0,true);
+  tank(snap=false){
+    if(this.zoom>1.05){this.zoom=1;this.yaw=-.045;this.pitch=.03;this.panTo.set(0,0,0);}
+    this.enterOrbit(snap);
+  }
+  wide(snap=false){
+    this.yaw=wideYaw;this.pitch=widePitch;this.zoom=wideZoom;this.panTo.set(0,0,0);this.sinceDrag=9;
+    this.enterOrbit(snap);
   }
   followFish(a:Creature,snap=false){
-    const fromTank=this.mode==='Tank'||this.mode==='Room';
+    const fromTank=this.orbiting;
     this.still=null;this.mode='Follow';this.follow=a;this.glide=false;this.idle=0;
     if(fromTank&&!snap)this.beginEntry();else this.entering=0;
     if(snap)this.update(0,true);
   }
   next(n:number){if(this.follow){const a=this.follow,g=this.life.groups[a.kind];this.followFish(g[(a.index+n+g.length)%g.length]);}}
   swim(snap=false){
-    const fromTank=this.mode==='Tank'||this.mode==='Room';this.mode='Swim in';this.follow=null;this.still=null;this.glide=false;this.lookYaw=0;this.lookPitch=-.095;this.idle=0;
+    const fromTank=this.orbiting;this.mode='Swim in';this.follow=null;this.still=null;this.glide=false;this.lookYaw=0;this.lookPitch=-.095;this.idle=0;
     if(fromTank&&!snap)this.beginEntry();else if(snap){this.entering=0;this.camera.position.set(0,21.5,17.0);this.update(0,true);}
   }
   private beginEntry(){
@@ -72,24 +95,31 @@ export class Cameras{
   setGlide(on:boolean){if(this.mode!=='Swim in')this.swim();this.still=null;this.glide=on;if(on)this.glideTime=0;}
   drag(dx:number,dy:number){
     this.idle=0;this.still=null;
-    if(this.mode==='Tank'){this.yaw-=dx*.005;this.pitch=clamp(this.pitch+dy*.0032,minPitch,maxPitch);}
-    if(this.mode==='Room'){this.roomYaw=clamp(this.roomYaw-dx*.0024,-.44,.48);this.roomPitch=clamp(this.roomPitch-dy*.0024,-.25,.31);}
+    if(this.orbiting){
+      const limit=this.limits(this.wideness),resist=(value:number,low:number,high:number,step:number)=>value+(value>high&&step>0||value<low&&step<0?step*.32:step);
+      this.yaw=clamp(resist(this.yaw,-limit.yaw,limit.yaw,-dx*.005),-limit.yaw-.42,limit.yaw+.42);
+      this.pitch=clamp(resist(this.pitch,minPitch,limit.pitch,dy*.0032),minPitch-.3,limit.pitch+.3);
+      this.sinceDrag=0;
+    }
     if(this.mode==='Swim in'){this.glide=false;this.lookYaw-=dx*.004;this.lookPitch=clamp(this.lookPitch-dy*.004,-1.20,1.12);}
   }
   pan(dx:number,dy:number,height:number){
-    if(this.mode!=='Tank')return;
+    if(!this.orbiting)return;
     this.idle=0;const scale=2*this.orbitDistance*Math.tan(T.MathUtils.degToRad(this.camera.fov*.5))/height;
     this.panTo.x=clamp(this.panTo.x-dx*scale*Math.cos(this.orbitYaw),-13,13);
     this.panTo.z=clamp(this.panTo.z+dx*scale*Math.sin(this.orbitYaw),-8,8);
     this.panTo.y=clamp(this.panTo.y+dy*scale,-10,10);
   }
   orbit(yaw:number,pitch:number,zoom=1){
-    this.yaw=T.MathUtils.degToRad(yaw);this.pitch=clamp(T.MathUtils.degToRad(pitch),minPitch,maxPitch);
-    this.zoom=clamp(zoom,.006,1.95);this.panTo.set(0,0,0);this.tank(true);
+    this.yaw=T.MathUtils.degToRad(yaw);this.pitch=T.MathUtils.degToRad(pitch);
+    this.zoom=clamp(zoom,.006,wideZoom);this.panTo.set(0,0,0);this.sinceDrag=9;this.enterOrbit(true);
   }
   wheel(d:number){
     this.idle=0;this.still=null;
-    if(this.mode==='Tank')this.zoom=clamp(this.zoom*Math.exp(d*.00088),.006,1.95);
+    if(this.orbiting){
+      this.zoom=clamp(this.zoom*Math.exp(d*.00088),.006,wideZoom);this.mode=this.zoom>=wideZoom-.001?'Wide':'Tank';
+      if(this.mode==='Wide')this.panTo.set(0,0,0);
+    }
     if(this.mode==='Swim in')this.speed=clamp(this.speed*Math.exp(-d*.0013),1.2,14);
   }
   private safeMove(end:T.Vector3,snap=false){
@@ -135,42 +165,39 @@ export class Cameras{
     if(this.still==='algae-close-glass'){
       c.fov=44;c.updateProjectionMatrix();c.position.set(58.6,14.0,-41.7);this.look.set(43.2,12.0,-20.3);c.lookAt(this.look);return;
     }
-    if(this.mode==='Room'){
-      let fov=roomFov;
-      const window=this.still==='window-rain-close'||this.still==='window-night-close';
-      if(this.still==='room-day'){
-        direction(.29,T.MathUtils.degToRad(25),front);
-        this.look.set(-4,28,96);c.position.copy(this.look).addScaledVector(front,397);fov=67;
-      }else if(window){
-        c.position.set(-165,46,38);
-        this.look.set(-178,42,bay.back);fov=46;
-      }else if(this.still==='tank-glow-night'){
-        c.position.set(2,33,349);this.look.set(-39,10,7);fov=38;
-      }else{
-        this.shownRoomYaw=mix(this.shownRoomYaw,this.roomYaw,snap?1:1-Math.exp(-dt*6));
-        this.shownRoomPitch=mix(this.shownRoomPitch,this.roomPitch,snap?1:1-Math.exp(-dt*6));
-        c.position.copy(roomEye);
-        const azimuth=Math.atan2(roomEye.x-roomLook.x,roomEye.z-roomLook.z);
-        const incline=Math.atan2(roomEye.y-roomLook.y,roomEye.z-roomLook.z);
-        direction(azimuth+this.shownRoomYaw,incline-this.shownRoomPitch,front);
-        this.look.copy(c.position).addScaledVector(front,-360);
-        if(c.aspect<1.5)fov=T.MathUtils.radToDeg(2*Math.atan(Math.tan(T.MathUtils.degToRad(roomFov*.5))*Math.min(1.9,1.48/c.aspect)));
-      }
-      if(c.fov!==fov){c.fov=fov;c.updateProjectionMatrix();}
-      c.lookAt(this.look);this.focusDistance=c.position.distanceTo(this.look);return;
+    if(this.still==='waterline'||this.still==='tree-close'||this.still==='tree-rise'){
+      const shot=this.still==='waterline'?{eye:[-7,43.02,61],aim:[1,43.02,-12],fov:40}:this.still==='tree-close'?{eye:[-6,71,92],aim:[13,77,-12],fov:33}:{eye:[-24,40,182],aim:[9,86,-12],fov:30};
+      if(c.fov!==shot.fov){c.fov=shot.fov;c.updateProjectionMatrix();}
+      c.position.fromArray(shot.eye);this.look.fromArray(shot.aim);c.lookAt(this.look);this.focusDistance=c.position.distanceTo(this.look);return;
     }
-    if(this.mode==='Tank'){
-      const f=snap?1:1-Math.exp(-dt*8);
-      if(this.idle>20&&!this.capture&&!this.reducedMotion)this.yaw+=dt*.095*Math.min(1,(this.idle-20)*.3);
-      this.orbitYaw=mix(this.orbitYaw,this.yaw,f);this.orbitPitch=mix(this.orbitPitch,this.pitch,f);this.orbitZoom=mix(this.orbitZoom,this.zoom,f);
+    if(this.orbiting){
+      const f=snap?1:1-Math.exp(-dt*8);this.sinceDrag+=dt;
+      this.orbitZoom=mix(this.orbitZoom,this.zoom,f);
+      const limit=this.limits(this.wideness);
+      if(this.idle>20&&!this.capture&&!this.reducedMotion){
+        // A slow drift that turns back well before the yaw limit.
+        if(this.yaw>limit.yaw*.72)this.driftSide=-1;else if(this.yaw<-limit.yaw*.72)this.driftSide=1;
+        this.drift=T.MathUtils.damp(this.drift,this.driftSide*.085*Math.min(1,(this.idle-20)*.3),.9,dt);this.yaw+=this.drift*dt;
+      }else this.drift=0;
+      // Released past a limit, the orbit eases back inside it.
+      if(this.sinceDrag>.12){
+        const back=snap?1:1-Math.exp(-dt*3.2);
+        this.yaw+=(clamp(this.yaw,-limit.yaw,limit.yaw)-this.yaw)*back;
+        this.pitch+=(clamp(this.pitch,minPitch,limit.pitch)-this.pitch)*back;
+      }
+      this.orbitYaw=mix(this.orbitYaw,this.yaw,f);this.orbitPitch=mix(this.orbitPitch,this.pitch,f);
       this.panAt.lerp(this.panTo,f);
-      const halfH=Math.max(45/((this.capture?.93:.822)*c.aspect),this.capture?24.8:29.0);
-      const wanted=22.5+halfH/halfLens*this.orbitZoom;
-      target.set(0,this.capture?23.5:24.5,0).add(this.panAt);
-      direction(this.orbitYaw,this.orbitPitch,front);
+      const w=this.wideness,shown=this.limits(w);
+      const tankHalf=Math.max(45/((this.capture?.93:.822)*c.aspect),this.capture?24.8:29.0);
+      const wideHalf=Math.max(73,130/c.aspect);
+      const lens=mix(halfLens,wideLens,Math.pow(w,1.25)),half=mix(tankHalf,wideHalf,w);
+      const wanted=22.5+half/lens*Math.min(1,this.orbitZoom);
+      target.set(0,mix(this.capture?23.5:24.5,46,w),-4*w).addScaledVector(this.panAt,1-w);
+      const yaw=elastic(this.orbitYaw,shown.yaw,T.MathUtils.degToRad(5));
+      const pitchHigh=elastic(this.orbitPitch-(shown.pitch+minPitch)*.5,(shown.pitch-minPitch)*.5,T.MathUtils.degToRad(4))+(shown.pitch+minPitch)*.5;
+      direction(yaw,pitchHigh,front);
       const distance=orbitLimit(target,front,wanted);
-      const roomView=mix(1,2.8,T.MathUtils.smoothstep(this.orbitZoom,1.30,1.95))+1.65*T.MathUtils.smoothstep(this.orbitZoom,1.77,1.95);
-      const fov=T.MathUtils.radToDeg(2*Math.atan(halfLens*Math.max(1,wanted/distance)*roomView));
+      const fov=T.MathUtils.radToDeg(2*Math.atan(lens*Math.max(1,wanted/distance)));
       if(Math.abs(c.fov-fov)>.0001){c.fov=fov;c.updateProjectionMatrix();}
       c.position.copy(target).addScaledVector(front,distance);this.look.copy(target);c.lookAt(target);
       this.orbitDistance=this.focusDistance=distance;return;
@@ -233,18 +260,19 @@ export class Cameras{
   }
   photo(name:string){
     this.still=null;this.entering=0;
-    if(name==='room-orbit'){
-      this.orbit(45,25,1.95);
-    }else if(name.startsWith('room-')||name.startsWith('window-')||name==='tank-glow-night'){
-      this.room();this.still=name;this.update(0,true);
-    }else if(['front-wide','front-golden','three-quarter','side-glass','feed-frenzy','night','algae-front'].includes(name)){
-      this.yaw=name==='side-glass'?-.873:name==='three-quarter'?-.483:0;this.pitch=name==='side-glass'?.14:name==='three-quarter'?.105:.013;this.zoom=name==='three-quarter'?1.015:1;
-      this.panTo.set(0,0,0);this.tank(true);
-    }else if(name==='orbit-back'||name==='orbit-side'||name==='orbit-top'){
-      const back=name==='orbit-back';this.orbit(back?180:name==='orbit-side'?90:22,name==='orbit-top'?70:15,back?1.65:1);
-      if(back){this.panTo.y=-27;this.update(0,true);}
-    }else if(name==='algae-close-glass'){
-      this.tank(true);this.still=name;this.update(0,true);
+    const deg=T.MathUtils.degToRad;
+    const orbits:Record<string,[number,number,number]>={
+      'front-wide':[0,.75,1],'front-golden':[0,.75,1],'feed-frenzy':[0,.75,1],'night':[0,.75,1],'algae-front':[0,.75,1],
+      'three-quarter':[-27.7,6,1.015],'three-quarter-left':[-45,8,1.02],'three-quarter-right':[45,8,1.02],'side-glass':[-50,8,1],
+      'orbit-limit':[70,15,1],'orbit-side':[70,15,1],'orbit-back':[70,15,1],'top':[0,65,1],'orbit-top':[0,65,1]
+    };
+    if(name==='wide'||name.endsWith('-wall')||name.startsWith('room-')||name.startsWith('window-')||name==='tank-glow-night'||name==='daylapse'){
+      this.wide(true);
+    }else if(name in orbits){
+      const [yaw,pitch,zoom]=orbits[name];this.yaw=deg(yaw);this.pitch=deg(pitch);this.zoom=zoom;this.sinceDrag=9;
+      this.panTo.set(0,0,0);this.enterOrbit(true);
+    }else if(name==='waterline'||name==='tree-close'||name==='tree-rise'||name==='algae-close-glass'){
+      this.enterOrbit(true);this.still=name;this.update(0,true);
     }else if(name==='follow-rasbora'||name==='moss-shrimp')this.followFish(this.life.groups[name==='moss-shrimp'?5:1][0],true);
     else if(name==='glide'){this.swim(true);this.setGlide(true);this.update(0,true);}
     else{this.swim(true);this.still=name;this.update(0,true);}

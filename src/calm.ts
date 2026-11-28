@@ -1,18 +1,20 @@
 import * as T from 'three';
 import {Cameras,View} from './camera';
 import type {Creature} from './life';
-import {roomEye,roomFov,roomLook} from './apartment-plan';
 import {vec} from './shared';
 import {fullTriangle,fullVertex} from './waves';
 import type {GpuTimers} from './gpu-timers';
 
+// Eight calm takes, each one slow continuous move joined by a two-second dissolve.
 const shots=[
-  {seconds:31,view:'Room',a:roomEye,b:vec(9,15,344),lookA:roomLook,lookB:vec(-36,6,0),fov:roomFov},
-  {seconds:32,view:'Tank',a:vec(-13,25,328),b:vec(13,27,305),lookA:vec(0,23,0),lookB:vec(1,23,0),fov:10.7},
-  {seconds:29,view:'Tank',a:vec(-167,53,255),b:vec(-134,43,282),lookA:vec(1,21,0),lookB:vec(0,23,0),fov:11.1},
+  {seconds:34,view:'Wide',a:vec(-46.7,73.8,376.2),b:vec(12.6,84.8,351.8),lookA:vec(0,47,-4),lookB:vec(2,48,-4),fov:27.2},
+  {seconds:30,view:'Tank',a:vec(-13,25,328),b:vec(13,27,305),lookA:vec(0,23,0),lookB:vec(1,23,0),fov:10.7},
+  {seconds:29,view:'Tank',a:vec(-253.9,72,228.6),b:vec(-212.1,82.2,252.7),lookA:vec(1,23,0),lookB:vec(0,24,0),fov:11.2},
+  {seconds:28,view:'Tank',a:vec(-14,43.02,63),b:vec(8,43.02,57),lookA:vec(0,43.02,-10),lookB:vec(5,43.02,-12),fov:40},
   {seconds:38,view:'Swim in'},
-  {seconds:31,view:'Follow'},
-  {seconds:34,view:'Room',a:vec(-189,47,-41),b:vec(-186,51,-15),lookA:vec(4,19,0),lookB:vec(21,20,-6),fov:47}
+  {seconds:29,view:'Tank',a:vec(261,78,219),b:vec(218.2,64.8,251),lookA:vec(0,24,0),lookB:vec(1,23,0),fov:11.2},
+  {seconds:32,view:'Wide',a:vec(-26,38,190),b:vec(-20,44,176),lookA:vec(6,58,-12),lookB:vec(14,90,-12),fov:30},
+  {seconds:31,view:'Follow'}
 ] as const;
 
 function dissolve(renderer:T.WebGLRenderer){
@@ -88,7 +90,7 @@ export class CalmDirector {
       this.take=-1;this.age=0;this.next=true;this.rig.keys.clear();
     }else{
       const previous=this.previous;
-      if(previous?.mode==='Room')this.rig.room(true);
+      if(previous?.mode==='Wide')this.rig.wide(true);
       else if(previous?.follow)this.rig.followFish(previous.follow,true);
       else if(previous?.mode==='Swim in'){this.rig.swim(true);this.rig.setGlide(previous.glide);}
       else this.rig.tank(true);
@@ -117,7 +119,7 @@ export class CalmDirector {
     if(!reduced)this.overlay.hold(this.take);
     this.take=(this.take+1)%shots.length;this.next=false;this.age=0;
     const v=shots[this.take].view;
-    if(v==='Room')this.rig.room(true);
+    if(v==='Wide')this.rig.wide(true);
     else if(v==='Tank')this.rig.tank(true);
     else if(v==='Swim in'){this.rig.swim(true);this.rig.setGlide(true);this.rig.update(0,true);}
     else{

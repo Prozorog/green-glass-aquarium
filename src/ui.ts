@@ -2,11 +2,11 @@ import {AquariumLife} from './life';
 import {Cameras} from './camera';
 import {WaterSound} from './sound';
 import {species} from './animals/catalog';
-import {ApartmentDay,lampModes,presets,tankModes,timeLabel,LampMode,TankMode} from './day';
+import {ApartmentDay,presets,tankModes,timeLabel,TankMode} from './day';
 import {WindowWeather,WeatherMode,weatherModes} from './weather';
 const strokes:Record<string,string>={
   Calm:'<path d="M3 8V4h4m10 0h4v4m0 8v4h-4M7 20H3v-4M8 12c1.6-2 3.1-2 4.5 0 1.4 2 2.9 2 4.5 0"/>',
-  Room:'<path d="M4 17.5V7l8-3 8 3v10.5M3 18h18M8 18v-5h8v5M6 13v3m12-3v3"/><path d="M9 8h6"/>',
+  Wide:'<path d="M3.5 6.5h17v11h-17z"/><path d="M8 17.5v-4.5h8v4.5M12 13V9.5m0 0 2.4-1.6M12 9.5 9.8 8.4M7.5 4h9"/>',
   Time:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.1 1.8"/>',
   mark:'<path d="M3 13c3-5 9-6 14-2l4-3-.8 4 .8 4-4-2c-4.7 3.2-10.3 3-14-1Z"/><path d="M9 9c1-2 2-3.2 4-4 .1 1.7-.4 3-1.1 4.1M7 13h.1"/>',
   Tank:'<path d="M3 6.5h18v12.7H3zM3 9h18M6 17l3.5-3 3 2 2.8-3.2 3.1 4.2"/>',
@@ -29,7 +29,7 @@ export const icon=(key:string,size=21)=>'<svg aria-hidden="true" width="'+size+'
 export function interfaceUI(root:HTMLElement,rig:Cameras,life:AquariumLife,sound:WaterSound,day:ApartmentDay,weather:WindowWeather,gpu:string,getAlgae:()=>number,setAlgae:(value:number)=>void,startCalm:()=>void){
   let panel='',armed=false,thumbs:string[]=[],chosen=0,lastFollow='';
   let fps=0,fpsOutput:HTMLOutputElement|null=null;
-  const actions=['Tank','Room','Follow','Swim in','Feed','Time','Sound','Calm','Species'];
+  const actions=['Tank','Wide','Follow','Swim in','Feed','Time','Sound','Calm','Species'];
   root.innerHTML='<header class="app-header"><div class="identity"><span class="identity-mark">'+icon('mark',31)+'</span><div><h1>Planted aquarium</h1><p>Freshwater <b>·</b> 90 × 45 × 45 cm</p></div></div><div class="status"><span class="live"><i></i><span data-clock></span></span><button class="round help" data-action="info" aria-label="Settings and controls" title="Settings and controls">'+icon('info',22)+'</button></div></header><button class="sleep-chip" data-wake hidden>The tank is sleeping. Lights on for an hour?</button><div id="context"></div><aside id="panel" hidden></aside><div class="bottom"><nav class="dock" aria-label="Aquarium controls">'+actions.map((a,i)=>(i===4||i===7?'<i class="divider"></i>':'')+'<button type="button" data-action="'+a+'" aria-label="'+a+'" title="'+(a==='Species'?'Species drawer':a)+'">'+icon(a,22)+'<span>'+(a==='Species'?'6 species · 57':a)+'</span></button>').join('')+'</nav><p class="hint"></p></div>';
   const drawer=root.querySelector<HTMLElement>('#panel')!,context=root.querySelector<HTMLElement>('#context')!,hint=root.querySelector<HTMLElement>('.hint')!;
   const clock=root.querySelector<HTMLElement>('[data-clock]')!,wake=root.querySelector<HTMLButtonElement>('[data-wake]')!;
@@ -49,7 +49,6 @@ export function interfaceUI(root:HTMLElement,rig:Cameras,life:AquariumLife,sound
       html+=segmented('light',Object.keys(presets),day.selection)+'</div>';
       html+='<fieldset><legend>Weather</legend>'+segmented('weather',weatherModes.map(s=>s[0].toUpperCase()+s.slice(1)),weather.mode[0].toUpperCase()+weather.mode.slice(1))+'</fieldset>';
       html+='<fieldset><legend>Tank light</legend>'+segmented('tank-light',tankModes,day.tankMode)+'<small data-boost'+(day.boosted?'':' hidden')+'>Lights on for an hour</small></fieldset>';
-      html+='<fieldset><legend>Floor lamp</legend>'+segmented('lamp',lampModes,day.lampMode)+'<div class="range-row"><label for="lamp-level">Brightness</label><input id="lamp-level" type="range" min="0" max="100" value="'+Math.round(day.lampLevel*100)+'"></div></fieldset>';
       html+='<div class="audio-controls algae-control"><label for="algae">Algae <output for="algae">'+getAlgae()+'%</output></label><input id="algae" type="range" min="0" max="100" value="'+getAlgae()+'"></div>';
     }else if(panel==='Sound'){
       html+='<div class="audio-controls"><label for="volume">Master volume <output for="volume">'+Math.round(sound.volume*100)+'%</output></label><input id="volume" type="range" min="0" max="100" value="'+Math.round(sound.volume*100)+'"><button data-audio="ambience" aria-pressed="'+sound.ambience+'">'+icon('Sound',18)+'<span>Ambience</span></button><button data-audio="music" aria-pressed="'+sound.music+'"><span>Music</span></button></div>';
@@ -64,7 +63,6 @@ export function interfaceUI(root:HTMLElement,rig:Cameras,life:AquariumLife,sound
     const input=drawer.querySelector<HTMLInputElement>('#volume');if(input)input.oninput=()=>{sound.level(Number(input.value)/100);drawer.querySelector('output')!.textContent=input.value+'%';};
     const algae=drawer.querySelector<HTMLInputElement>('#algae');if(algae)algae.oninput=()=>{setAlgae(algae.valueAsNumber);drawer.querySelector('output[for=algae]')!.textContent=algae.value+'%';};
     const time=drawer.querySelector<HTMLInputElement>('#day-time');if(time)time.oninput=()=>{day.time(time.valueAsNumber/60);frame();};
-    const lamp=drawer.querySelector<HTMLInputElement>('#lamp-level');if(lamp)lamp.oninput=()=>{day.lampLevel=lamp.valueAsNumber*.01;};
   }
   function sync(){
     root.dataset.view=rig.mode;document.body.classList.toggle('feeding',armed);frame();
@@ -80,7 +78,7 @@ export function interfaceUI(root:HTMLElement,rig:Cameras,life:AquariumLife,sound
       }else if(rig.mode==='Swim in')
         context.innerHTML='<button class="glide" data-glide aria-pressed="'+rig.glide+'">'+icon('glide',20)+(rig.glide?'Leave glide':'Start glide')+'</button>';
     }
-    hint.textContent=armed?'Click the water to drop food':rig.mode==='Tank'?'Drag to orbit  ·  Scroll to zoom':rig.mode==='Room'?'Drag to look around':rig.mode==='Follow'?'← →  Switch individual  ·  Esc to return':rig.glide?'Gliding through the aquarium  ·  Esc to return':'WASD to swim  ·  Drag to look  ·  Q / E to sink or rise';
+    hint.textContent=armed?'Click the water to drop food':rig.mode==='Tank'?'Drag to orbit  ·  Scroll to zoom':rig.mode==='Wide'?'Drag to look around  ·  Scroll in to the tank':rig.mode==='Follow'?'← →  Switch individual  ·  Esc to return':rig.glide?'Gliding through the aquarium  ·  Esc to return':'WASD to swim  ·  Drag to look  ·  Q / E to sink or rise';
   }
   function frame(){
     const label=timeLabel(day.displayHour),status=day.live?'Live · '+label:label;
@@ -118,14 +116,13 @@ export function interfaceUI(root:HTMLElement,rig:Cameras,life:AquariumLife,sound
     if(el.hasAttribute('data-lapse')){day.dayLapse();frame();return;}
     if(el.hasAttribute('data-weather')){weather.set(el.dataset.weather!.toLowerCase() as WeatherMode);renderPanel();return;}
     if(el.hasAttribute('data-tank-light')){day.tank(el.dataset.tankLight as TankMode);renderPanel();return;}
-    if(el.hasAttribute('data-lamp')){day.lampMode=el.dataset.lamp as LampMode;renderPanel();return;}
     if(el.dataset.audio==='ambience'||el.dataset.audio==='music'){sound.toggle(el.dataset.audio);el.setAttribute('aria-pressed',String(sound[el.dataset.audio]));sync();return;}
     if(el.hasAttribute('data-step')){rig.next(Number(el.dataset.step));sync();return;}
     if(el.hasAttribute('data-glide')){rig.setGlide(!rig.glide);sync();return;}
     const a=el.dataset.action;if(!a)return;
     if(a==='Calm'){startCalm();return;}
     if(['Species','Time','Sound','info'].includes(a)){armed=false;if(a===panel)close();else{panel=a;renderPanel();drawer.querySelector<HTMLButtonElement>('[data-close]')?.focus({preventScroll:true});}sync();return;}
-    close();if(a==='Feed'){armed=!armed;}else{armed=false;if(a==='Tank')rig.tank();if(a==='Room')rig.room();if(a==='Follow')rig.followFish(life.groups[chosen][0]);if(a==='Swim in')rig.swim();}
+    close();if(a==='Feed'){armed=!armed;}else{armed=false;if(a==='Tank')rig.tank();if(a==='Wide')rig.wide();if(a==='Follow')rig.followFish(life.groups[chosen][0]);if(a==='Swim in')rig.swim();}
     sync();
   });
   sync();return {sync,frame,offerLights:()=>{wake.hidden=false;setTimeout(()=>{wake.hidden=true;},5300);},armed:()=>armed,disarm:()=>{armed=false;},dismiss:close,escape:()=>{if(close())return true;if(armed){armed=false;return true;}return false;},thumbs:(t:string[])=>{thumbs=t;if(panel==='Species')renderPanel();},fps:(next:number)=>{if(next===fps)return;fps=next;if(panel==='info'&&fpsOutput)fpsOutput.textContent=next+' fps';}};

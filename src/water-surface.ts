@@ -1,4 +1,8 @@
+import {roomReflectionGLSL} from './room-light';
+import {glslNumber,pendant} from './corner';
+
 export const surfaceGLSL=`
+${roomReflectionGLSL}
 uniform sampler2D surfaceMirror;
 uniform mat4 surfaceMatrix;
 uniform float mirrorPixel,algae,tankPower,moonPower,roomDark;
@@ -16,14 +20,16 @@ vec3 projected(sampler2D image,mat4 m,vec3 point,vec2 offset){
   if(clip.w<.001||edge<.001)return fallback;
   return mix(fallback,textureLod(image,clamp(p,.003,.997),0.).rgb,edge);
 }
+// Above the water: the pendant's diffuser, the lit plaster behind and the dim room.
 vec3 ceilingLight(vec3 p,vec3 air){
-  vec2 led=p.xz+air.xz*((50.74-p.y)/max(.045,air.y));
-  vec3 ceiling=mix(vec3(.226,.218,.191),vec3(.023,.036,.065),roomDark);
-  ceiling*=.82+.23*max(air.y,0.)+.11*smoothstep(-.6,.8,-air.x+air.z*.3);
-  float across=abs(led.y+1.7),ends=1.-smoothstep(42.4,43.1,abs(led.x));
-  float facet=wavesAt(p.xz).z;float diffusion=.29+.71*smoothstep(-.52,.44,cos(led.x*1.87+facet*12.)*.58+facet*2.1);
-  float strip=(1.-smoothstep(.32,.86,across))*ends*diffusion;
-  return ceiling+(vec3(1.9,2.02,1.91)*tankPower+vec3(.075,.17,.45)*moonPower)*(strip+.078*ends*exp(-across*.60));
+  vec3 room=roomEnvironment(air);
+  if(air.y<.04)return room;
+  vec2 bar=p.xz+air.xz*((${glslNumber(pendant.center.y)}-p.y)/air.y)-vec2(${glslNumber(pendant.center.x)},${glslNumber(pendant.center.z)});
+  float facet=wavesAt(p.xz).z;
+  float diffusion=.55+.45*smoothstep(-.52,.44,cos(bar.x*1.37+facet*12.)*.58+facet*2.1);
+  float ends=1.-smoothstep(${glslNumber(pendant.width*.5-1.4)},${glslNumber(pendant.width*.5-.2)},abs(bar.x));
+  float across=1.-smoothstep(${glslNumber(pendant.depth*.5-1.6)},${glslNumber(pendant.depth*.5-.4)},abs(bar.y));
+  return room+(vec3(1.9,2.02,1.91)*tankPower+vec3(.075,.17,.45)*moonPower)*across*ends*diffusion;
 }
 vec3 interfaceTop(vec3 src,vec2 uv,vec3 ray,float stop,out float topHit){
   topHit=-1.;if(abs(ray.y)<.009)return src;

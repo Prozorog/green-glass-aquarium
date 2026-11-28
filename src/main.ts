@@ -37,8 +37,7 @@ async function run(){
   const timers=gpuTimers(renderer);
   const environment=studioEnvironment(renderer,scene),camera=new T.PerspectiveCamera(24,innerWidth/innerHeight,.095,6200);
   const lights=lighting(scene,lite),house=housing(scene);
-  const {staticRoom,shade,cane,curtain}=house.room;
-  const apartment=roomLight(renderer,house.group,timers,staticRoom,[shade,cane,curtain]);
+  const corner=roomLight();
   const [data,skins]=await assets,scape=addScape(scene,data,lite,query.get('debug')==='plants'),life=new AquariumLife(scene,data,scape,skins,lite),rig=new Cameras(camera,life,capture);
   const shadows=lite?undefined:motionShadows(renderer,lights.led,[...scape.moving,...life.batches.flatMap(({low,high})=>[low.mesh,high.mesh])]);
   const pipeline=optics(renderer,scene,house,lite,capture,timers,shadows);
@@ -53,7 +52,7 @@ async function run(){
   const day=new ApartmentDay(capture),weather=new WindowWeather();
   if(capture)weather.set('clear');
   const startHour=readHour(query.get('time')??''),startWeather=query.get('weather') as WeatherMode|null;
-  const startInRoom=query.get('view')?.toLowerCase()==='room';
+  const startWide=['room','wide'].includes(query.get('view')?.toLowerCase()??'');
   if(startHour!==undefined)day.time(startHour,'Manual',true);
   if(startWeather&&weatherModes.includes(startWeather))weather.set(startWeather);
   let fixed=capture,elapsed=0,explicitTime=startHour!==undefined;
@@ -63,9 +62,9 @@ async function run(){
     weather.update(day.date,s.hour,elapsed,dt,snap);
     s.rain=weather.rain;s.clouds=weather.clouds;s.sun*=(1-weather.rain)*(1-weather.clouds*.92);
     life.rhythm(s.awake,snap);resting.value=1-s.awake;pearlingPower.value=s.pearls;
-    apartment.update(s,elapsed,dt,snap);
+    corner.update(s,elapsed,dt,snap);
     lights.illuminate(s.tank,s.moon,s.dark,s.warm*.42);
-    house.illuminate(s.tank,s.moon,s.dark,day.liveHour);
+    house.illuminate(s.tank,s.moon,s.dark);
     scene.environmentIntensity=.40*(1-.60*s.dark)*(.70+.30*s.tank);
     (scene.background as T.Color).copy(dayReflection).lerp(nightReflection,s.dark);
     sound.update(s.rain,s.dark,s.hour);
@@ -90,7 +89,7 @@ async function run(){
     if(audit&&++auditTick%3===0){audit.samples++;if(rig.inside)audit.camera=Math.min(audit.camera,life.field.at(camera.position.x,camera.position.y,camera.position.z));life.inspectClearance(audit.fish);}
   }
   function draw(){
-    camera.updateMatrixWorld();apartment.visible(camera);life.render(camera,rig.follow);fx.draw(life.time);pearlDraw();
+    camera.updateMatrixWorld();life.render(camera,rig.follow);fx.draw(life.time);pearlDraw();
     pipeline.draw(camera,rig.inside,rig.focusDistance,rig.ripple);calm.afterDraw(rig.reducedMotion);
   }
   let last=performance.now(),sampleCount=0,nextFps=last,fpsMs=0,fpsFrames=0;
@@ -116,6 +115,7 @@ async function run(){
     ...(capture?{nonFinitePixels:pipeline.nonFinitePixels,waterFrame:(time:number)=>{waveClock.value=time;draw();},
       waterProof:()=>{reset();waterSwitch.value=1;day.tank('Schedule');weather.set('clear');chooseLight('Day',true);rig.photo('school-inside');setTime(4);return pipeline.waterProof();}}:{}),
     tankBox:()=>rig.tankBox(canvas.width,canvas.height),
+    project:(points:number[][])=>points.map(([x,y,z])=>{camera.updateMatrixWorld();const v=new T.Vector3(x,y,z).project(camera);return [(v.x+1)*.5*innerWidth,(1-v.y)*.5*innerHeight];}),
     photo:(name:string)=>{waterSwitch.value=name==='water-off'?0:1;if(name==='water-on'||name==='water-off')name='school-inside';if(!explicitTime)chooseLight(name==='night'?'Night':'Day',true);else illuminate();rig.photo(name);if(name==='feed-frenzy')fx.feed(4,6);ui.sync();draw();},
     light:(name:string,snap=false)=>{chooseLight(name,snap);ui.sync();draw();},
     setTankLight:(mode:TankMode)=>{day.tank(mode);illuminate(0,fixed);ui.sync();draw();},
@@ -123,17 +123,17 @@ async function run(){
     dayLapse:()=>{day.dayLapse();ui.frame();},
     calm:(on:boolean)=>calm.set(on),
     feed:(x=0,z=6)=>{fx.feed(x,z);draw();},tap:(x=0,y=22)=>{fx.tap(new T.Vector3(x,y,22));draw();},
-    view:(name:string,id='cardinal-tetra',index=0)=>{if(name==='Tank')rig.tank(true);else if(name==='Room')rig.room(true);else if(name==='Follow'){const g=life.groups[speciesIndex(id)];rig.followFish(g[index%g.length],true);}else{rig.swim(true);if(name==='Glide')rig.setGlide(true);}ui.sync();draw();},
+    view:(name:string,id='cardinal-tetra',index=0)=>{if(name==='Tank')rig.tank(true);else if(name==='Room'||name==='Wide')rig.wide(true);else if(name==='Follow'){const g=life.groups[speciesIndex(id)];rig.followFish(g[index%g.length],true);}else{rig.swim(true);if(name==='Glide')rig.setGlide(true);}ui.sync();draw();},
     resetSamples:()=>{sampleCount=0;},samples:()=>readSamples(samples),cpuSamples:()=>readSamples(cpuSamples),
     ...(query.has('profile')?{gpuProfile:{supported:timers.supported,start:timers.start,read:timers.read,omit:timers.omit}}:{}),
     beginAudit:()=>{audit={camera:99,fish:[99,99,99,99,99],samples:0};auditTick=0;},
     endAudit:()=>{const result=audit;audit=null;return result;},
-    stats:()=>({gpu,mode:rig.mode,glide:rig.glide,lighting:day.selection,hour:day.hour,live:day.live,lapse:day.lapse,sunrise:day.sunrise,sunset:day.sunset,tankLight:day.tankMode,tankPower:day.state.tank,moon:day.state.moon,lamp:day.state.lamp,awake:day.state.awake,pearling:day.state.pearls,weather:weather.mode,rain:weather.rain,sun:day.state.sun,algae:Math.round(algae.value*100),lightBlend:[night.value,evening.value],time:life.time,elapsed,triangles:renderer.info.render.triangles,drawCalls:renderer.info.render.calls,instances:scape.counts,animals:life.animals.length,flakes:life.flakes.filter(f=>!f.gone).length,position:camera.position.toArray(),clearance:rig.inside?life.field.at(camera.position.x,camera.position.y,camera.position.z):null,fishMargins:life.animals.filter(a=>a.kind<5).map(a=>life.field.at(a.p.x,a.p.y,a.p.z)),fishPhases:life.animals.map(a=>a.phase)})
+    stats:()=>({gpu,mode:rig.mode,glide:rig.glide,lighting:day.selection,hour:day.hour,live:day.live,lapse:day.lapse,sunrise:day.sunrise,sunset:day.sunset,tankLight:day.tankMode,tankPower:day.state.tank,moon:day.state.moon,awake:day.state.awake,pearling:day.state.pearls,weather:weather.mode,rain:weather.rain,sun:day.state.sun,algae:Math.round(algae.value*100),lightBlend:[night.value,evening.value],time:life.time,elapsed,triangles:renderer.info.render.triangles,drawCalls:renderer.info.render.calls,instances:scape.counts,animals:life.animals.length,flakes:life.flakes.filter(f=>!f.gone).length,position:camera.position.toArray(),clearance:rig.inside?life.field.at(camera.position.x,camera.position.y,camera.position.z):null,fishMargins:life.animals.filter(a=>a.kind<5).map(a=>life.field.at(a.p.x,a.p.y,a.p.z)),fishPhases:life.animals.map(a=>a.phase)})
   };
-  await apartment.prepare();illuminate(0,true);if(capture)rig.photo('front-wide');
+  illuminate(0,true);if(capture)rig.photo('front-wide');
   await pipeline.prepare(camera);await calm.prepare();
-  rig.room(true);draw();
-  if(startInRoom)rig.room(true);else if(capture)rig.photo('front-wide');else rig.tank(true);
+  rig.wide(true);draw();
+  if(startWide)rig.wide(true);else if(capture)rig.photo('front-wide');else rig.tank(true);
   draw();ui.sync();
   api.firstFrameMs=Math.round(performance.now());Object.assign(window,{__aq:api});
   loading.classList.add('ready');setTimeout(()=>loading.remove(),600);

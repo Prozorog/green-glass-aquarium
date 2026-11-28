@@ -1,86 +1,68 @@
 import * as T from 'three';
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {cityWindow} from './city';
-import {bay,glslNumber as number,ground,lampPosition,lampShade,roomFurniture} from './apartment-plan';
-import {RoomLight,roomUniforms,roomLightGLSL} from './room-materials';
-import {clamp,random,vec} from './shared';
-import type {GpuTimers} from './gpu-timers';
+import {pendant,wallZ} from './corner';
+import {RoomLight,roomUniforms} from './room-materials';
+import {clamp,mix,random,vec} from './shared';
 
-const mapWidth=512;
-const bias=new T.Matrix4().set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1);
-const initialRay=vec(.80,-.19,.56).normalize();
-
-function bakeLampShadows(renderer:T.WebGLRenderer,furniture:T.Group,transmit:T.Material[]){
-  const world=new T.Scene();world.background=new T.Color(0xffffff);
-  const target=new T.WebGLCubeRenderTarget(256,{minFilter:T.LinearFilter,magFilter:T.LinearFilter});
-  const camera=new T.CubeCamera(.5,lampShade.shadowRange,target);
-  const depth=new T.ShaderMaterial({side:T.DoubleSide,toneMapped:false,uniforms:{source:{value:lampPosition}},
-    vertexShader:`varying vec3 worldPoint;
-      void main(){vec4 p=modelMatrix*vec4(position,1.);worldPoint=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}`,
-    fragmentShader:`varying vec3 worldPoint;uniform vec3 source;
-      void main(){
-        float distance01=min(.9999,length(worldPoint-source)/${number(lampShade.shadowRange)});
-        vec2 bits=fract(distance01*vec2(1.,255.));bits.x-=bits.y/255.;
-        gl_FragColor=vec4(bits,0.,1.);
-      }`
-  });
-  furniture.updateWorldMatrix(true,true);
-  furniture.traverse(part=>{
-    if(!(part instanceof T.Mesh)||Array.isArray(part.material)||part.userData.moving||transmit.includes(part.material))return;
-    const caster=new T.Mesh(part.geometry,depth);
-    caster.matrix.copy(part.matrixWorld);caster.matrixAutoUpdate=false;world.add(caster);
-  });
-  const cabinet=new T.Mesh(new T.BoxGeometry(90,70.4,46),depth);
-  cabinet.position.y=ground+35.2;world.add(cabinet);
-  camera.position.copy(lampPosition);camera.update(renderer,world);
-  roomUniforms.lampShadow.value=target.texture;
-  cabinet.geometry.dispose();depth.dispose();
-}
-
-function sunShadows(renderer:T.WebGLRenderer,timers:GpuTimers){
-  const world=new T.Scene(),camera=new T.OrthographicCamera(-204,204,164,-164,1,1000);
-  const old=vec(-2,-2,-2),center=vec(-224,66,bay.back-53),target=vec();
-  const targets=[0,1].map(()=>{
-    const rt=new T.WebGLRenderTarget(mapWidth,mapWidth,{minFilter:T.NearestFilter,magFilter:T.NearestFilter});
-    rt.depthTexture=new T.DepthTexture(mapWidth,mapWidth,T.UnsignedIntType);
-    return {rt,matrix:new T.Matrix4()};
-  });
-  const shapes=[...roomFurniture,new T.Box3(vec(-45.7,ground,-23.1),vec(45.7,-.08,23.1)),
-    new T.Box3(vec(-45,-.08,-22.5),vec(45,43,22.5))];
-  const bounds=vec(),centroid=vec();
-  const geometries=shapes.map(box=>{
-    box.getSize(bounds);box.getCenter(centroid);
-    return new T.BoxGeometry(bounds.x,bounds.y,bounds.z).translate(centroid.x,centroid.y,centroid.z);
-  });
-  world.add(new T.Mesh(mergeGeometries(geometries)!,new T.MeshBasicMaterial({colorWrite:false,side:T.DoubleSide})));
-  for(const geometry of geometries)geometry.dispose();
-  let active=1,fade=1,valid=false;
-  function capture(dir:T.Vector3){
-    active=1-active;
-    const next=targets[active],prev=valid?targets[1-active]:next;
-    camera.position.copy(center);camera.lookAt(target.copy(center).add(dir));camera.updateMatrixWorld();
-    next.matrix.multiplyMatrices(bias,camera.projectionMatrix).multiply(camera.matrixWorldInverse);
-    const restore=renderer.getRenderTarget();
-    timers.begin('room sun shadow');
-    renderer.setRenderTarget(next.rt);renderer.render(world,camera);renderer.setRenderTarget(restore);
-    timers.end();
-    roomUniforms.sunShadow0.value=prev.rt.depthTexture;roomUniforms.sunShadow1.value=next.rt.depthTexture;
-    roomUniforms.sunMatrix0.value.copy(prev.matrix);roomUniforms.sunMatrix1.value.copy(next.matrix);
-    fade=valid?0:1;valid=true;old.copy(dir);
-  }
-  return {
-    async prepare(){
-      const restore=renderer.getRenderTarget();
-      renderer.setRenderTarget(targets[0].rt);await renderer.compileAsync(world,camera);renderer.setRenderTarget(restore);
-      if(!valid)capture(initialRay);
-    },
-    update(state:RoomLight,dt:number,snap:boolean){
-      fade=snap?1:Math.min(1,fade+dt/.42);
-      if(state.sun>.003&&fade===1&&(snap||!valid||old.dot(state.ray)<.99946)&&timers.includes('room sun shadow'))capture(state.ray);
-      if(snap)fade=1;
-      roomUniforms.sunBlend.value=fade*fade*(3-2*fade);
+// A tall fiddle-leaf plant stands by the out-of-frame window. Its silhouette is drawn once in code:
+// red holds the crisp shadow, green a blurred copy for skylight.
+function leafShadowTexture(){
+  const size=512,canvas=new OffscreenCanvas(size,size),ctx=canvas.getContext('2d')!,r=random(3071);
+  ctx.fillStyle='#000';ctx.fillRect(0,0,size,size);
+  const draw=(target:OffscreenCanvasRenderingContext2D)=>{
+    target.fillStyle='#fff';target.strokeStyle='#fff';target.lineCap='round';
+    const stems:[number,number,number,number][]=[];
+    const base=[[118,520],[178,528],[236,522]];
+    for(const [bx,by] of base){
+      let x=bx,y=by,angle=-Math.PI/2+(r()-.5)*.36;
+      for(let k=0;k<13;k++){
+        const step=26+r()*16,nx=x+Math.cos(angle)*step,ny=y+Math.sin(angle)*step;
+        target.lineWidth=5.2-k*.3;target.beginPath();target.moveTo(x,y);target.lineTo(nx,ny);target.stroke();
+        stems.push([nx,ny,angle,k]);x=nx;y=ny;angle+=(r()-.5)*.42;if(y<70)break;
+      }
+    }
+    for(const [x,y,angle,k] of stems){
+      for(const side of [-1,1]){
+        if(r()<.18)continue;
+        const leafAngle=angle+side*mix(.55,1.25,r()),len=mix(34,62,r())*(1-.022*k),w=len*mix(.36,.5,r());
+        const sx=x+Math.cos(leafAngle)*7,sy=y+Math.sin(leafAngle)*7;
+        target.save();target.translate(sx,sy);target.rotate(leafAngle);
+        target.beginPath();target.moveTo(0,0);
+        target.bezierCurveTo(len*.22,-w*.72,len*.82,-w*.58,len,0);
+        target.bezierCurveTo(len*.80,w*.62,len*.24,w*.66,0,0);target.fill();
+        target.restore();
+      }
+    }
+    // A few trailing leaves hang from a shelf plant near the top of the window.
+    for(let i=0;i<26;i++){
+      const x=250+r()*230,y=20+r()*150,a=Math.PI*.5+(r()-.5)*1.4,len=mix(16,30,r()),w=len*.62;
+      target.save();target.translate(x,y);target.rotate(a);target.beginPath();target.moveTo(0,0);
+      target.bezierCurveTo(len*.3,-w*.8,len*.9,-w*.4,len,0);target.bezierCurveTo(len*.9,w*.4,len*.3,w*.8,0,0);target.fill();target.restore();
     }
   };
+  const sharp=new OffscreenCanvas(size,size),sc=sharp.getContext('2d')!;draw(sc);
+  const source=sc.getImageData(0,0,size,size).data,mask=new Float32Array(size*size);
+  for(let i=0;i<mask.length;i++)mask[i]=source[i*4]/255;
+  // Separable box blurs: three passes approximate a Gaussian without relying on canvas filters.
+  const blur=(input:Float32Array,radius:number,passes:number)=>{
+    let a=input.slice(),b=new Float32Array(a.length);
+    for(let pass=0;pass<passes;pass++){
+      for(let y=0;y<size;y++){let sum=0;for(let x=-radius;x<=radius;x++)sum+=a[y*size+Math.min(size-1,Math.max(0,x))];
+        for(let x=0;x<size;x++){b[y*size+x]=sum/(2*radius+1);sum+=a[y*size+Math.min(size-1,x+radius+1)]-a[y*size+Math.max(0,x-radius)];}}
+      for(let x=0;x<size;x++){let sum=0;for(let y=-radius;y<=radius;y++)sum+=b[Math.min(size-1,Math.max(0,y))*size+x];
+        for(let y=0;y<size;y++){a[y*size+x]=sum/(2*radius+1);sum+=b[Math.min(size-1,y+radius+1)*size+x]-b[Math.max(0,y-radius)*size+x];}}
+    }
+    return a;
+  };
+  const crisp=blur(mask,2,2),soft=blur(mask,9,3),out=ctx.createImageData(size,size);
+  for(let row=0;row<size;row++)for(let col=0;col<size;col++){
+    // Canvas rows run downward; texture rows run upward with the wall height.
+    const i=row*size+col,j=((size-1-row)*size+col)*4;
+    out.data[j]=255*crisp[i];out.data[j+1]=255*soft[i];out.data[j+2]=0;out.data[j+3]=255;
+  }
+  ctx.putImageData(out,0,0);
+  const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.NoColorSpace;
+  texture.wrapS=texture.wrapT=T.ClampToEdgeWrapping;texture.minFilter=T.LinearMipmapLinearFilter;texture.generateMipmaps=true;
+  return texture;
 }
 
 const envW=96,envH=48;
@@ -102,86 +84,65 @@ vec3 roomEnvironment(vec3 direction){
 }
 `;
 
-function reflectRoom(){
-  const backdrop=new Float32Array(envW*envH),windows=new Float32Array(backdrop.length);
-  const lamps=new Float32Array(backdrop.length),ceiling=new Float32Array(backdrop.length);
-  const lantern=lampPosition.clone().sub(vec(0,22,0)).normalize();
-  const frame=(u:number,y:number,low:number,high:number,post:number)=>{
-    const inset=Math.min(u-low,high-u,y-bay.sill,bay.head-y);
-    const sash=Math.min(Math.abs(y-bay.rail),Math.abs(y-bay.transom),Math.abs(u-post));
-    return clamp((inset+3)/9,0,1)*(.28+.72*clamp(sash/8,0,1));
-  };
+// The glass reflects the lit wall, the pendant strip and the daylight from the left.
+function reflectCorner(){
+  const pool=new Float32Array(envW*envH),lamp=new Float32Array(pool.length),side=new Float32Array(pool.length),front=new Float32Array(pool.length);
+  const origin=vec(0,22,0),bar=pendant.center.clone().sub(origin);
   for(let j=0;j<envH;j++)for(let i=0;i<envW;i++){
     const a=((i+.5)/envW-.5)*Math.PI*2,b=((j+.5)/envH-.5)*Math.PI;
-    const dx=Math.cos(a)*Math.cos(b),dy=Math.sin(b),dz=Math.sin(a)*Math.cos(b);
-    const tb=bay.back/Math.min(-.001,dz),ts=bay.left/Math.min(-.001,dx),index=j*envW+i;
-    windows[index]=tb<ts&&dz<-.009
-      ?frame(tb*dx,22+tb*dy,bay.left,bay.right,bay.backPost)
-      :dx<-.009?frame(ts*dz,22+ts*dy,bay.back,bay.returnEnd,bay.returnPost)*(.89-.61*clamp((ts*dz+62)/41,0,1)):0;
-    backdrop[index]=.121+.040*dy-.034*dz;
-    ceiling[index]=Math.max(0,dy)*.064;
-    const angle=(dx-lantern.x)**2+.30*(dy-lantern.y)**2+(dz-lantern.z)**2;
-    lamps[index]=Math.exp(-angle*74)+.14*Math.exp(-angle*18);
+    const dx=Math.cos(a)*Math.cos(b),dy=Math.sin(b),dz=Math.sin(a)*Math.cos(b),index=j*envW+i;
+    if(dz<-.02){
+      const t=(wallZ-origin.z)/dz,x=dx*t,y=origin.y+dy*t;
+      const px=(x+1)/72,py=(y-92)/(y>92?78:75),wx=(x+1)/170,wy=(y-80)/150;
+      pool[index]=Math.exp(-px*px-py*py)+.045*Math.exp(-wx*wx-wy*wy);
+    }
+    const t=bar.y/Math.max(.02,dy),hx=dx*t-bar.x,hz=dz*t-bar.z;
+    lamp[index]=dy>.05&&Math.abs(hx)<pendant.width*.5&&Math.abs(hz)<pendant.depth*.5?1:0;
+    side[index]=clamp(-dx*1.3,0,1)*clamp(1-Math.abs(dy-.1)*1.3,0,1);
+    front[index]=.055+.03*Math.max(0,dy);
   }
-  let active=1,ready=false,blend=1,prevDark=-1,prevWarm=-1,prevRain=-1,prevLamp=-1,prevCloud=-1,prevTwilight=-1;
-  return (s:RoomLight,dt:number,snap:boolean)=>{
+  let active=1,ready=false,blend=1;
+  const prev={tank:-1,moon:-1,dark:-1,warm:-1,rain:-1,clouds:-1};
+  return (s:RoomLight,sky:number,dt:number,snap:boolean)=>{
     blend=snap?1:Math.min(1,blend+dt/1.3);
-    if(blend===1&&(!ready||snap||Math.abs(s.dark-prevDark)>.055||Math.abs(s.warm-prevWarm)>.07||
-      Math.abs(s.rain-prevRain)>.07||Math.abs(s.lamp-prevLamp)>.075||Math.abs(s.clouds-prevCloud)>.11||Math.abs(s.twilight-prevTwilight)>.10)){
+    if(blend===1&&(!ready||snap||Math.abs(s.tank-prev.tank)>.06||Math.abs(s.moon-prev.moon)>.08||Math.abs(s.dark-prev.dark)>.055||
+      Math.abs(s.warm-prev.warm)>.07||Math.abs(s.rain-prev.rain)>.07||Math.abs(s.clouds-prev.clouds)>.11)){
       active=1-active;
       const offset=active*envW*envH*4;
-      const dim=1-.88*s.dark,sky=(1-.88*s.dark)*(1-.54*s.rain-.22*s.clouds);
-      for(let i=0;i<backdrop.length;i++){
-        const b=backdrop[i]*dim,c=ceiling[i]*s.tank,w=windows[i]*sky,l=lamps[i]*s.lamp,k=offset+i*4;
-        envPixels[k]=255*Math.min(1,b+w*(.80+.11*s.warm)+l*.94+c+.013);
-        envPixels[k+1]=255*Math.min(1,b+w*(.80-.25*s.warm)+l*.52+c+windows[i]*s.dark*(.046+.085*s.twilight)+.011);
-        envPixels[k+2]=255*Math.min(1,b*.94+w*(.88-.51*s.warm)+l*.20+c+windows[i]*s.dark*(.134+.115*s.twilight)+.013);
-        envPixels[k+3]=255;
+      for(let i=0;i<pool.length;i++){
+        const p=pool[i],k=offset+i*4,w=side[i]*sky;
+        const r=p*(s.tank*.82+s.moon*.03)+lamp[i]*(s.tank*.95+s.moon*.06)+w*(.36+.12*s.warm)+front[i]*(1-.85*s.dark)+.008;
+        const g=p*(s.tank*.84+s.moon*.07)+lamp[i]*(s.tank*.97+s.moon*.12)+w*(.40-.04*s.warm)+front[i]*(1-.85*s.dark)+.009;
+        const bl=p*(s.tank*.87+s.moon*.22)+lamp[i]*(s.tank*.99+s.moon*.36)+w*(.46-.14*s.warm)+front[i]*(1-.8*s.dark)+.014;
+        envPixels[k]=255*Math.min(1,r);envPixels[k+1]=255*Math.min(1,g);envPixels[k+2]=255*Math.min(1,bl);envPixels[k+3]=255;
       }
       envTexture.needsUpdate=true;
       roomReflectionUniforms.roomEnvRow.value=active*.5;
-      prevDark=s.dark;prevWarm=s.warm;prevRain=s.rain;prevLamp=s.lamp;prevCloud=s.clouds;prevTwilight=s.twilight;
+      Object.assign(prev,{tank:s.tank,moon:s.moon,dark:s.dark,warm:s.warm,rain:s.rain,clouds:s.clouds});
       blend=ready&&!snap?0:1;ready=true;
     }
     roomReflectionUniforms.roomEnvBlend.value=blend*blend*(3-2*blend);
-    roomReflectionUniforms.roomReflectivity.value=.10+(1-s.tank)*.47*(1-s.dark)+s.lamp*.15+s.dark*.07;
+    roomReflectionUniforms.roomReflectivity.value=.08+(1-s.tank)*.30*(1-s.dark)+s.dark*.05;
   };
 }
 
-function sunDust(parent:T.Object3D){
-  const rand=random(224),data=new Float32Array(82*3);
-  for(let i=0;i<data.length;i++)data[i]=rand();
-  const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.BufferAttribute(data,3));
-  const material=new T.ShaderMaterial({
-    uniforms:roomUniforms,transparent:true,depthWrite:false,blending:T.AdditiveBlending,
-    vertexShader:roomLightGLSL+`
-      varying float glow;
-      void main(){
-        float travel=13.+position.z*184.;
-        vec3 p=vec3(mix(${number(bay.left)},${number(bay.right)},position.x),-44.+position.y*206.,${number(bay.back)})+sunRay*travel;
-        p+=vec3(sin(roomSeconds*.4+position.x*37.),cos(roomSeconds*.33+position.y*22.),sin(roomSeconds*.3+position.z*97.))*3.0;
-        vec4 v=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*v;
-        gl_PointSize=clamp(380./max(60.,-v.z),1.,4.2);
-        glow=windowSun(p)*(.15+.39*position.z);
-      }`,
-    fragmentShader:`varying float glow;void main(){float r=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(1.,.78,.49,glow*(1.-smoothstep(.09,1.,r))*.55);}`
-  });
-  const clouds=new T.Points(geometry,material);clouds.frustumCulled=false;parent.add(clouds);
-  return clouds;
-}
-
-export function roomLight(renderer:T.WebGLRenderer,group:T.Group,timers:GpuTimers,furniture:T.Group,transmit:T.Material[]){
-  const city=cityWindow(group),shadows=sunShadows(renderer,timers),environment=reflectRoom(),dust=sunDust(group);
+export function roomLight(){
+  roomUniforms.leafShadow.value=leafShadowTexture();
+  const environment=reflectCorner(),ray=vec();
   return {
-    async prepare(){await shadows.prepare();bakeLampShadows(renderer,furniture,transmit);},
-    visible(camera:T.PerspectiveCamera){city.visible(camera);dust.visible=city.group.visible&&roomUniforms.sunStrength.value>.004;},
     update(state:RoomLight,seconds:number,dt:number,snap=false){
       const u=roomUniforms;
       u.roomHour.value=state.hour;u.roomDark.value=state.dark;u.roomWarm.value=state.warm;u.roomTwilight.value=state.twilight;
       u.roomRain.value=state.rain;u.roomCloud.value=state.clouds;u.roomSeconds.value=seconds;
-      u.lampPower.value=state.lamp;u.tankPower.value=state.tank;u.moonPower.value=state.moon;
-      u.sunStrength.value=state.sun;u.sunRay.value.copy(state.ray);
-      shadows.update(state,dt,snap);environment(state,dt,snap);
+      u.tankPower.value=state.tank;u.moonPower.value=state.moon;
+      const sky=(1-state.dark)*(1-.42*state.rain)*(1-.24*state.clouds);
+      u.skyLight.value=sky;u.sunStrength.value=state.sun;
+      // The window is on the left, so the late sun travels to +x and slightly toward the wall.
+      const elevation=Math.asin(clamp(-state.ray.y,.03,.95));
+      const toward=mix(-.66,-.50,state.warm);
+      ray.set(Math.cos(elevation),0,toward*Math.cos(elevation)).normalize().multiplyScalar(Math.cos(elevation));ray.y=-Math.sin(elevation);
+      u.sunRay.value.copy(ray.normalize());
+      environment(state,sky,dt,snap);
     }
   };
 }
