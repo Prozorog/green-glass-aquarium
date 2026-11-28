@@ -195,6 +195,17 @@ async function run(){
     const sample=async()=>{await aq(()=>__aq.gpuProfile.start());await page.waitForTimeout(2600);const r=await aq(()=>__aq.gpuProfile.read());return r.passes['scene and corner']?.medianMs;};
     out.base=await sample();console.log('base',out.base);out.cost={};
     for(const names of patterns){const pattern='^('+names.split('+').join('|')+')$';await aq(p=>__aq.hide(p),pattern);await page.waitForTimeout(300);const v=await sample();await aq(()=>__aq.hide(null));await page.waitForTimeout(300);const b=await sample();out.cost[names]=+(b-v).toFixed(2);console.log(names,out.cost[names]);await aq(()=>__aq.hide(null));}
+  }else if(task==='ui'){
+    // The interface as a visitor sees it: Wide and Tank at 1920 × 1080, two panels, the feed hint, and a phone.
+    const [dir='qa/.work/ui']=rest;await mkdir(dir,{recursive:true});
+    await open('?');await at('13:00');await page.waitForTimeout(1200);
+    await page.click('[data-action="Wide"]');await page.waitForTimeout(1600);await shot(dir+'/wide.png');
+    await page.click('[data-action="Tank"]');await page.waitForTimeout(1600);await shot(dir+'/tank.png');
+    await page.click('[data-action="Time"]');await page.waitForTimeout(500);await shot(dir+'/time.png');
+    await page.click('[data-action="Species"]');await page.waitForTimeout(500);await shot(dir+'/species.png');
+    await page.click('[data-action="Species"]');await page.click('[data-action="Feed"]');await page.waitForTimeout(400);await shot(dir+'/feed.png');
+    await page.keyboard.press('Escape');await page.waitForTimeout(5200);await shot(dir+'/settled.png');
+    await page.setViewportSize({width:390,height:844});await page.waitForTimeout(1500);await shot(dir+'/phone.png');
   }else if(task.startsWith('load')){
     // A first visit in a fresh profile, then two return visits in the same profile (its IndexedDB persists).
     out.visits=[];

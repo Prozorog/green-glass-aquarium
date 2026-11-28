@@ -28,9 +28,16 @@ const strokes:Record<string,string>={
 export const icon=(key:string,size=21)=>'<svg aria-hidden="true" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">'+(strokes[key]||strokes.Light)+'</svg>';
 export function interfaceUI(root:HTMLElement,rig:Cameras,life:AquariumLife,sound:WaterSound,day:ApartmentDay,weather:WindowWeather,gpu:string,getAlgae:()=>number,setAlgae:(value:number)=>void,startCalm:()=>void){
   let panel='',armed=false,thumbs:string[]=[],chosen=0,lastFollow='';
-  let fps=0,fpsOutput:HTMLOutputElement|null=null;
+  let fps=0,fpsOutput:HTMLOutputElement|null=null,hintTimer=0;
   const actions=['Tank','Wide','Follow','Swim in','Feed','Time','Sound','Calm','Species'];
-  root.innerHTML='<header class="app-header"><div class="identity"><span class="identity-mark">'+icon('mark',31)+'</span><div><h1>Planted aquarium</h1><p>Freshwater <b>·</b> 90 × 45 × 45 cm</p></div></div><div class="status"><span class="live"><i></i><span data-clock></span></span><button class="round help" data-action="info" aria-label="Settings and controls" title="Settings and controls">'+icon('info',22)+'</button></div></header><button class="sleep-chip" data-wake hidden>The tank is sleeping. Lights on for an hour?</button><div id="context"></div><aside id="panel" hidden></aside><div class="bottom"><nav class="dock" aria-label="Aquarium controls">'+actions.map((a,i)=>(i===4||i===7?'<i class="divider"></i>':'')+'<button type="button" data-action="'+a+'" aria-label="'+a+'" title="'+(a==='Species'?'Species drawer':a)+'">'+icon(a,22)+'<span>'+(a==='Species'?species.length+' species · '+species.reduce((n,s)=>n+s.count,0):a)+'</span></button>').join('')+'</nav><p class="hint"></p></div>';
+  // Views on the left, things to do in the middle, then Calm and the inhabitants chip.
+  const groups=[['Tank','Wide','Follow','Swim in'],['Feed','Time','Sound'],['Calm','Species']];
+  const total=species.reduce((n,s)=>n+s.count,0);
+  const dockButton=(a:string)=>'<button type="button" data-action="'+a+'" aria-label="'+(a==='Species'?'Species drawer':a)+'" title="'+(a==='Species'?'Species drawer':a)+'"'+(a==='Species'?' class="species-chip"':'')+'>'+icon(a,20)+'<span>'+(a==='Species'?'<b>'+species.length+'</b> species · <b>'+total+'</b>':a)+'</span></button>';
+  root.innerHTML='<header class="app-header"><div class="identity"><span class="identity-mark">'+icon('mark',24)+'</span><div><h1>Planted aquarium</h1><p>Freshwater<b></b>90 × 45 × 45 cm<b></b><span>'+species.length+' species</span></p></div></div>'
+    +'<div class="status"><span class="live" title="Time in the aquarium"><i></i><span data-clock></span></span><span class="status-rule"></span><button class="round help" data-action="info" aria-label="Settings and controls" title="Settings and controls">'+icon('info',19)+'</button></div></header>'
+    +'<button class="sleep-chip" data-wake hidden>The tank is sleeping. Lights on for an hour?</button><div id="context"></div><aside id="panel" hidden></aside>'
+    +'<div class="bottom"><p class="hint" aria-live="polite"></p><nav class="dock" aria-label="Aquarium controls">'+groups.map(g=>'<div class="dock-group">'+g.map(dockButton).join('')+'</div>').join('<i class="divider"></i>')+'</nav></div>';
   const drawer=root.querySelector<HTMLElement>('#panel')!,context=root.querySelector<HTMLElement>('#context')!,hint=root.querySelector<HTMLElement>('.hint')!;
   const clock=root.querySelector<HTMLElement>('[data-clock]')!,wake=root.querySelector<HTMLButtonElement>('[data-wake]')!;
   const segmented=(attribute:string,labels:readonly string[],active:string)=>'<div class="segments">'+labels.map(s=>'<button data-'+attribute+'="'+s+'" aria-pressed="'+(active===s)+'">'+s+'</button>').join('')+'</div>';
@@ -68,7 +75,7 @@ export function interfaceUI(root:HTMLElement,rig:Cameras,life:AquariumLife,sound
     root.dataset.view=rig.mode;document.body.classList.toggle('feeding',armed);frame();
     for(const a of actions){const active=a===rig.mode||(a==='Feed'&&armed)||panel===a;button(a).classList.toggle('active',active);button(a).setAttribute('aria-pressed',String(active));}
     button('info').classList.toggle('active',panel==='info');
-    const soundIcon=sound.muted?'muted':'Sound';if(button('Sound').dataset.icon!==soundIcon){button('Sound').innerHTML=icon(soundIcon,22)+'<span>Sound</span>';button('Sound').dataset.icon=soundIcon;}
+    const soundIcon=sound.muted?'muted':'Sound';if(button('Sound').dataset.icon!==soundIcon){button('Sound').innerHTML=icon(soundIcon,20)+'<span>Sound</span>';button('Sound').dataset.icon=soundIcon;}
     const key=(rig.follow?rig.follow.kind+'-'+rig.follow.index:rig.mode)+'-'+rig.glide;
     if(key!==lastFollow){
       lastFollow=key;context.innerHTML='';
@@ -78,7 +85,10 @@ export function interfaceUI(root:HTMLElement,rig:Cameras,life:AquariumLife,sound
       }else if(rig.mode==='Swim in')
         context.innerHTML='<button class="glide" data-glide aria-pressed="'+rig.glide+'">'+icon('glide',20)+(rig.glide?'Leave glide':'Start glide')+'</button>';
     }
-    hint.textContent=armed?'Click the water to drop food':rig.mode==='Tank'?'Drag to orbit  ·  Scroll to zoom':rig.mode==='Wide'?'Drag to look around  ·  Scroll in to the tank':rig.mode==='Follow'?'← →  Switch individual  ·  Esc to return':rig.glide?'Gliding through the aquarium  ·  Esc to return':'WASD to swim  ·  Drag to look  ·  Q / E to sink or rise';
+    const tip=armed?'Click the water to drop food':rig.mode==='Tank'?'Drag to orbit  ·  Scroll to zoom':rig.mode==='Wide'?'Drag to look around  ·  Scroll in to the tank':rig.mode==='Follow'?'← →  Switch individual  ·  Esc to return':rig.glide?'Gliding through the aquarium  ·  Esc to return':'WASD to swim  ·  Drag to look  ·  Q / E to sink or rise';
+    // The hint shows when it changes and fades after a few seconds, so it never sits over the tank for long.
+    if(tip!==hint.textContent){hint.textContent=tip;hint.classList.add('show');clearTimeout(hintTimer);hintTimer=setTimeout(()=>{if(!armed)hint.classList.remove('show');},4200);}
+    if(armed)hint.classList.add('show');
   }
   function frame(){
     const label=timeLabel(day.displayHour),status=day.live?'Live · '+label:label;
