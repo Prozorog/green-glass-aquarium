@@ -10,6 +10,7 @@ import {housing} from './housing';
 import {displayGLSL,volumeGLSL,measureVolume} from './water-volume';
 import {vec} from './shared';
 import {motionShadows} from './motion-shadows';
+import {algae} from './algae';
 export type Housing=ReturnType<typeof housing>;
 export function createRenderer(canvas:HTMLCanvasElement,studio=false){
   const renderer=new T.WebGLRenderer({canvas,antialias:studio,alpha:false,powerPreference:'default',preserveDrawingBuffer:false});
@@ -42,9 +43,9 @@ export function optics(renderer:T.WebGLRenderer,scene:T.Scene,house:Housing,lite
   const surfaceBounds=new T.Box3(vec(-44.5,42.6,-22),vec(44.5,43.4,22));
   const frustum=new T.Frustum(),clipMatrix=new T.Matrix4();
   const post=new T.Scene(),cam=new T.Camera();
-  const fx=new T.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{...panes.uniforms,worldClip:{value:new T.Matrix4()},source:{value:main.texture},motesImage:{value:motes.texture},depthMap:{value:main.depthTexture},px:{value:new T.Vector2()},focus:{value:10},dof:{value:0},crossing:{value:0},nearFar:{value:new T.Vector2(.09,1400)},inverseProjection:{value:new T.Matrix4()},cameraWorld:{value:new T.Matrix4()},eye:{value:vec()},enableVolume:{value:1},proof:{value:0},night,evening,clock,waterEnabled:waterSwitch,waveMap:waveTexture,surfaceMirror:{value:top.texture},surfaceMatrix:{value:top.matrix}},
+  const fx=new T.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{...panes.uniforms,worldClip:{value:new T.Matrix4()},source:{value:main.texture},motesImage:{value:motes.texture},depthMap:{value:main.depthTexture},px:{value:new T.Vector2()},focus:{value:10},dof:{value:0},crossing:{value:0},nearFar:{value:new T.Vector2(.09,1400)},inverseProjection:{value:new T.Matrix4()},cameraWorld:{value:new T.Matrix4()},eye:{value:vec()},enableVolume:{value:1},proof:{value:0},night,evening,clock,algae,waterEnabled:waterSwitch,waveMap:waveTexture,surfaceMirror:{value:top.texture},surfaceMatrix:{value:top.matrix},mirrorPixel:{value:1/(lite?384:640)}},
     vertexShader:fullVertex,
-    toneMapped:false,fragmentShader:[volumeGLSL,displayGLSL,waveSample,'uniform sampler2D source;uniform float waterEnabled;uniform float clock;',surfaceGLSL,paneGLSL,shaftGLSL,
+    toneMapped:false,fragmentShader:[volumeGLSL,displayGLSL,waveSample,'uniform sampler2D source;uniform float waterEnabled;uniform float clock;',surfaceGLSL,paneGLSL,shaftGLSL(lite),
       'uniform float proof;uniform sampler2D depthMap,motesImage;uniform vec2 px;uniform vec2 nearFar;uniform float focus;uniform float dof;uniform float crossing;varying vec2 q;',
       lite?`float luma(vec3 c){return dot(c,vec3(.25,.66,.09));}
       vec3 antialias(vec2 uv,vec3 c){
