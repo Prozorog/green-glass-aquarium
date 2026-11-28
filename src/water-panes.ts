@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {tankMirror} from './water-mirrors';
+import {roomReflectionGLSL} from './room-light';
 
 const definitions=[
   ['Left',new T.Vector3(-1,0,0),new T.Vector3(-44.44,22,0)],
@@ -33,6 +34,7 @@ export function paneMirrors(renderer:T.WebGLRenderer,scene:T.Scene,size:number,h
 }
 
 export const paneGLSL=`
+${roomReflectionGLSL}
 uniform sampler2D paneLeft,paneRight,paneBack,paneFront;
 uniform mat4 matLeft,matRight,matBack,matFront,worldClip;
 #ifdef MIRROR_HISTORY
@@ -71,7 +73,7 @@ vec3 roomThroughGlass(vec3 p,vec3 r,vec3 n){
     vec3 floorColor=vec3(.151,.142,.113)*(.97+.03*sin(end.x*.08+sin(end.z*.055)));
     room=mix(room,floorColor,oak*smoothstep(.16,.72,-air.y));
   }
-  return mix(room,room*vec3(.085,.13,.24),night);
+  return mix(mix(room,room*vec3(.085,.13,.24),night),roomEnvironment(air),.44);
 }
 vec3 paneAt(vec3 src,vec2 uv,vec3 r,float hit,float depth,bool entering){
   if(hit<.001||hit>=depth-.012)return src;
@@ -95,6 +97,7 @@ vec3 paneAt(vec3 src,vec2 uv,vec3 r,float hit,float depth,bool entering){
   src=mix(src,refracted,smoothstep(.04,.62,angle)*.64);
   float grazing=smoothstep(.30,.79,angle)*.89;
   if(grazing>.002)src=mix(src,reflectedPane(p,n,shift*.33),grazing);
-  return src;
+  float f=.019+.981*pow(1.-mu,5.);
+  return mix(src,roomEnvironment(reflect(r,n)),f*roomReflectivity);
 }
 `;

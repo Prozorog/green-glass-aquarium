@@ -3,7 +3,7 @@ import {vec,TAU} from './shared';
 import {waterSwitch,waveSample,waveTexture} from './waves';
 import {night,evening} from './lighting';
 import {algae,glassPatina,patinaNoise} from './algae';
-import {grainMaterial} from './room-materials';
+import {grainMaterial,roomLightGLSL,roomMaterial,roomUniforms} from './room-materials';
 import {consolidateRoom,furnish,rounded,windowFrame} from './room-layout';
 
 function box(parent:T.Object3D,size:number[],position:number[],material:T.Material){
@@ -16,9 +16,9 @@ function pipe(parent:T.Object3D,points:number[][],radius:number,material:T.Mater
 }
 export function housing(scene:T.Scene){
   const group=new T.Group();scene.add(group);
-  const wallMat=new T.ShaderMaterial({uniforms:{night,evening,waveMap:waveTexture,waterEnabled:waterSwitch},vertexShader:'varying vec3 w;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
+  const wallMat=new T.ShaderMaterial({uniforms:{...roomUniforms,night,evening,waveMap:waveTexture,waterEnabled:waterSwitch},vertexShader:'varying vec3 w;varying vec3 n;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;n=mat3(modelMatrix)*normal;gl_Position=projectionMatrix*viewMatrix*p;}',
     fragmentShader:[
-      waveSample,'varying vec3 w;uniform float night;uniform float evening;uniform float waterEnabled;void main(){',
+      waveSample,roomLightGLSL,'varying vec3 w,n;uniform float night;uniform float evening;uniform float waterEnabled;void main(){',
       'vec2 daylight=(vec2(w.x+w.z*.34,w.y)-vec2(-57.,132.))/vec2(260.,152.);float spot=exp(-dot(daylight,daylight));',
       'float shaded=exp(-pow(abs(w.x+1.)/97.,4.)-pow(abs(w.y-14.)/66.,4.))*(1.-smoothstep(-182.,-35.,w.z));',
       'float glow=exp(-dot((w-vec3(-7.,106.,-14.))/vec3(94.,108.,173.),(w-vec3(-7.,106.,-14.))/vec3(94.,108.,173.)));',
@@ -26,9 +26,16 @@ export function housing(scene:T.Scene){
       'vec3 stroke=sin(w*vec3(.16,.059,.23)+sin(w.zxy*.29)*1.5);col*=1.+.011*stroke.x*stroke.y+.006*stroke.z*stroke.y;',
       'float corners=exp(-(330.-abs(w.x))*.064)+exp(-(w.y+70.5)*.081)+exp(-(230.-w.y)*.068);col*=1.-.105*min(1.,corners);',
       'vec2 ceilingPatch=vec2(w.x*.37,(w.z+5.)*.21);float spill=exp(-dot(ceilingPatch/vec2(35.,19.),ceilingPatch/vec2(35.,19.)));',
-      'if(waterEnabled>.5&&spill>.025&&w.y>121.){vec4 ripple=wavesAt(ceilingPatch);float light=wavesAt(ceilingPatch-ripple.yz*3.6).a;col+=vec3(.040,.047,.035)*spill*light*smoothstep(121.,228.,w.y);}',
-      'if(waterEnabled>.5&&w.z<-180.&&abs(w.x)<112.&&w.y<80.){vec2 wallPatch=vec2(w.x*.43,17.-w.y*.43);vec4 ripple=wavesAt(wallPatch);float light=wavesAt(wallPatch-ripple.yz*2.9).a;float spill=exp(-pow(w.x/67.,2.)-pow((w.y-7.)/36.,2.));col+=vec3(.016,.021,.014)*light*spill;}',
-      'col=mix(col,col*vec3(1.07,.80,.64),evening);col=mix(col,col*vec3(.08,.13,.24)+vec3(.007,.012,.024),night);gl_FragColor=vec4(col,1.);',
+      'vec3 normal=normalize(n);float pale=1.-smoothstep(9.8,12.7,roomHour);',
+      'float d=1./(1.+dot(w-vec3(-330.,92.,113.),w-vec3(-330.,92.,113.))*.000011);',
+      'col*=mix(.85,1.17,smoothstep(.09,.60,d))*(1.-.20*roomCloud)*mix(vec3(1.),vec3(.78,.89,1.05),pale*.65);',
+      'col=mix(col,col*vec3(1.10,.85,.72),roomWarm);col=mix(col,col*vec3(.045,.057,.112)+vec3(.006,.008,.018),roomDark);',
+      'col+=lampFalloff(w)*vec3(.215,.111,.039)+aquariumSpill(w)*vec3(.083,.112,.081)*roomDark;',
+      'col+=windowSun(w+normal*.6)*vec3(.44,.204,.083)*(.26+.74*max(0.,-dot(sunRay,normal)));',
+      'float ripplePower=tankPower+.24*moonPower;',
+      'if(waterEnabled>.5&&spill>.025&&w.y>121.){vec4 ripple=wavesAt(ceilingPatch);float light=wavesAt(ceilingPatch-ripple.yz*3.6).a;col+=vec3(.046,.055,.048)*spill*light*smoothstep(121.,228.,w.y)*ripplePower*(1.+.60*roomDark);}',
+      'if(waterEnabled>.5&&w.z<-180.&&abs(w.x)<112.&&w.y<80.){vec2 wallPatch=vec2(w.x*.43,17.-w.y*.43);vec4 ripple=wavesAt(wallPatch);float light=wavesAt(wallPatch-ripple.yz*2.9).a;float mist=exp(-pow(w.x/67.,2.)-pow((w.y-7.)/36.,2.));col+=vec3(.016,.021,.014)*light*mist*ripplePower;}',
+      'gl_FragColor=vec4(col,1.);',
       '#include <tonemapping_fragment>','#include <colorspace_fragment>','}'].join('\n')});
   box(group,[661,301,.5],[0,79.5,-182.75],wallMat);
   box(group,[661,301,.5],[0,79.5,570.25],wallMat);
@@ -39,13 +46,20 @@ export function housing(scene:T.Scene){
   for(const [a,b] of [[-70.5,bottom],[top,230]])
     box(group,[.5,b-a,near-far],[-330.25,(a+b)*.5,(near+far)*.5],wallMat);
   box(group,[661,.6,752],[0,230,193.4],wallMat);
-  const floor=box(group,[661,1,752],[0,-71,193.4],grainMaterial(0xac936e,true));floor.receiveShadow=true;
-  const room=furnish(group);consolidateRoom(room.staticRoom);consolidateRoom(room.tankTools);
+  const floorMat=grainMaterial(0xac936e,true,true);roomMaterial(floorMat,'floor');
+  const floor=box(group,[661,1,752],[0,-71,193.4],floorMat);
+  const room=furnish(group);
+  const furniture=new Set<T.MeshStandardMaterial>();
+  room.staticRoom.traverse(o=>{if(o instanceof T.Mesh&&o.material instanceof T.MeshStandardMaterial)furniture.add(o.material);});
+  for(const mat of furniture)roomMaterial(mat,mat===room.curtain?'curtain':'furniture');
+  room.curtain.transparent=true;room.curtain.opacity=.87;room.curtain.depthWrite=false;room.curtain.forceSinglePass=true;
+  consolidateRoom(room.staticRoom);consolidateRoom(room.tankTools);
   const contactMat=new T.ShaderMaterial({uniforms:{night},transparent:true,depthWrite:false,
     vertexShader:'varying vec2 p;void main(){p=(uv-.5)*2.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader:'uniform float night;varying vec2 p;void main(){vec2 d=max(abs(p)-vec2(.64,.48),vec2(0.));float s=exp(-dot(d,d)*29.);float fade=(1.-smoothstep(.89,1.,abs(p.x)))*(1.-smoothstep(.89,1.,abs(p.y)));gl_FragColor=vec4(.007,.006,.004,s*.44*fade*(1.-.38*night));}'});
   const contact=new T.Mesh(new T.PlaneGeometry(139,87),contactMat);contact.rotation.x=-Math.PI/2;contact.position.set(0,-70.487,-1.8);group.add(contact);
   const walnut=grainMaterial(0x42382e), edge=grainMaterial(0x382f27);
+  roomMaterial(walnut,'cabinet');roomMaterial(edge,'cabinet');
   box(group,[89.8,69.7,44.7],[0,-35.35,-.1],edge);
   const lid=box(group,[91.3,1.35,46.1],[0,-.77,0],walnut);lid.receiveShadow=true;
   const ledge=new T.Mesh(rounded(13,1.23,6.85,.56),walnut);
