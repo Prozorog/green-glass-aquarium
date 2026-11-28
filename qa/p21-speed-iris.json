@@ -1,0 +1,1106 @@
+{
+  "task": "speed-iris",
+  "errors": [],
+  "failed": [],
+  "warnings": [
+    "THREE.WebGLProgram: Program Info Log: (210,91-147): warning X4122: sum of 0.996094 and -2.98545e-017 cannot be represented accurately in double precision\n(209,41-69): warning X4122: sum of 1 and -1.49272e-017 cannot be represented accurately in double precision\n(210,92-120): warning X4122: sum of 1 and -1.49272e-017 cannot be represented accurately in double precision\n(209,41-69): warning X4122: sum of 1 and -1.66644e-018 cannot be represented accurately in double precision\n(210,92-120): warning X4122: sum of 1 and -1.66644e-018 cannot be represented accurately in double precision",
+    "THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed.",
+    "THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed.",
+    "THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed.",
+    "THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed.",
+    "THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed.",
+    "THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed.",
+    "THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed.",
+    "THREE.WebGLProgram: Program Info Log: (643,1): warning X4000: use of potentially uninitialized variable (f_timberPattern)",
+    "THREE.WebGLProgram: Program Info Log: (666,1): warning X4000: use of potentially uninitialized variable (f_timberPattern)",
+    "THREE.WebGLProgram: Program Info Log: (238,1): warning X4000: use of potentially uninitialized variable (f_ceilingLight)\n(389,1): warning X4000: use of potentially uninitialized variable (f_reflectedPane)"
+  ],
+  "gpu": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x000046A6) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "firstFrameMs": 17822,
+  "adapterMatches": true,
+  "display": {
+    "viewport": [
+      1920,
+      1080
+    ],
+    "dpr": 1,
+    "drawingBuffer": [
+      1920,
+      1080
+    ],
+    "lite": true
+  },
+  "tankSweepYaw": [
+    233.05548616995918,
+    35.32438166022455,
+    275.3050240503353
+  ],
+  "Tank": {
+    "frames": 740,
+    "seconds": 14.674,
+    "medianFps": 48.08,
+    "p95Ms": 27.9,
+    "worstAfter5Ms": 34.9,
+    "cpuP95Ms": 6.4,
+    "cpuWorstMs": 8.3,
+    "long": [],
+    "drawCalls": 229,
+    "triangles": 2558352,
+    "gpu": {
+      "available": true,
+      "invalid": 0,
+      "unresolved": 5,
+      "passes": {
+        "wave field": {
+          "samples": 246,
+          "medianMs": 0.639,
+          "p95Ms": 0.775
+        },
+        "moving shadows": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        },
+        "scene and corner": {
+          "samples": 246,
+          "medianMs": 11.272,
+          "p95Ms": 13.291
+        },
+        "tank mirrors": {
+          "samples": 246,
+          "medianMs": 2.818,
+          "p95Ms": 3.727
+        },
+        "air capture": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        },
+        "suspended particles": {
+          "samples": 246,
+          "medianMs": 0.167,
+          "p95Ms": 0.206
+        },
+        "light shafts": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        },
+        "water and display": {
+          "samples": 246,
+          "medianMs": 1.726,
+          "p95Ms": 2.062
+        },
+        "Calm dissolve": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        }
+      }
+    }
+  },
+  "Glide": {
+    "frames": 576,
+    "seconds": 15.015,
+    "medianFps": 35.97,
+    "p95Ms": 48.6,
+    "worstAfter5Ms": 69.3,
+    "cpuP95Ms": 6.3,
+    "cpuWorstMs": 8.2,
+    "long": [
+      {
+        "at": 5,
+        "ms": 48.6,
+        "cpu": 4.3
+      },
+      {
+        "at": 5.08,
+        "ms": 48.6,
+        "cpu": 1.9
+      },
+      {
+        "at": 5.17,
+        "ms": 48.6,
+        "cpu": 4.8
+      },
+      {
+        "at": 5.25,
+        "ms": 41.8,
+        "cpu": 3.9
+      },
+      {
+        "at": 5.33,
+        "ms": 41.6,
+        "cpu": 4.9
+      },
+      {
+        "at": 5.42,
+        "ms": 41.5,
+        "cpu": 3.1
+      },
+      {
+        "at": 5.5,
+        "ms": 48.9,
+        "cpu": 3.7
+      },
+      {
+        "at": 5.58,
+        "ms": 41.5,
+        "cpu": 4.4
+      },
+      {
+        "at": 5.66,
+        "ms": 48.7,
+        "cpu": 7.9
+      },
+      {
+        "at": 5.74,
+        "ms": 41.6,
+        "cpu": 3.1
+      },
+      {
+        "at": 5.82,
+        "ms": 48.8,
+        "cpu": 3.9
+      },
+      {
+        "at": 5.9,
+        "ms": 41.6,
+        "cpu": 2.6
+      },
+      {
+        "at": 5.97,
+        "ms": 41.4,
+        "cpu": 4.1
+      },
+      {
+        "at": 6.06,
+        "ms": 48.7,
+        "cpu": 3.5
+      },
+      {
+        "at": 6.13,
+        "ms": 48.5,
+        "cpu": 5.2
+      },
+      {
+        "at": 6.21,
+        "ms": 41.6,
+        "cpu": 3.9
+      },
+      {
+        "at": 6.29,
+        "ms": 42,
+        "cpu": 5
+      },
+      {
+        "at": 6.37,
+        "ms": 41.6,
+        "cpu": 2.5
+      },
+      {
+        "at": 6.44,
+        "ms": 41.5,
+        "cpu": 4.1
+      },
+      {
+        "at": 6.52,
+        "ms": 41.6,
+        "cpu": 4.1
+      },
+      {
+        "at": 6.6,
+        "ms": 41.6,
+        "cpu": 6.2
+      },
+      {
+        "at": 6.68,
+        "ms": 41.7,
+        "cpu": 4.5
+      },
+      {
+        "at": 6.76,
+        "ms": 41.7,
+        "cpu": 3.9
+      },
+      {
+        "at": 6.84,
+        "ms": 41.6,
+        "cpu": 7
+      },
+      {
+        "at": 6.92,
+        "ms": 41.7,
+        "cpu": 4
+      },
+      {
+        "at": 6.99,
+        "ms": 41.5,
+        "cpu": 4.7
+      },
+      {
+        "at": 7.07,
+        "ms": 48.5,
+        "cpu": 4.5
+      },
+      {
+        "at": 7.15,
+        "ms": 41.8,
+        "cpu": 3.2
+      },
+      {
+        "at": 7.23,
+        "ms": 41.6,
+        "cpu": 4.5
+      },
+      {
+        "at": 7.31,
+        "ms": 41.5,
+        "cpu": 2.6
+      },
+      {
+        "at": 7.38,
+        "ms": 41.4,
+        "cpu": 3.8
+      },
+      {
+        "at": 7.46,
+        "ms": 41.4,
+        "cpu": 3
+      },
+      {
+        "at": 7.54,
+        "ms": 41.5,
+        "cpu": 3.1
+      },
+      {
+        "at": 7.62,
+        "ms": 41.7,
+        "cpu": 2.9
+      },
+      {
+        "at": 7.71,
+        "ms": 41.6,
+        "cpu": 4.3
+      },
+      {
+        "at": 7.79,
+        "ms": 48.6,
+        "cpu": 4.5
+      },
+      {
+        "at": 7.87,
+        "ms": 41.6,
+        "cpu": 6.1
+      },
+      {
+        "at": 7.95,
+        "ms": 41.5,
+        "cpu": 4.5
+      },
+      {
+        "at": 8.05,
+        "ms": 48.6,
+        "cpu": 4.7
+      },
+      {
+        "at": 8.13,
+        "ms": 41.6,
+        "cpu": 4.7
+      },
+      {
+        "at": 8.21,
+        "ms": 41.5,
+        "cpu": 5.5
+      },
+      {
+        "at": 8.35,
+        "ms": 41.6,
+        "cpu": 4.4
+      },
+      {
+        "at": 8.5,
+        "ms": 41.7,
+        "cpu": 4.3
+      },
+      {
+        "at": 8.65,
+        "ms": 41.6,
+        "cpu": 5.1
+      },
+      {
+        "at": 8.79,
+        "ms": 41.4,
+        "cpu": 4.4
+      },
+      {
+        "at": 8.94,
+        "ms": 41.6,
+        "cpu": 4.1
+      },
+      {
+        "at": 9.01,
+        "ms": 41.6,
+        "cpu": 2.3
+      },
+      {
+        "at": 9.16,
+        "ms": 41.7,
+        "cpu": 4.8
+      },
+      {
+        "at": 9.24,
+        "ms": 41.6,
+        "cpu": 3.9
+      },
+      {
+        "at": 9.31,
+        "ms": 41.6,
+        "cpu": 2.3
+      },
+      {
+        "at": 9.38,
+        "ms": 41.6,
+        "cpu": 4.3
+      },
+      {
+        "at": 9.46,
+        "ms": 41.6,
+        "cpu": 3.3
+      },
+      {
+        "at": 9.53,
+        "ms": 41.7,
+        "cpu": 3.6
+      },
+      {
+        "at": 9.6,
+        "ms": 41.4,
+        "cpu": 3.4
+      },
+      {
+        "at": 9.67,
+        "ms": 41.7,
+        "cpu": 4.1
+      },
+      {
+        "at": 9.74,
+        "ms": 41.8,
+        "cpu": 5.9
+      },
+      {
+        "at": 9.89,
+        "ms": 41.7,
+        "cpu": 2.3
+      },
+      {
+        "at": 9.96,
+        "ms": 41.7,
+        "cpu": 6.6
+      },
+      {
+        "at": 10.03,
+        "ms": 41.7,
+        "cpu": 6.3
+      },
+      {
+        "at": 10.12,
+        "ms": 41.6,
+        "cpu": 5.8
+      },
+      {
+        "at": 10.19,
+        "ms": 69.3,
+        "cpu": 8
+      },
+      {
+        "at": 10.24,
+        "ms": 41.6,
+        "cpu": 7.5
+      },
+      {
+        "at": 10.4,
+        "ms": 41.7,
+        "cpu": 4.2
+      },
+      {
+        "at": 10.48,
+        "ms": 41.8,
+        "cpu": 5.3
+      },
+      {
+        "at": 10.55,
+        "ms": 41.8,
+        "cpu": 4.6
+      },
+      {
+        "at": 10.69,
+        "ms": 41.4,
+        "cpu": 3.4
+      },
+      {
+        "at": 10.76,
+        "ms": 41.6,
+        "cpu": 3.5
+      },
+      {
+        "at": 10.91,
+        "ms": 41.5,
+        "cpu": 7.3
+      },
+      {
+        "at": 11.06,
+        "ms": 41.7,
+        "cpu": 4.4
+      },
+      {
+        "at": 11.13,
+        "ms": 41.8,
+        "cpu": 2.8
+      },
+      {
+        "at": 11.2,
+        "ms": 41.6,
+        "cpu": 3.3
+      },
+      {
+        "at": 11.24,
+        "ms": 41.7,
+        "cpu": 2.5
+      },
+      {
+        "at": 11.36,
+        "ms": 41.8,
+        "cpu": 3.8
+      },
+      {
+        "at": 11.43,
+        "ms": 41.8,
+        "cpu": 4.8
+      },
+      {
+        "at": 11.51,
+        "ms": 41.8,
+        "cpu": 3.8
+      },
+      {
+        "at": 11.58,
+        "ms": 41.7,
+        "cpu": 3.8
+      },
+      {
+        "at": 11.65,
+        "ms": 41.8,
+        "cpu": 2.5
+      },
+      {
+        "at": 11.73,
+        "ms": 41.5,
+        "cpu": 6.9
+      },
+      {
+        "at": 11.81,
+        "ms": 48.3,
+        "cpu": 2.5
+      },
+      {
+        "at": 11.9,
+        "ms": 48.8,
+        "cpu": 2.8
+      },
+      {
+        "at": 11.99,
+        "ms": 48.7,
+        "cpu": 3.9
+      },
+      {
+        "at": 12.07,
+        "ms": 48.8,
+        "cpu": 3.8
+      },
+      {
+        "at": 12.15,
+        "ms": 41.6,
+        "cpu": 3.6
+      },
+      {
+        "at": 12.22,
+        "ms": 41.9,
+        "cpu": 3.1
+      },
+      {
+        "at": 12.31,
+        "ms": 41.5,
+        "cpu": 5.6
+      },
+      {
+        "at": 12.39,
+        "ms": 41.5,
+        "cpu": 2.8
+      },
+      {
+        "at": 12.47,
+        "ms": 41.8,
+        "cpu": 2.3
+      },
+      {
+        "at": 12.54,
+        "ms": 41.8,
+        "cpu": 3
+      },
+      {
+        "at": 12.62,
+        "ms": 41.4,
+        "cpu": 2.4
+      },
+      {
+        "at": 12.7,
+        "ms": 48.6,
+        "cpu": 4.3
+      },
+      {
+        "at": 12.78,
+        "ms": 48.6,
+        "cpu": 4.3
+      },
+      {
+        "at": 12.85,
+        "ms": 41.6,
+        "cpu": 3.2
+      },
+      {
+        "at": 12.94,
+        "ms": 41.7,
+        "cpu": 5.3
+      },
+      {
+        "at": 13.01,
+        "ms": 41.8,
+        "cpu": 2.3
+      },
+      {
+        "at": 13.09,
+        "ms": 41.8,
+        "cpu": 4.1
+      },
+      {
+        "at": 13.17,
+        "ms": 41.8,
+        "cpu": 4.5
+      },
+      {
+        "at": 13.25,
+        "ms": 48.5,
+        "cpu": 6
+      },
+      {
+        "at": 13.33,
+        "ms": 41.6,
+        "cpu": 6.8
+      },
+      {
+        "at": 13.5,
+        "ms": 41.6,
+        "cpu": 7.6
+      },
+      {
+        "at": 13.58,
+        "ms": 41.6,
+        "cpu": 8.1
+      },
+      {
+        "at": 13.76,
+        "ms": 48.7,
+        "cpu": 8.1
+      },
+      {
+        "at": 13.85,
+        "ms": 55.5,
+        "cpu": 7
+      },
+      {
+        "at": 13.95,
+        "ms": 48.4,
+        "cpu": 7.3
+      },
+      {
+        "at": 14.01,
+        "ms": 41.6,
+        "cpu": 4.7
+      },
+      {
+        "at": 14.06,
+        "ms": 48.7,
+        "cpu": 7.5
+      },
+      {
+        "at": 14.15,
+        "ms": 48.6,
+        "cpu": 6.1
+      },
+      {
+        "at": 14.24,
+        "ms": 41.8,
+        "cpu": 5.3
+      },
+      {
+        "at": 14.32,
+        "ms": 41.9,
+        "cpu": 4.3
+      },
+      {
+        "at": 14.4,
+        "ms": 41.7,
+        "cpu": 5.8
+      },
+      {
+        "at": 14.49,
+        "ms": 48.7,
+        "cpu": 3.7
+      },
+      {
+        "at": 14.56,
+        "ms": 41.7,
+        "cpu": 3
+      },
+      {
+        "at": 14.64,
+        "ms": 41.7,
+        "cpu": 4.6
+      },
+      {
+        "at": 14.72,
+        "ms": 41.4,
+        "cpu": 3.5
+      },
+      {
+        "at": 14.8,
+        "ms": 41.8,
+        "cpu": 2.5
+      }
+    ],
+    "drawCalls": 177,
+    "triangles": 3823309,
+    "gpu": {
+      "available": true,
+      "invalid": 0,
+      "unresolved": 5,
+      "passes": {
+        "wave field": {
+          "samples": 192,
+          "medianMs": 0.638,
+          "p95Ms": 0.813
+        },
+        "moving shadows": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        },
+        "scene and corner": {
+          "samples": 191,
+          "medianMs": 16.461,
+          "p95Ms": 19.924
+        },
+        "tank mirrors": {
+          "samples": 191,
+          "medianMs": 3.143,
+          "p95Ms": 3.911
+        },
+        "air capture": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        },
+        "suspended particles": {
+          "samples": 191,
+          "medianMs": 0.162,
+          "p95Ms": 0.221
+        },
+        "light shafts": {
+          "samples": 191,
+          "medianMs": 0.15,
+          "p95Ms": 0.195
+        },
+        "water and display": {
+          "samples": 191,
+          "medianMs": 1.883,
+          "p95Ms": 2.451
+        },
+        "Calm dissolve": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        }
+      }
+    }
+  },
+  "Follow": {
+    "frames": 634,
+    "seconds": 15.029,
+    "medianFps": 36.1,
+    "p95Ms": 41.7,
+    "worstAfter5Ms": 41.9,
+    "cpuP95Ms": 5.9,
+    "cpuWorstMs": 8.2,
+    "long": [
+      {
+        "at": 5.32,
+        "ms": 41.8,
+        "cpu": 4.8
+      },
+      {
+        "at": 5.39,
+        "ms": 41.9,
+        "cpu": 3.3
+      },
+      {
+        "at": 5.53,
+        "ms": 41.5,
+        "cpu": 2.3
+      },
+      {
+        "at": 5.87,
+        "ms": 41.5,
+        "cpu": 4.1
+      },
+      {
+        "at": 6.68,
+        "ms": 41.6,
+        "cpu": 4.9
+      },
+      {
+        "at": 6.88,
+        "ms": 41.7,
+        "cpu": 2.6
+      },
+      {
+        "at": 7.01,
+        "ms": 41.4,
+        "cpu": 3.2
+      },
+      {
+        "at": 7.35,
+        "ms": 41.9,
+        "cpu": 3.1
+      },
+      {
+        "at": 7.42,
+        "ms": 41.6,
+        "cpu": 3.9
+      },
+      {
+        "at": 7.63,
+        "ms": 41.8,
+        "cpu": 3.6
+      },
+      {
+        "at": 7.85,
+        "ms": 41.6,
+        "cpu": 2.3
+      },
+      {
+        "at": 7.99,
+        "ms": 41.6,
+        "cpu": 3
+      },
+      {
+        "at": 8.06,
+        "ms": 41.6,
+        "cpu": 2.3
+      },
+      {
+        "at": 8.22,
+        "ms": 41.7,
+        "cpu": 4.9
+      },
+      {
+        "at": 8.29,
+        "ms": 41.7,
+        "cpu": 3.2
+      },
+      {
+        "at": 8.36,
+        "ms": 41.5,
+        "cpu": 2.7
+      },
+      {
+        "at": 9.54,
+        "ms": 41.5,
+        "cpu": 4.1
+      },
+      {
+        "at": 9.61,
+        "ms": 41.7,
+        "cpu": 4.2
+      },
+      {
+        "at": 9.75,
+        "ms": 41.8,
+        "cpu": 5.5
+      },
+      {
+        "at": 9.9,
+        "ms": 41.6,
+        "cpu": 3.3
+      },
+      {
+        "at": 9.97,
+        "ms": 41.7,
+        "cpu": 2.8
+      },
+      {
+        "at": 10.17,
+        "ms": 41.7,
+        "cpu": 7.6
+      },
+      {
+        "at": 11.81,
+        "ms": 41.7,
+        "cpu": 2.5
+      },
+      {
+        "at": 11.88,
+        "ms": 41.4,
+        "cpu": 3.2
+      },
+      {
+        "at": 12.15,
+        "ms": 41.8,
+        "cpu": 5.7
+      },
+      {
+        "at": 12.49,
+        "ms": 41.4,
+        "cpu": 3.4
+      },
+      {
+        "at": 12.56,
+        "ms": 41.8,
+        "cpu": 2.6
+      },
+      {
+        "at": 12.62,
+        "ms": 41.6,
+        "cpu": 4.1
+      },
+      {
+        "at": 12.76,
+        "ms": 41.6,
+        "cpu": 3.3
+      },
+      {
+        "at": 12.83,
+        "ms": 41.6,
+        "cpu": 2.7
+      },
+      {
+        "at": 13.31,
+        "ms": 41.5,
+        "cpu": 4.2
+      }
+    ],
+    "drawCalls": 124,
+    "triangles": 3302777,
+    "gpu": {
+      "available": true,
+      "invalid": 0,
+      "unresolved": 6,
+      "passes": {
+        "wave field": {
+          "samples": 211,
+          "medianMs": 0.651,
+          "p95Ms": 0.791
+        },
+        "moving shadows": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        },
+        "scene and corner": {
+          "samples": 211,
+          "medianMs": 14.393,
+          "p95Ms": 18.831
+        },
+        "tank mirrors": {
+          "samples": 211,
+          "medianMs": 2.547,
+          "p95Ms": 4.093
+        },
+        "air capture": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        },
+        "suspended particles": {
+          "samples": 211,
+          "medianMs": 0.164,
+          "p95Ms": 0.207
+        },
+        "light shafts": {
+          "samples": 211,
+          "medianMs": 0.163,
+          "p95Ms": 0.215
+        },
+        "water and display": {
+          "samples": 211,
+          "medianMs": 1.944,
+          "p95Ms": 2.335
+        },
+        "Calm dissolve": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        }
+      }
+    }
+  },
+  "Wide": {
+    "frames": 890,
+    "seconds": 15.023,
+    "medianFps": 70.42,
+    "p95Ms": 21.2,
+    "worstAfter5Ms": 34.6,
+    "cpuP95Ms": 6.2,
+    "cpuWorstMs": 7.8,
+    "long": [],
+    "drawCalls": 228,
+    "triangles": 2424932,
+    "gpu": {
+      "available": true,
+      "invalid": 0,
+      "unresolved": 5,
+      "passes": {
+        "wave field": {
+          "samples": 296,
+          "medianMs": 0.659,
+          "p95Ms": 0.77
+        },
+        "moving shadows": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        },
+        "scene and corner": {
+          "samples": 296,
+          "medianMs": 8.881,
+          "p95Ms": 10.5
+        },
+        "tank mirrors": {
+          "samples": 296,
+          "medianMs": 1.915,
+          "p95Ms": 2.209
+        },
+        "air capture": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        },
+        "suspended particles": {
+          "samples": 296,
+          "medianMs": 0.192,
+          "p95Ms": 0.232
+        },
+        "light shafts": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        },
+        "water and display": {
+          "samples": 296,
+          "medianMs": 1.231,
+          "p95Ms": 1.478
+        },
+        "Calm dissolve": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        }
+      }
+    }
+  },
+  "Day-lapse": {
+    "frames": 666,
+    "seconds": 15.02,
+    "medianFps": 47.85,
+    "p95Ms": 34.6,
+    "worstAfter5Ms": 41.8,
+    "cpuP95Ms": 5.9,
+    "cpuWorstMs": 8.3,
+    "long": [
+      {
+        "at": 6.94,
+        "ms": 41.7,
+        "cpu": 6.9
+      },
+      {
+        "at": 7.1,
+        "ms": 41.5,
+        "cpu": 8.3
+      },
+      {
+        "at": 9.14,
+        "ms": 41.6,
+        "cpu": 5.8
+      },
+      {
+        "at": 9.42,
+        "ms": 41.8,
+        "cpu": 5.3
+      }
+    ],
+    "drawCalls": 207,
+    "triangles": 2335352,
+    "gpu": {
+      "available": true,
+      "invalid": 0,
+      "unresolved": 4,
+      "passes": {
+        "wave field": {
+          "samples": 222,
+          "medianMs": 0.662,
+          "p95Ms": 0.894
+        },
+        "moving shadows": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        },
+        "scene and corner": {
+          "samples": 221,
+          "medianMs": 13.234,
+          "p95Ms": 15.716
+        },
+        "tank mirrors": {
+          "samples": 221,
+          "medianMs": 1.44,
+          "p95Ms": 2.112
+        },
+        "air capture": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        },
+        "suspended particles": {
+          "samples": 221,
+          "medianMs": 0.196,
+          "p95Ms": 0.261
+        },
+        "light shafts": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        },
+        "water and display": {
+          "samples": 221,
+          "medianMs": 1.887,
+          "p95Ms": 2.459
+        },
+        "Calm dissolve": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "task": "live",
+  "errors": [],
+  "failed": [],
+  "warnings": [
+    "THREE.WebGLProgram: Program Info Log: (210,91-147): warning X4122: sum of 0.996094 and -2.98545e-017 cannot be represented accurately in double precision\n(209,41-69): warning X4122: sum of 1 and -1.49272e-017 cannot be represented accurately in double precision\n(210,92-120): warning X4122: sum of 1 and -1.49272e-017 cannot be represented accurately in double precision\n(209,41-69): warning X4122: sum of 1 and -1.66644e-018 cannot be represented accurately in double precision\n(210,92-120): warning X4122: sum of 1 and -1.66644e-018 cannot be represented accurately in double precision",
+    "THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed.",
+    "THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed.",
+    "THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed.",
+    "THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed.",
+    "THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed.",
+    "THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed.",
+    "THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed.",
+    "THREE.WebGLProgram: Program Info Log: (643,1): warning X4000: use of potentially uninitialized variable (f_timberPattern)",
+    "THREE.WebGLProgram: Program Info Log: (234,1): warning X4000: use of potentially uninitialized variable (f_ceilingLight)\n(372,1): warning X4000: use of potentially uninitialized variable (f_reflectedPane)"
+  ],
+  "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Laptop GPU (0x00002860) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "firstFrameMs": 15690,
+  "orbit": {
+    "maxYaw": 74.94,
+    "maxPitch": 68.87,
+    "settledYaw": 69.75
+  },
+  "wheelOut": "Tank",
+  "presets": {
+    "Morning": {
+      "hour": 8.476012930634141,
+      "tank": 0,
+      "moon": 0
+    },
+    "Day": {
+      "hour": 12.980970933416629,
+      "tank": 0.73,
+      "moon": 0
+    },
+    "Golden": {
+      "hour": 18.470113765949122,
+      "tank": 0.98,
+      "moon": 0
+    },
+    "Night": {
+      "hour": 22.97546055457768,
+      "tank": 0.27,
+      "moon": 0.73
+    }
+  },
+  "weather": [
+    "clear",
+    "clouds",
+    "rain",
+    "auto"
+  ],
+  "dayLapse": {
+    "active": true,
+    "advancedHours": 0.422
+  },
+  "flakes": 31,
+  "clearance": 4.700000095367445,
+  "calmView": "Tank",
+  "seconds": 60.1
+}

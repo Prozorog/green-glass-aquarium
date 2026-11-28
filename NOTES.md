@@ -1,5 +1,201 @@
 # Green Glass
 
+## 2.1
+
+**Done with gaps.** The scene now follows the gallery reference: a pale plaster corner with a soft pool of light under a slim pendant, a dark reclaimed table, and the tank, whose root rises out of the water and carries a small tree. The fish were rebuilt, and rummy-nose tetras and otocinclus joined them. Return visits open in under 3 s. The gaps are speed on Iris Xe (only Wide reaches 50 fps) and the first visit on Iris Xe (15.8–21.4 s against a target of 8 s). [Reference beside Wide](qa/compare-backdrop.png) · [Phase 2 against 2.1](qa/before-after-21.png)
+
+### What changed
+
+- **Corner.** The apartment, city, window, furniture and floor lamp are gone. A lime plaster wall stands 12 cm behind the tank. A black LED pendant on two cables is the tank light, and a reclaimed console table with checks and worn edges carries the tank. [Wide](stills/wide.png)
+- **Camera.** The orbit stays on the front arc: yaw ±70° and pitch −5° to 65°, with an elastic edge. Zooming out reaches the Wide framing, which replaces Room in the dock and in Calm. [Orbit limit](stills/orbit-limit.png) · [Top](stills/top.png)
+- **Time on the wall.** Light from an out-of-frame window on the left changes through the day: cool side light in the morning, faint leaf shade by day, a low warm patch with long leaf shadows at golden hour, and rivulet shadows in rain. At night only the moonlit pendant and the tank glow remain. [Morning](stills/morning-wall.png) · [Golden](stills/golden-wall.png) · [Night](stills/night-wall.png) · [Rain](stills/rain-wall.png) · [Day-lapse strip](stills/daylapse-strip.png)
+- **Root and tree.**
+  - The main root rises about 28 cm above the water, and a 53 cm arm reaches left.
+  - Above the water the wood dries lighter. It keeps a wet band at the waterline and carries emersed moss, grass and small ferns, and a small tree grows from the top.
+  - A cube capture of everything above the water feeds Snell's window and the surface reflections, and a meniscus forms where the wood meets the water.
+  - [Waterline](stills/waterline.png) · [Tree](stills/tree-close.png) · [Looking up](stills/inside-up.png)
+- **Hardscape and soil.** The wood is warmer. The faceted rocks are now rounded stones, three of them small. A sand path runs to the front glass. The soil slopes from 5 cm to 12 cm and shows in section through the glass. Caustics come from a moving cell-edge network that dims under the crown. [Soil](stills/soil-front.png) · [Stones](stills/stones-close.png) · [Dappled light](stills/dappled.png)
+- **Fish.**
+  - The harlequin rasbora, honey gourami and panda corydoras were reshaped and repainted. The male gourami has coloured fins and wandering feelers.
+  - There are now 40 cardinals; the school splits around the root.
+  - 15 rummy-nose tetras school tightly, and 3 otocinclus cling to the glass, wood and stone, rest, and dart.
+  - Studio sheets cover all eight species.
+  - [Cardinals](stills/cardinal-school.png) · [Rummy-nose](stills/rummy-school.png) · [Otocinclus](stills/oto-glass.png) · [Gourami](stills/gourami-feelers.png) · [Panda](stills/cory-panda.png) · [Rasbora](stills/rasbora-close.png)
+- **Speed and loading.**
+  - The scenery worker stores its result in IndexedDB, keyed by its hashed bundle URL. On any failure it generates the scene instead.
+  - The full plant audit runs only for captures, `?debug=plants` and `?audit`.
+  - A static veil in `index.html` covers the first paint and fades out over 0.9 s.
+  - On Lite (Iris Xe), the room reflection samples the air cube, which keeps the post pass within 16 texture units.
+  - Feather and stem tiles have a coarse far shape. Both levels of detail are drawn once at startup, so no geometry upload happens mid-flight.
+- **Grazing pane.** The glass rims and the meniscus now write depth. The surface refraction ignores samples in front of the water, and the meniscus fades out when seen from above. Together these remove the doubled outline. [Crop](qa/crops/p21-10-motion-glass.png)
+- **Moss hue.** The emersed moss measured 82°, so it was moved to the reference 93°.
+
+### Build and errors
+
+`heavy npm run build` and `heavy npx tsc --noEmit` pass. A 60.1 s Chrome run recorded **0 console errors and 0 failed requests**. It covered the following:
+- Tank, with hard drags against both yaw limits and the top pitch limit. The yaw peaked at 74.9° on the elastic edge and settled at 69.8°; the pitch peaked at 68.9°.
+- The zoom wheel and Wide.
+- The four time presets, all four weathers and the four tank-light modes.
+- Day-lapse, which advanced 0.42 h in 2.1 s and returned to Live.
+- Feeding, with 31 flakes.
+- Follow on a rummy-nose.
+- Swim in, with 4.7 cm of clearance, and Glide.
+- Calm, left by a key press.
+
+[Run data](qa/p21-live.json)
+
+### Speed on both GPUs
+
+Each view ran for 15 s at 1920 × 1080 CSS pixels. The drawing buffer was 1920 × 1080 on Iris Xe and 2880 × 1620 on the RTX 4070 Laptop. In Tank, the mouse orbited slowly from the centre to +70°, across to −70° and back. The display runs at 144 Hz, so frame times fall on multiples of 6.94 ms.
+
+The first RTX Day-lapse run recorded 41 long frames over about 4 s. During that run another agent's WebGL check was using the GPU, and every pass slowed about fivefold at once. A repeat with the GPU free is in the table. [Iris Xe](qa/p21-speed-iris.json) · [RTX](qa/p21-speed-rtx.json) · [RTX Day-lapse repeat](qa/p21-speed-lapse-rtx.json)
+
+| Adapter | View | Median FPS | P95 frame | Worst frame after 5 s | Worst main-thread work |
+|---|---|---:|---:|---:|---:|
+| Iris Xe | Tank, orbiting ±70° | 48.08 | 27.9 ms | 34.9 ms | 8.3 ms |
+| Iris Xe | Glide | 35.97 | 48.6 ms | 69.3 ms | 8.2 ms |
+| Iris Xe | Follow | 36.10 | 41.7 ms | 41.9 ms | 8.2 ms |
+| Iris Xe | Wide | 70.42 | 21.2 ms | 34.6 ms | 7.8 ms |
+| Iris Xe | Day-lapse | 47.85 | 34.6 ms | 41.8 ms | 8.3 ms |
+| RTX 4070 Laptop | Tank, orbiting ±70° | 142.86 | 14.0 ms | 27.7 ms | 9.2 ms |
+| RTX 4070 Laptop | Glide | 140.85 | 14.0 ms | 15.8 ms | 7.4 ms |
+| RTX 4070 Laptop | Follow | 142.86 | 13.9 ms | 34.8 ms | 9.5 ms |
+| RTX 4070 Laptop | Wide | 144.93 | 7.1 ms | 7.2 ms | 9.4 ms |
+| RTX 4070 Laptop | Day-lapse (repeat) | 142.86 | 14.0 ms | 20.9 ms | 11.7 ms |
+
+- **RTX.** Every view meets the targets.
+- **Iris Xe.** Only Wide reaches the 50 fps median. The P95 target of 25 ms is missed in Tank, Glide, Follow and Day-lapse.
+- **The 173.6 ms frame from phase 2 is gone.** One Glide frame took 69.3 ms; every other frame after 5 s stayed at 41.9 ms or below.
+- **The Iris Xe misses are GPU time, not script time.** In Tank, the scene pass takes 11.3 ms and the mirrors 2.8 ms, and the device adds about 6 ms of composition and present. The quantised refresh then holds Tank at 20.8 ms frames.
+- **Not cut for speed.** The density or resolution changes that would close the gap would cut the look, so they were not made.
+
+### Loading on Iris Xe
+
+| Visit | First frame | Scenery | Shaders and warm-up |
+|---|---:|---:|---:|
+| First, fresh profile | 21.4 s (15.8 s in the earlier run) | 8.8 s plant placement in the worker | 8.2 s, from built to warmed |
+| Return | 2.8 s | 0.07 s cache read | 0.7 s |
+| Return | 2.7 s | 0.06 s cache read | 0.6 s |
+
+Return visits meet the 4 s target. The first visit misses 8 s. Plant placement is 8.8 s of it: moss 3.5 s, airmoss 2.9 s, carpet 2.9 s and the tree 1.1 s. First-time shader compilation and warm-up is another 8.2 s, and Chrome caches that on return. The cached scape takes 11.9 MB of IndexedDB. The veil is in the HTML, so the page is never blank, and it fades over 0.9 s. [Load data](qa/p21-load-iris.json)
+
+### Wall check
+
+Measured in the Wide still at 13:00 clear. [Still](stills/wide.png)
+
+| Measure | Value | Target |
+|---|---:|---:|
+| Peak V | 0.922 | 0.80–0.97 |
+| Corner ÷ peak | 0.523 | 0.30–0.55 |
+| Beside ÷ peak | 0.770 | 0.55–0.80 |
+| Wall hue (peak, beside, corner) | 207.7°, 209.0°, 211.1° | 195–220° |
+| Wall saturation (peak, beside, corner) | 0.051, 0.161, **0.209** | 0.05–0.20 |
+| Carpet hue (front wide) | 88.5° | 86–110° |
+| Moss hue: emersed arm, submerged wood | 92.8°, 90.4° | 86–110° |
+
+The corner saturation is 0.009 above the limit. It is logged and was not tuned.
+
+### Wide-shot metrics v1.1 (diagnostic only)
+
+| Metric | Target | Front | Three-quarter |
+|---|---:|---:|---:|
+| Green share | 0.22–0.38 | 0.3302 | 0.3452 |
+| Open water share | 0.18–0.42 | 0.1509 | 0.1634 |
+| Dark share | 0.21–0.37 | 0.1604 | 0.2514 |
+| Mean luminance | 0.26–0.40 | 0.4628 | 0.4013 |
+| Luminance SD | 0.16–0.23 | 0.2477 | 0.2526 |
+| Green hue | 86–110 | 90.0 | 90.3 |
+| Green saturation | 0.48–0.74 | 0.6364 | 0.6352 |
+| Green value | 0.35–0.53 | 0.5000 | 0.5020 |
+| Mean Laplacian | 0.055–0.10 | 0.0772 | 0.1014 |
+| Speckle | 0–0.022 | 0.0102 | 0.0263 |
+| Water tint, red minus blue | −4–18 | −14 | −11 |
+
+These ranges were calibrated on the old grey-cabinet frames. The pale blue plaster wall behind the glass makes the water bluer and brighter and reduces the dark share. That is the reference look, so the metrics are reported and not tuned.
+
+### Water proof and plant audit
+
+`__aq.waterProof()` (school composition at 4 s). [Data](qa/p21-counts.json)
+
+| Water path | Pixels | Mean ΔE76 | Target |
+|---|---:|---:|---:|
+| 0–10 cm | 137,108 | 1.033 | ≤1.5 |
+| 10–20 cm | 137,251 | 1.784 | 0.8–3.5 |
+| 20–35 cm | 606,984 | 1.965 | 1.5–5.5 |
+| >35 cm | 1,192,257 | 3.556 | 2.5–9 |
+
+The 0–10 cm bin is larger than in phase 2 because the 40 cardinals now swim close to the camera.
+
+`__aq.plantAudit()`, complete. It covers the tree leaves, emersed moss, grass and air ferns.
+
+| Check | Result | Target |
+|---|---:|---:|
+| Wood and rock intersections | 0 | 0 |
+| Glass and water-surface crossings | 0 | 0 |
+| Leaves more than 2 mm from their node or crown | 0 | 0 |
+| Unrooted stems | 0 | 0 |
+| Same-rosette overlap over 3 mm | 0 of 2,834 (0%) | ≤1% |
+| Cross-plant overlap over 3 mm | 0 of 98,355 (0%) | ≤1% |
+
+The worker retained 98,355 leaves and rejected 118,590 candidates. Instance counts:
+
+| Kind | Count |
+|---|---:|
+| Moss | 10,836 |
+| Feather | 10,741 |
+| Stem | 7,164 |
+| Carpet | 5,112 |
+| Airmoss | 4,812 |
+| Tree leaves | 2,351 |
+| Crypt | 202 |
+| Sword | 100 |
+| Grass | 95 |
+| Fern | 68 |
+| Air fern | 18 |
+
+### Motion
+
+The audit ran 20 s in Tank and 20 s in Glide. It records each species' minimum body and fin clearance from plants, wood and stone:
+
+| Species | Min. clearance |
+|---|---:|
+| Cardinal | 0.30 cm |
+| Rasbora | 0.20 cm |
+| Glass catfish | 1.93 cm |
+| Gourami | 0.29 cm |
+| Panda | 0.18 cm |
+| Rummy-nose | 0.37 cm |
+
+The camera kept 3.1 cm of clearance in Glide. Shrimp and otocinclus are excluded because they rest on surfaces. [Data](qa/p21-motion.json)
+
+### Eye check
+
+| # | Question | Answer | Evidence |
+|---|---|---|---|
+| 1 | Does the Wide read like the reference: pale plaster wall, soft pool above, dark old table, the tank with root and tree as the only subject? | Yes. The emersed root is slimmer than the reference's mossy mass. | [Crop](qa/crops/p21-01-wide.png) · [Beside the reference](qa/compare-backdrop.png) |
+| 2 | Does the root clearly rise out of the water, mossy, with a believable small tree and a meniscus, nothing floating or intersecting? | Yes. Up close the crown is sparse and pale. | [Crop](qa/crops/p21-02-root.png) |
+| 3 | Inside, is the tree visible through the surface, and does the crown's shade dapple the water? | No. The trunk shows through Snell's window and the shade dapples the moss and stones, but the crown is lost in the bright window. | [Crop](qa/crops/p21-03-inside.png) |
+| 4 | Is the soil granular and sloped, the sand path believable, and are the stones real stones with no facets? | No. The soil and sand read well and there are no facets, but the large stone shows regular banding and a pinch in its texture. | [Crop](qa/crops/p21-04-soil-stones.png) |
+| 5 | At 100 % in the front wide, is every species recognisable? | No. The rasbora wedge, panda mask and rummy-nose red head read. The gourami's feelers, the rummy-nose tail bars and the otocinclus are too small at that distance; the portraits show them. | [Crop](qa/crops/p21-05-species-front-wide.png) |
+| 6 | In the studio, do the rebuilt fish look real, with nothing plastic? | No. The bodies are compressed and the fins translucent, but the gourami and panda look smooth and slightly plastic, and the rummy-nose head is a flat red cap. | [Studio](qa/crops/p21-06-studio.png) |
+| 7 | Do the 40 cardinals and the rummy-nose school move naturally without passing through plants or the root? | Yes. Every species keeps positive clearance (table above). | [Crop](qa/crops/p21-07-schools.png) |
+| 8 | Does the orbit stay on the front arc, with no back, wall edges or empty space? | Yes. | [Crop](qa/crops/p21-08-orbit.png) |
+| 9 | Do morning, golden hour, night and rain read at a glance on the wall? | Yes. | [Crop](qa/crops/p21-09-walls.png) |
+| 10 | Do the soil caustics show in motion, is the grazing-pane outline gone, is it smooth on Iris Xe, and are the load times met? | No. The caustics move: 22 % of soil and carpet pixels change by more than 12 levels within 0.6 s. The outline is gone. Iris Xe misses the median and P95 targets, and the first visit misses 8 s. | [Crop](qa/crops/p21-10-motion-glass.png) |
+
+### Doubtful spots
+
+1. **Iris Xe speed.** Only Wide reaches 50 fps. Tank holds 48 fps and Glide and Follow 36 fps. [Speed data](qa/p21-speed-iris.json)
+2. **First visit on Iris Xe.** It took 15.8–21.4 s: about 9 s of plant placement plus 8 s of first-time shader compilation. [Load data](qa/p21-load-iris.json)
+3. **The crown through Snell's window.** The crown is lost in the bright window, and only the trunk silhouette reads. [Inside up](stills/inside-up.png)
+4. **Stone texture.** The large stone shows regular horizontal banding and a pinch near its top. [Stones](stills/stones-close.png)
+5. **The tree up close.** The crown is sparse, with pale leaf clusters. The underside of the pendant shows as a hard white slab at the top of the frame. [Tree](stills/tree-close.png)
+6. **Species at front-wide distance.** The gourami's feelers, the rummy-nose tail bars and the otocinclus on the glass, which shows belly-on, do not read at 100 %. [Species crop](qa/crops/p21-05-species-front-wide.png) · [Otocinclus](stills/oto-glass.png)
+7. **Plastic look.** The honey gourami and panda corydoras look smooth and slightly plastic up close. The coloured fins are near opaque. [Gourami](stills/gourami-feelers.png) · [Panda](stills/cory-panda.png)
+8. **Sand path in section.** Through the front glass, the sand path continues down into the soil section as a column with a wavy lower edge. [Soil](stills/soil-front.png)
+9. **Reflections on Lite.** On Iris Xe, the room seen through the glass now comes from the air cube, which is softer than the RTX path. [Iris Xe live view](http://localhost:4101/)
+10. **Corner saturation.** The wall corner saturation is 0.209, just over the 0.20 limit. [Wide](stills/wide.png)
+
 ## 2
 
 **Done with gaps.**

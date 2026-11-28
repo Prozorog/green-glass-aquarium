@@ -12,7 +12,7 @@ import {bindTank,effects} from './interactions';
 import {WaterSound} from './sound';
 import {interfaceUI} from './ui';
 import {fishStudio,makeThumbnails,skinWorker} from './studio';
-import {speciesIndex} from './animals/catalog';
+import {species,speciesIndex} from './animals/catalog';
 import {motionShadows} from './motion-shadows';
 import {ageingDetails,algae} from './algae';
 import {roomLight} from './room-light';
@@ -123,6 +123,8 @@ async function run(){
     ...(capture?{nonFinitePixels:pipeline.nonFinitePixels,waterFrame:(time:number)=>{waveClock.value=time;draw();},
       waterProof:()=>{reset();waterSwitch.value=1;day.tank('Schedule');weather.set('clear');chooseLight('Day',true);rig.photo('school-inside');setTime(4);return pipeline.waterProof();}}:{}),
     tankBox:()=>rig.tankBox(canvas.width,canvas.height),
+    // Every creature's pixel position and distance from the camera, by species, for QA crops.
+    fishOnScreen:()=>{camera.updateMatrixWorld();return life.groups.map(g=>g.map(a=>{const v=a.p.clone().project(camera);return [(v.x+1)*.5*innerWidth,(1-v.y)*.5*innerHeight,camera.position.distanceTo(a.p)];}));},
     project:(points:number[][])=>points.map(([x,y,z])=>{camera.updateMatrixWorld();const v=new T.Vector3(x,y,z).project(camera);return [(v.x+1)*.5*innerWidth,(1-v.y)*.5*innerHeight];}),
     photo:(name:string)=>{waterSwitch.value=name==='water-off'?0:1;if(name==='water-on'||name==='water-off')name='school-inside';if(!explicitTime)chooseLight(name==='night'?'Night':'Day',true);else illuminate();rig.photo(name);if(name==='feed-frenzy')fx.feed(4,6);ui.sync();draw();},
     light:(name:string,snap=false)=>{chooseLight(name,snap);ui.sync();draw();},
@@ -139,7 +141,7 @@ async function run(){
         out.push([o.name||o.type,Math.round((g.index?g.index.count:g.attributes.position.count)/3*count),o.visible]);});return out;},
       hide:(pattern:string|null)=>{const re=pattern?new RegExp(pattern):null;scene.traverse(o=>{if(!(o as T.Mesh).geometry)return;
         if(o.userData.aqShown===undefined)o.userData.aqShown=o.visible;o.visible=re&&re.test(o.name||o.type)?false:o.userData.aqShown;});}}:{}),
-    beginAudit:()=>{audit={camera:99,fish:[99,99,99,99,99],samples:0};auditTick=0;},
+    beginAudit:()=>{audit={camera:99,fish:species.map(()=>99),samples:0};auditTick=0;},
     endAudit:()=>{const result=audit;audit=null;return result;},
     stats:()=>({gpu,mode:rig.mode,glide:rig.glide,lighting:day.selection,hour:day.hour,live:day.live,lapse:day.lapse,sunrise:day.sunrise,sunset:day.sunset,tankLight:day.tankMode,tankPower:day.state.tank,moon:day.state.moon,awake:day.state.awake,pearling:day.state.pearls,weather:weather.mode,rain:weather.rain,sun:day.state.sun,algae:Math.round(algae.value*100),lightBlend:[night.value,evening.value],time:life.time,elapsed,triangles:renderer.info.render.triangles,drawCalls:renderer.info.render.calls,instances:scape.counts,animals:life.animals.length,flakes:life.flakes.filter(f=>!f.gone).length,position:camera.position.toArray(),clearance:rig.inside?life.field.at(camera.position.x,camera.position.y,camera.position.z):null,fishMargins:life.animals.filter(a=>a.kind<5).map(a=>life.field.at(a.p.x,a.p.y,a.p.z)),fishPhases:life.animals.map(a=>a.phase)})
   };

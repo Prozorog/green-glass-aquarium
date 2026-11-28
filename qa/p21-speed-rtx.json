@@ -1,0 +1,563 @@
+{
+  "task": "speed-rtx",
+  "errors": [],
+  "failed": [],
+  "warnings": [
+    "THREE.WebGLProgram: Program Info Log: (210,91-147): warning X4122: sum of 0.996094 and -2.98545e-017 cannot be represented accurately in double precision\n(209,41-69): warning X4122: sum of 1 and -1.49272e-017 cannot be represented accurately in double precision\n(210,92-120): warning X4122: sum of 1 and -1.49272e-017 cannot be represented accurately in double precision\n(209,41-69): warning X4122: sum of 1 and -1.66644e-018 cannot be represented accurately in double precision\n(210,92-120): warning X4122: sum of 1 and -1.66644e-018 cannot be represented accurately in double precision",
+    "THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed.",
+    "THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed.",
+    "THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed.",
+    "THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed.",
+    "THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed.",
+    "THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed.",
+    "THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed.",
+    "THREE.WebGLProgram: Program Info Log: (643,1): warning X4000: use of potentially uninitialized variable (f_timberPattern)",
+    "THREE.WebGLProgram: Program Info Log: (234,1): warning X4000: use of potentially uninitialized variable (f_ceilingLight)\n(372,1): warning X4000: use of potentially uninitialized variable (f_reflectedPane)"
+  ],
+  "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Laptop GPU (0x00002860) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "firstFrameMs": 16587,
+  "adapterMatches": true,
+  "display": {
+    "viewport": [
+      1920,
+      1080
+    ],
+    "dpr": 1.5,
+    "drawingBuffer": [
+      2880,
+      1620
+    ],
+    "lite": false
+  },
+  "tankSweepYaw": [
+    247.59226922557812,
+    35.32438166022455,
+    262.30856661763937
+  ],
+  "Tank": {
+    "frames": 1727,
+    "seconds": 14.74,
+    "medianFps": 142.86,
+    "p95Ms": 14,
+    "worstAfter5Ms": 27.7,
+    "cpuP95Ms": 6.2,
+    "cpuWorstMs": 9.2,
+    "long": [],
+    "drawCalls": 258,
+    "triangles": 15475534,
+    "gpu": {
+      "available": true,
+      "invalid": 0,
+      "unresolved": 14,
+      "passes": {
+        "wave field": {
+          "samples": 575,
+          "medianMs": 0.071,
+          "p95Ms": 0.094
+        },
+        "moving shadows": {
+          "samples": 575,
+          "medianMs": 0.249,
+          "p95Ms": 0.82
+        },
+        "scene and corner": {
+          "samples": 575,
+          "medianMs": 4.423,
+          "p95Ms": 6.469
+        },
+        "tank mirrors": {
+          "samples": 575,
+          "medianMs": 2.598,
+          "p95Ms": 4.622
+        },
+        "air capture": {
+          "samples": 575,
+          "medianMs": 0.079,
+          "p95Ms": 0.09
+        },
+        "suspended particles": {
+          "samples": 575,
+          "medianMs": 0.036,
+          "p95Ms": 0.046
+        },
+        "light shafts": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        },
+        "water and display": {
+          "samples": 575,
+          "medianMs": 0.219,
+          "p95Ms": 0.289
+        },
+        "Calm dissolve": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        }
+      }
+    }
+  },
+  "Glide": {
+    "frames": 1467,
+    "seconds": 15.035,
+    "medianFps": 140.85,
+    "p95Ms": 14,
+    "worstAfter5Ms": 15.8,
+    "cpuP95Ms": 5.5,
+    "cpuWorstMs": 7.4,
+    "long": [],
+    "drawCalls": 202,
+    "triangles": 13483558,
+    "gpu": {
+      "available": true,
+      "invalid": 0,
+      "unresolved": 13,
+      "passes": {
+        "wave field": {
+          "samples": 489,
+          "medianMs": 0.073,
+          "p95Ms": 0.095
+        },
+        "moving shadows": {
+          "samples": 488,
+          "medianMs": 0.474,
+          "p95Ms": 1.013
+        },
+        "scene and corner": {
+          "samples": 488,
+          "medianMs": 6.167,
+          "p95Ms": 7.913
+        },
+        "tank mirrors": {
+          "samples": 488,
+          "medianMs": 2.297,
+          "p95Ms": 4.111
+        },
+        "air capture": {
+          "samples": 488,
+          "medianMs": 0.091,
+          "p95Ms": 0.103
+        },
+        "suspended particles": {
+          "samples": 488,
+          "medianMs": 0.035,
+          "p95Ms": 0.045
+        },
+        "light shafts": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        },
+        "water and display": {
+          "samples": 488,
+          "medianMs": 0.456,
+          "p95Ms": 0.472
+        },
+        "Calm dissolve": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        }
+      }
+    }
+  },
+  "Follow": {
+    "frames": 1979,
+    "seconds": 15.042,
+    "medianFps": 142.86,
+    "p95Ms": 13.9,
+    "worstAfter5Ms": 34.8,
+    "cpuP95Ms": 5.1,
+    "cpuWorstMs": 9.5,
+    "long": [],
+    "drawCalls": 161,
+    "triangles": 10504472,
+    "gpu": {
+      "available": true,
+      "invalid": 0,
+      "unresolved": 12,
+      "passes": {
+        "wave field": {
+          "samples": 660,
+          "medianMs": 0.072,
+          "p95Ms": 0.096
+        },
+        "moving shadows": {
+          "samples": 660,
+          "medianMs": 0.484,
+          "p95Ms": 1.518
+        },
+        "scene and corner": {
+          "samples": 659,
+          "medianMs": 4.256,
+          "p95Ms": 6.262
+        },
+        "tank mirrors": {
+          "samples": 659,
+          "medianMs": 1.511,
+          "p95Ms": 2.866
+        },
+        "air capture": {
+          "samples": 659,
+          "medianMs": 0.093,
+          "p95Ms": 0.105
+        },
+        "suspended particles": {
+          "samples": 659,
+          "medianMs": 0.034,
+          "p95Ms": 0.044
+        },
+        "light shafts": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        },
+        "water and display": {
+          "samples": 659,
+          "medianMs": 0.471,
+          "p95Ms": 0.502
+        },
+        "Calm dissolve": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        }
+      }
+    }
+  },
+  "Wide": {
+    "frames": 2126,
+    "seconds": 15.034,
+    "medianFps": 144.93,
+    "p95Ms": 7.1,
+    "worstAfter5Ms": 7.2,
+    "cpuP95Ms": 5.1,
+    "cpuWorstMs": 9.4,
+    "long": [],
+    "drawCalls": 167,
+    "triangles": 7893146,
+    "gpu": {
+      "available": true,
+      "invalid": 0,
+      "unresolved": 12,
+      "passes": {
+        "wave field": {
+          "samples": 709,
+          "medianMs": 0.073,
+          "p95Ms": 0.101
+        },
+        "moving shadows": {
+          "samples": 709,
+          "medianMs": 0.457,
+          "p95Ms": 1.547
+        },
+        "scene and corner": {
+          "samples": 708,
+          "medianMs": 3.693,
+          "p95Ms": 5.092
+        },
+        "tank mirrors": {
+          "samples": 708,
+          "medianMs": 1.475,
+          "p95Ms": 2.037
+        },
+        "air capture": {
+          "samples": 708,
+          "medianMs": 0.089,
+          "p95Ms": 0.103
+        },
+        "suspended particles": {
+          "samples": 708,
+          "medianMs": 0.037,
+          "p95Ms": 0.047
+        },
+        "light shafts": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        },
+        "water and display": {
+          "samples": 708,
+          "medianMs": 0.144,
+          "p95Ms": 0.158
+        },
+        "Calm dissolve": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        }
+      }
+    }
+  },
+  "Day-lapse": {
+    "frames": 1113,
+    "seconds": 15.039,
+    "medianFps": 72.46,
+    "p95Ms": 34.8,
+    "worstAfter5Ms": 55.5,
+    "cpuP95Ms": 9.8,
+    "cpuWorstMs": 20.5,
+    "long": [
+      {
+        "at": 6.65,
+        "ms": 41.7,
+        "cpu": 7
+      },
+      {
+        "at": 7.19,
+        "ms": 41.8,
+        "cpu": 6.6
+      },
+      {
+        "at": 7.26,
+        "ms": 41.6,
+        "cpu": 7.2
+      },
+      {
+        "at": 7.58,
+        "ms": 41.7,
+        "cpu": 6.7
+      },
+      {
+        "at": 7.78,
+        "ms": 41.7,
+        "cpu": 8.1
+      },
+      {
+        "at": 7.88,
+        "ms": 41.7,
+        "cpu": 6.1
+      },
+      {
+        "at": 7.99,
+        "ms": 41.6,
+        "cpu": 7.8
+      },
+      {
+        "at": 8.1,
+        "ms": 41.8,
+        "cpu": 6.7
+      },
+      {
+        "at": 8.44,
+        "ms": 41.6,
+        "cpu": 9.8
+      },
+      {
+        "at": 8.51,
+        "ms": 41.7,
+        "cpu": 10.2
+      },
+      {
+        "at": 8.62,
+        "ms": 41.6,
+        "cpu": 11.7
+      },
+      {
+        "at": 8.82,
+        "ms": 41.7,
+        "cpu": 8.2
+      },
+      {
+        "at": 8.86,
+        "ms": 41.6,
+        "cpu": 8
+      },
+      {
+        "at": 8.94,
+        "ms": 41.7,
+        "cpu": 7.4
+      },
+      {
+        "at": 8.99,
+        "ms": 48.7,
+        "cpu": 10.7
+      },
+      {
+        "at": 9.03,
+        "ms": 41.6,
+        "cpu": 10.1
+      },
+      {
+        "at": 9.07,
+        "ms": 41.7,
+        "cpu": 9.7
+      },
+      {
+        "at": 9.15,
+        "ms": 41.6,
+        "cpu": 7.3
+      },
+      {
+        "at": 9.19,
+        "ms": 41.9,
+        "cpu": 8.8
+      },
+      {
+        "at": 9.24,
+        "ms": 48.4,
+        "cpu": 5.7
+      },
+      {
+        "at": 9.28,
+        "ms": 48.7,
+        "cpu": 8.6
+      },
+      {
+        "at": 9.33,
+        "ms": 48.6,
+        "cpu": 7.5
+      },
+      {
+        "at": 9.42,
+        "ms": 55.5,
+        "cpu": 9.8
+      },
+      {
+        "at": 9.47,
+        "ms": 41.8,
+        "cpu": 8.4
+      },
+      {
+        "at": 9.51,
+        "ms": 48.6,
+        "cpu": 8.8
+      },
+      {
+        "at": 9.56,
+        "ms": 41.6,
+        "cpu": 8.1
+      },
+      {
+        "at": 9.6,
+        "ms": 48.6,
+        "cpu": 6.3
+      },
+      {
+        "at": 9.65,
+        "ms": 48.7,
+        "cpu": 8.4
+      },
+      {
+        "at": 9.7,
+        "ms": 48.5,
+        "cpu": 8
+      },
+      {
+        "at": 9.75,
+        "ms": 48.7,
+        "cpu": 6.6
+      },
+      {
+        "at": 9.79,
+        "ms": 41.6,
+        "cpu": 10.7
+      },
+      {
+        "at": 9.83,
+        "ms": 41.8,
+        "cpu": 10
+      },
+      {
+        "at": 9.87,
+        "ms": 41.5,
+        "cpu": 7.2
+      },
+      {
+        "at": 9.92,
+        "ms": 41.7,
+        "cpu": 7.7
+      },
+      {
+        "at": 10,
+        "ms": 48.5,
+        "cpu": 7.2
+      },
+      {
+        "at": 10.05,
+        "ms": 48.6,
+        "cpu": 7.8
+      },
+      {
+        "at": 10.09,
+        "ms": 41.7,
+        "cpu": 7.4
+      },
+      {
+        "at": 10.14,
+        "ms": 48.6,
+        "cpu": 6.7
+      },
+      {
+        "at": 10.18,
+        "ms": 41.7,
+        "cpu": 8.6
+      },
+      {
+        "at": 10.26,
+        "ms": 41.6,
+        "cpu": 9.3
+      },
+      {
+        "at": 10.31,
+        "ms": 48.6,
+        "cpu": 8.7
+      }
+    ],
+    "drawCalls": 189,
+    "triangles": 10314930,
+    "gpu": {
+      "available": true,
+      "invalid": 0,
+      "unresolved": 14,
+      "passes": {
+        "wave field": {
+          "samples": 371,
+          "medianMs": 0.074,
+          "p95Ms": 0.096
+        },
+        "moving shadows": {
+          "samples": 371,
+          "medianMs": 0.281,
+          "p95Ms": 3.109
+        },
+        "scene and corner": {
+          "samples": 371,
+          "medianMs": 6.245,
+          "p95Ms": 17.263
+        },
+        "tank mirrors": {
+          "samples": 371,
+          "medianMs": 2.267,
+          "p95Ms": 11.609
+        },
+        "air capture": {
+          "samples": 371,
+          "medianMs": 0.104,
+          "p95Ms": 2.523
+        },
+        "suspended particles": {
+          "samples": 371,
+          "medianMs": 0.037,
+          "p95Ms": 0.056
+        },
+        "light shafts": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        },
+        "water and display": {
+          "samples": 371,
+          "medianMs": 0.253,
+          "p95Ms": 0.305
+        },
+        "Calm dissolve": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        }
+      }
+    }
+  }
+}

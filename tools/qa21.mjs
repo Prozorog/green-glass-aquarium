@@ -40,16 +40,19 @@ const at=t=>aq(t=>__aq.setTime(t),t);
 const stats=()=>aq(()=>__aq.stats());
 const weather=mode=>aq(mode=>__aq.setWeather(mode),mode);
 
-// A look spec is name[,HH:MM][,weather][,seconds]; it writes <dir>/<name>.png.
+// A look spec is name[,HH:MM][,weather][,seconds]; it writes <dir>/<name>.png. name@tag reuses a shot under another file name.
 async function look(dir,specs){
   await open('?capture=1');
   for(const spec of specs){
     const [name,hour='13:00',sky='clear',seconds='2.5']=spec.split(',');
     await weather(sky);await at(hour);await at(0);
     // orbit-YAW-PITCH-ZOOM frames the tank from the outside orbit instead of a named shot.
-    if(name.startsWith('orbit-')){const [,y,p,z='1.16']=name.split('-');await aq(()=>__aq.view('Tank'));await aq(([y,p,z])=>__aq.orbit(y,p,z),[+y,+p,+z]);}else await photo(name);
+    const angles=/^orbit-(\d+)-(\d+)(?:-([\d.]+))?$/.exec(name);
+    if(angles){const [,y,p,z='1.16']=angles;await aq(()=>__aq.view('Tank'));await aq(([y,p,z])=>__aq.orbit(y,p,z),[+y,+p,+z]);}else await photo(name.split('@')[0]);
     await at(Number(seconds));
     await shot(`${dir}/${name}.png`);
+    (out.fish??={})[name]=await aq(()=>__aq.fishOnScreen());await json(`${dir}/fish-on-screen.json`,out.fish);
+    (out.boxes??={})[name]=await aq(()=>__aq.tankBox?.());await json(`${dir}/boxes.json`,out.boxes);
     const s=await stats();console.log(name,JSON.stringify({hour:s.hour,position:s.position.map(v=>+v.toFixed(1)),tank:+s.tankPower.toFixed(2),calls:s.drawCalls,triangles:s.triangles}));
   }
 }
@@ -69,10 +72,74 @@ async function run(){
     const [dir='qa/.work/wall']=rest;await mkdir(dir,{recursive:true});
     await open('?capture=1');await weather('clear');await at('13:00');await at(0);await photo('wide');await at(2.5);
     await shot(dir+'/wide.png');out.regions=await wallRegions();await json(dir+'/regions.json',out.regions);
+  }else if(task.startsWith('live')){
+    // 60 s through every view, both orbit limits, the presets, every weather, Day-lapse, feeding, Follow, Glide and Calm.
+    const btn=name=>page.getByRole('button',{name,exact:true});
+    await open('');const start=Date.now();
+    await btn('Tank').click();await page.waitForTimeout(300);
+    // Drag hard against both yaw limits and the top pitch limit; the camera must stay on the front arc.
+    const arc=[];const angles=p=>[Math.atan2(p[0],p[2]-0)*180/Math.PI,Math.atan2(p[1]-24,Math.hypot(p[0],p[2]))*180/Math.PI];
+    for(const [dx,dy] of [[1,0],[-1,0],[0,1]]){
+      await page.mouse.move(960,540);await page.mouse.down();
+      for(let i=1;i<=16;i++){await page.mouse.move(960+dx*i*70,540+dy*i*40);await page.waitForTimeout(40);arc.push(angles((await stats()).position));}
+      await page.mouse.up();await page.waitForTimeout(900);arc.push(angles((await stats()).position));
+    }
+    out.orbit={maxYaw:+Math.max(...arc.map(a=>Math.abs(a[0]))).toFixed(2),maxPitch:+Math.max(...arc.map(a=>a[1])).toFixed(2),settledYaw:+arc.at(-1)[0].toFixed(2)};
+    if(out.orbit.maxYaw>75.5||out.orbit.maxPitch>70)throw Error('The orbit left the front arc '+JSON.stringify(out.orbit));
+    await page.mouse.wheel(0,2400);await page.waitForTimeout(900);out.wheelOut=(await stats()).mode;
+    await btn('Wide').click();await page.waitForTimeout(500);if((await stats()).mode!=='Wide')throw Error('Wide did not open');
+    await btn('Time').click();out.presets={};
+    for(const [name,hour] of [['Morning',8.5],['Day',13],['Golden',18.5],['Night',23]]){
+      await page.locator('[data-light="'+name+'"]').click();
+      await page.waitForFunction(hour=>Math.abs(__aq.stats().hour-hour)<.03,hour);
+      const s=await stats();out.presets[name]={hour:s.hour,tank:+s.tankPower.toFixed(2),moon:+s.moon.toFixed(2)};
+    }
+    out.weather=[];
+    for(const label of ['Clear','Clouds','Rain','Auto']){await page.locator('[data-weather="'+label+'"]').click();await page.waitForTimeout(450);out.weather.push((await stats()).weather);}
+    for(const label of ['On','Moon','Off','Schedule']){
+      await page.locator('[data-tank-light="'+label+'"]').click();if((await stats()).tankLight!==label)throw Error('Tank light control failed for '+label);
+    }
+    await page.locator('[data-lapse]').click();const before=await stats();await page.waitForTimeout(2100);const after=await stats();
+    out.dayLapse={active:after.lapse,advancedHours:+((after.hour-before.hour+24)%24).toFixed(3)};
+    if(!out.dayLapse.active||out.dayLapse.advancedHours<.35)throw Error('Day-lapse did not advance');
+    await page.locator('[data-lapse]').click();if(!(await stats()).live)throw Error('Ending day-lapse did not return to Live');
+    await page.keyboard.press('Escape');
+    await btn('Tank').click();await page.waitForTimeout(400);await btn('Feed').click();await page.mouse.click(951,390);await page.keyboard.press('Shift+f');
+    out.flakes=(await stats()).flakes;if(!out.flakes)throw Error('Feeding did not spawn flakes');
+    await btn('Species').click();await page.locator('[data-species="6"]').click();
+    await page.waitForTimeout(1700);if((await stats()).mode!=='Follow')throw Error('Follow did not open');
+    await page.keyboard.press('ArrowRight');await page.waitForTimeout(900);await page.keyboard.press('Escape');
+    await btn('Swim in').click();await page.waitForTimeout(2100);out.clearance=(await stats()).clearance;
+    if(out.clearance===null||out.clearance<2)throw Error('Camera failed to clear the swim entry');
+    await page.keyboard.down('w');await page.waitForTimeout(500);await page.keyboard.up('w');
+    await page.locator('[data-glide]').click();await page.waitForTimeout(1600);if(!(await stats()).glide)throw Error('Glide did not turn on');
+    await page.keyboard.press('Escape');await btn('Calm').click();
+    await page.waitForFunction(()=>document.body.classList.contains('calm'));
+    await page.waitForTimeout(Math.max(0,60000-(Date.now()-start)));
+    out.calmView=(await stats()).mode;await page.keyboard.press('Escape');
+    if(await page.locator('body').evaluate(el=>el.classList.contains('calm')))throw Error('Keyboard input did not exit Calm');
+    out.seconds=+((Date.now()-start)/1000).toFixed(1);
+    console.log('Live',JSON.stringify({seconds:out.seconds,orbit:out.orbit,wheelOut:out.wheelOut,presets:out.presets,weather:out.weather,dayLapse:out.dayLapse,flakes:out.flakes,clearance:out.clearance,calm:out.calmView,errors:errors.length,failed:failed.length}));
+    await json('qa/p21-'+task+'.json',out);
+  }else if(task==='motion'){
+    // Minimum body and fin clearance from plants, wood and stone, per species, over 20 s in Tank and in Glide.
+    await open('');out.motion={};
+    for(const label of ['Tank','Glide']){
+      if(label==='Glide')await aq(()=>__aq.view('Glide'));else await aq(()=>__aq.view('Tank'));
+      await page.waitForTimeout(1500);await aq(()=>__aq.beginAudit());await page.waitForTimeout(20000);
+      out.motion[label]=await aq(()=>__aq.endAudit());console.log(label,JSON.stringify(out.motion[label]));
+    }
+    await json('qa/p21-motion.json',out);
+  }else if(task==='caustics'){
+    // Three water times over the same soil: the caustics should visibly move between them.
+    await open('?capture=1');await weather('clear');await at('13:00');await at(0);await photo('front-wide');await at(2.5);
+    for(let i=0;i<3;i++){await aq(t=>__aq.waterFrame(t),2+i*.3);await shot('qa/.work/p21-caustics-'+i+'.png');}
   }else if(task.startsWith('counts')){
     await open('?capture=1');const s=await stats();out.instances=s.instances;out.audit=await aq(()=>__aq.plantAudit());
     console.log(JSON.stringify(out.instances));const {offenders,...rest}=out.audit;console.log(JSON.stringify(rest));
     console.log(JSON.stringify(Object.fromEntries(Object.entries(offenders).map(([k,v])=>[k,v.length]))));
+    out.water=await aq(()=>__aq.waterProof());console.log('water',JSON.stringify(out.water).slice(0,900));
+    await json('qa/p21-'+task+'.json',out);
   }else if(task==='sheets'){
     // Fish studio sheets for every species, written to qa/fish/<id>.png.
     await page.setViewportSize({width:1200,height:800});await open('?studio=fish&sheet=1',true);
@@ -88,14 +155,23 @@ async function run(){
     await weather('clear');await at('13:00');
     await page.waitForFunction(()=>__aq.stats().elapsed>21.5,null,{timeout:90000});
     const percentile=(a,p)=>a[Math.min(a.length-1,Math.max(0,Math.ceil(a.length*p)-1))];
-    const views=rest.length?rest:['Tank','Glide','Follow','Room','Day-lapse'];
+    const views=rest.length?rest:['Tank','Glide','Follow','Wide','Day-lapse'];
     for(const label of views){
       if(label==='Day-lapse'){await at('15:40');await aq(()=>__aq.view('Tank'));await aq(()=>__aq.dayLapse());}
+      else if(label.startsWith('Tank@')){await at(label.slice(5));await aq(()=>__aq.view('Tank'));await page.waitForTimeout(400);}
       else if(label!=='Tank'){await aq(([n])=>__aq.view(n,'harlequin-rasbora',0),[label]);await page.waitForTimeout(550);}
       else await aq(()=>__aq.view('Tank'));
       const supported=await aq(()=>__aq.gpuProfile?.supported);
       if(supported)await aq(()=>__aq.gpuProfile.start());
-      await aq(()=>__aq.resetSamples());const start=performance.now();await page.waitForTimeout(15000);
+      await aq(()=>__aq.resetSamples());const start=performance.now();
+      if(label==='Tank'){
+        // A slow orbit across the full yaw range: centre, +70°, -70° and back over the 15 s window (0.005 rad per pixel).
+        await page.mouse.move(960,600);await page.mouse.down();let at=960;
+        while(performance.now()-start<14600){const phase=(performance.now()-start)/14600;const x=960-500*Math.sin(phase*2*Math.PI);
+          await page.mouse.move(x,600,{steps:2});at=x;await page.waitForTimeout(90);}
+        await page.mouse.up();
+        out.tankSweepYaw=(await stats()).position;
+      }else await page.waitForTimeout(15000);
       const raw=await aq(()=>({frame:__aq.samples(),cpu:__aq.cpuSamples()}));
       let t=0;const long=[];raw.frame.forEach((ms,i)=>{t+=ms;if(t>5000&&ms>40)long.push({at:+(t/1000).toFixed(2),ms:+ms.toFixed(1),cpu:+(raw.cpu[i]??0).toFixed(1)});});
       t=0;const after=raw.frame.filter(ms=>(t+=ms)>5000);
@@ -126,7 +202,8 @@ async function run(){
       const begin=Date.now();await page.goto(address+'/',{waitUntil:'domcontentloaded'});
       await page.waitForFunction(()=>window.__aq?.ready,null,{timeout:120000,polling:100});
       const r=await aq(()=>({first:__aq.firstFrameMs,marks:__aq.marks,gpu:__aq.gpu}));out.gpu=r.gpu;
-      out.visits.push({visit,wallMs:Date.now()-begin,firstFrameMs:r.first,marks:r.marks});console.log(visit,JSON.stringify(out.visits.at(-1)));
+      const stored=await aq(async()=>(await navigator.storage.estimate()).usage);
+      out.visits.push({visit,wallMs:Date.now()-begin,firstFrameMs:r.first,storedMB:+(stored/1048576).toFixed(1),marks:r.marks});console.log(visit,JSON.stringify(out.visits.at(-1)));
       await page.waitForTimeout(1500);
     }
     await json('qa/p21-'+task+'.json',out);

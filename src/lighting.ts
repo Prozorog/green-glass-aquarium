@@ -24,7 +24,8 @@ export function wet<TM extends T.MeshStandardMaterial>(mat:TM,patina?:'wood'|'ro
         // A blanket of emersed moss on the faces that look up, thinning toward the sides and the fine tree limbs.
         'vec2 aqMg=aqWorld.xz*.42+vec2(aqWorld.y*.31,-aqWorld.y*.17);float aqMn=patinaNoise(aqMg)*.6+patinaNoise(aqMg*3.3)*.4;'+
         'float aqMoss=(aqDry*smoothstep(.12,.46,aqUp+(aqMn-.5)*.7)+(1.-aqAbove)*smoothstep(.60,.74,aqMn)*smoothstep(.32,.7,aqUp)*.9)*(1.-smoothstep(72.5,75.,aqWorld.y));'+
-        'vec3 aqMossColor=mix(vec3(.040,.085,.012),vec3(.15,.25,.040),smoothstep(.25,.85,patinaNoise(aqMg*8.7)*.7+aqUp*.3));'+
+        // Both tones sit near 93° in sRGB, the hue of the reference moss.
+        'vec3 aqMossColor=mix(vec3(.035,.085,.012),vec3(.109,.25,.040),smoothstep(.25,.85,patinaNoise(aqMg*8.7)*.7+aqUp*.3));'+
         'diffuseColor.rgb=mix(diffuseColor.rgb,aqMossColor,aqMoss);');
       shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.42,aqBand);roughnessFactor=mix(roughnessFactor,.93,aqDry);roughnessFactor=mix(roughnessFactor,1.,aqMoss);');
     }

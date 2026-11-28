@@ -1,0 +1,87 @@
+{
+  "task": "counts",
+  "errors": [],
+  "failed": [],
+  "warnings": [
+    "THREE.WebGLProgram: Program Info Log: (210,91-147): warning X4122: sum of 0.996094 and -2.98545e-017 cannot be represented accurately in double precision\n(209,41-69): warning X4122: sum of 1 and -1.49272e-017 cannot be represented accurately in double precision\n(210,92-120): warning X4122: sum of 1 and -1.49272e-017 cannot be represented accurately in double precision\n(209,41-69): warning X4122: sum of 1 and -1.66644e-018 cannot be represented accurately in double precision\n(210,92-120): warning X4122: sum of 1 and -1.66644e-018 cannot be represented accurately in double precision",
+    "THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed.",
+    "THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed.",
+    "THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed.",
+    "THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed.",
+    "THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed.",
+    "THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed.",
+    "THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed.",
+    "THREE.WebGLProgram: Program Info Log: (643,1): warning X4000: use of potentially uninitialized variable (f_timberPattern)",
+    "THREE.WebGLProgram: Program Info Log: (234,1): warning X4000: use of potentially uninitialized variable (f_ceilingLight)\n(372,1): warning X4000: use of potentially uninitialized variable (f_reflectedPane)",
+    "THREE.WebGLProgram: Program Info Log: (234,1): warning X4000: use of potentially uninitialized variable (f_ceilingLight)\n(372,1): warning X4000: use of potentially uninitialized variable (f_reflectedPane)"
+  ],
+  "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Laptop GPU (0x00002860) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "firstFrameMs": 27603,
+  "instances": {
+    "granules": 10980,
+    "stem": 7164,
+    "feather": 10741,
+    "sword": 100,
+    "crypt": 202,
+    "fern": 68,
+    "moss": 10836,
+    "carpet": 5112,
+    "leaf": 2351,
+    "airmoss": 4812,
+    "grass": 95,
+    "airfern": 18
+  },
+  "audit": {
+    "hardscapeIntersections": 0,
+    "paneCrossings": 0,
+    "detachedLeaves": 0,
+    "unrootedStems": 0,
+    "rosetteOverlap": 0,
+    "rosetteLeaves": 2834,
+    "rosetteOverlapPct": 0,
+    "crossPlantOverlap": 0,
+    "crossPlantLeaves": 98355,
+    "crossPlantOverlapPct": 0,
+    "crossPlantPairs": 0,
+    "leaves": 98355,
+    "rejected": 118590,
+    "offenders": {},
+    "complete": true,
+    "timing": {
+      "place": 12400,
+      "audit": 9452,
+      "start": 64,
+      "clusters": 140,
+      "rosettes": 661,
+      "stem+feather": 1076,
+      "moss": 3487,
+      "air tufts": 31,
+      "airmoss": 2947,
+      "tree": 1124,
+      "carpet": 2870,
+      "pebbles": 0
+    }
+  },
+  "water": [
+    {
+      "range": "0–10",
+      "pixels": 137108,
+      "meanDeltaE76": 1.03308776522835
+    },
+    {
+      "range": "10–20",
+      "pixels": 137251,
+      "meanDeltaE76": 1.783567822579172
+    },
+    {
+      "range": "20–35",
+      "pixels": 606984,
+      "meanDeltaE76": 1.9647147457378875
+    },
+    {
+      "range": ">35",
+      "pixels": 1192257,
+      "meanDeltaE76": 3.555903911140833
+    }
+  ]
+}
