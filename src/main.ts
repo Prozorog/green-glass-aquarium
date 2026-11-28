@@ -17,6 +17,7 @@ import {ageingDetails,algae} from './algae';
 import {roomLight} from './room-light';
 import {ApartmentDay,readHour,TankMode} from './day';
 import {pearling} from './pearling';
+import {WindowWeather,WeatherMode} from './weather';
 
 const query=new URLSearchParams(location.search);
 const canvas=document.querySelector<HTMLCanvasElement>('#water')!,root=document.querySelector<HTMLElement>('#interface')!;
@@ -43,11 +44,14 @@ async function run(){
     if(fixed)draw();
   }
   const sound=new WaterSound(),fx=effects(scene,life,sound);
-  const day=new ApartmentDay(capture);
+  const day=new ApartmentDay(capture),weather=new WindowWeather();
+  if(capture)weather.set('clear');
   let fixed=capture,elapsed=0,explicitTime=false;
   const dayReflection=new T.Color(.145,.140,.125),nightReflection=new T.Color(.018,.030,.055);
   function illuminate(dt=0,snap=false,wallDelta=dt){
     const s=day.update(dt,snap,wallDelta);
+    weather.update(day.date,s.hour,elapsed,dt,snap);
+    s.rain=weather.rain;s.clouds=weather.clouds;s.sun*=(1-weather.rain)*(1-weather.clouds*.92);
     life.rhythm(s.awake,snap);resting.value=1-s.awake;pearlingPower.value=s.pearls;
     apartment.update(s,elapsed,dt,snap);
     lights.illuminate(s.tank,s.moon,s.dark,s.warm*.42);
@@ -56,7 +60,7 @@ async function run(){
     (scene.background as T.Color).copy(dayReflection).lerp(nightReflection,s.dark);
   }
   const chooseLight=(name:string,snap=false)=>{day.choose(name,snap||fixed);if(snap||fixed)illuminate(0,true);};
-  const ui=interfaceUI(root,rig,life,sound,day,gpu,()=>Math.round(algae.value*100),setAlgae);bindTank(canvas,rig,life,fx,sound,ui);
+  const ui=interfaceUI(root,rig,life,sound,day,weather,gpu,()=>Math.round(algae.value*100),setAlgae);bindTank(canvas,rig,life,fx,sound,ui);
   if(!capture)ui.thumbs(await makeThumbnails(renderer,life.batches.map(b=>b.high),environment.texture));
   function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();pipeline.resize(innerWidth,innerHeight,capture||lite?1:Math.min(1.5,devicePixelRatio));rig.update(0,true);}
   resize();
@@ -88,18 +92,19 @@ async function run(){
     plantAudit:()=>structuredClone(data.plants.audit),
     algae:(value:number)=>setAlgae(value),
     ...(capture?{nonFinitePixels:pipeline.nonFinitePixels,waterFrame:(time:number)=>{waveClock.value=time;draw();},
-      waterProof:()=>{reset();waterSwitch.value=1;day.tank('Schedule');chooseLight('Day',true);rig.photo('school-inside');setTime(4);return pipeline.waterProof();}}:{}),
+      waterProof:()=>{reset();waterSwitch.value=1;day.tank('Schedule');weather.set('clear');chooseLight('Day',true);rig.photo('school-inside');setTime(4);return pipeline.waterProof();}}:{}),
     tankBox:()=>rig.tankBox(canvas.width,canvas.height),
     photo:(name:string)=>{waterSwitch.value=name==='water-off'?0:1;if(name==='water-on'||name==='water-off')name='school-inside';if(!explicitTime)chooseLight(name==='night'?'Night':'Day',true);else illuminate();rig.photo(name);if(name==='feed-frenzy')fx.feed(4,6);ui.sync();draw();},
     light:(name:string,snap=false)=>{chooseLight(name,snap);ui.sync();draw();},
     setTankLight:(mode:TankMode)=>{day.tank(mode);illuminate(0,fixed);ui.sync();draw();},
+    setWeather:(mode:WeatherMode)=>{weather.set(mode);illuminate(0,true);ui.sync();draw();},
     dayLapse:()=>{day.dayLapse();ui.frame();},
     feed:(x=0,z=6)=>{fx.feed(x,z);draw();},tap:(x=0,y=22)=>{fx.tap(new T.Vector3(x,y,22));draw();},
     view:(name:string,id='cardinal-tetra',index=0)=>{if(name==='Tank')rig.tank(true);else if(name==='Room')rig.room(true);else if(name==='Follow'){const g=life.groups[speciesIndex(id)];rig.followFish(g[index%g.length],true);}else{rig.swim(true);if(name==='Glide')rig.setGlide(true);}ui.sync();draw();},
     resetSamples:()=>{sampleCount=0;},samples:()=>readSamples(samples),cpuSamples:()=>readSamples(cpuSamples),
     beginAudit:()=>{audit={camera:99,fish:[99,99,99,99,99],samples:0};auditTick=0;},
     endAudit:()=>{const result=audit;audit=null;return result;},
-    stats:()=>({gpu,mode:rig.mode,glide:rig.glide,lighting:day.selection,hour:day.hour,live:day.live,lapse:day.lapse,sunrise:day.sunrise,sunset:day.sunset,tankLight:day.tankMode,tankPower:day.state.tank,moon:day.state.moon,lamp:day.state.lamp,algae:Math.round(algae.value*100),lightBlend:[night.value,evening.value],time:life.time,elapsed,triangles:renderer.info.render.triangles,drawCalls:renderer.info.render.calls,instances:scape.counts,animals:life.animals.length,flakes:life.flakes.filter(f=>!f.gone).length,position:camera.position.toArray(),clearance:rig.inside?life.field.at(camera.position.x,camera.position.y,camera.position.z):null,fishMargins:life.animals.filter(a=>a.kind<5).map(a=>life.field.at(a.p.x,a.p.y,a.p.z)),fishPhases:life.animals.map(a=>a.phase)})
+    stats:()=>({gpu,mode:rig.mode,glide:rig.glide,lighting:day.selection,hour:day.hour,live:day.live,lapse:day.lapse,sunrise:day.sunrise,sunset:day.sunset,tankLight:day.tankMode,tankPower:day.state.tank,moon:day.state.moon,lamp:day.state.lamp,awake:day.state.awake,pearling:day.state.pearls,weather:weather.mode,rain:weather.rain,sun:day.state.sun,algae:Math.round(algae.value*100),lightBlend:[night.value,evening.value],time:life.time,elapsed,triangles:renderer.info.render.triangles,drawCalls:renderer.info.render.calls,instances:scape.counts,animals:life.animals.length,flakes:life.flakes.filter(f=>!f.gone).length,position:camera.position.toArray(),clearance:rig.inside?life.field.at(camera.position.x,camera.position.y,camera.position.z):null,fishMargins:life.animals.filter(a=>a.kind<5).map(a=>life.field.at(a.p.x,a.p.y,a.p.z)),fishPhases:life.animals.map(a=>a.phase)})
   };
   await apartment.prepare();illuminate(0,true);if(capture)rig.photo('front-wide');
   await pipeline.prepare(camera);draw();ui.frame();
