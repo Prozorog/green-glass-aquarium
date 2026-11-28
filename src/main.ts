@@ -1,6 +1,6 @@
 import * as T from 'three';
 import './style.css';
-import {resetRipples,rootCrossing,waveClock,waterSwitch,pearlingPower,resting} from './waves';
+import {resetRipples,setCrossings,waveClock,waterSwitch,pearlingPower,resting} from './waves';
 import {WorldData} from './shared';
 import {clock,evening,lighting,night} from './lighting';
 import {housing} from './housing';
@@ -45,7 +45,7 @@ async function run(){
   const environment=studioEnvironment(renderer,scene),camera=new T.PerspectiveCamera(24,innerWidth/innerHeight,.095,6200);
   const lights=lighting(scene,lite),house=housing(scene);
   const corner=roomLight();
-  const [data,skins]=await assets;rootCrossing.value.fromArray(data.hard.crossing);marks.assets=Math.round(performance.now());Object.assign(marks,Object.fromEntries(Object.entries(data.timing??{}).map(([k,v])=>['scenery '+k,v])));
+  const [data,skins]=await assets;setCrossings(data.hard.crossings);marks.assets=Math.round(performance.now());Object.assign(marks,Object.fromEntries(Object.entries(data.timing??{}).map(([k,v])=>['scenery '+k,v])));
   const scape=addScape(scene,data,lite,query.get('debug')==='plants'),life=new AquariumLife(scene,data,scape,skins,lite),rig=new Cameras(camera,life,capture);
   const shadows=lite?undefined:motionShadows(renderer,lights.led,[...scape.moving,...life.batches.flatMap(({low,high})=>[low.mesh,high.mesh])]);
   const pipeline=optics(renderer,scene,house,lite,capture,timers,shadows);

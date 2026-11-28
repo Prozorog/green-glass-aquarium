@@ -21,13 +21,19 @@ export function wet<TM extends T.MeshStandardMaterial>(mat:TM,patina?:'wood'|'ro
       shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n'+
         'float aqAbove=smoothstep(42.7,43.3,aqWorld.y),aqBand=aqAbove*(1.-smoothstep(43.8,47.6,aqWorld.y)),aqDry=aqAbove*smoothstep(44.,53.,aqWorld.y);'+
         'diffuseColor.rgb*=mix(1.,.56,aqBand);diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(2.05,1.88,1.62)+vec3(.024,.020,.015),aqDry*(.5+.5*smoothstep(.1,.85,aqUp)));'+
-        // A blanket of emersed moss on the faces that look up, thinning toward the sides and the fine tree limbs.
+        // Only a faint green stain between the moss cushions: the moss itself is real fronds, never painted on.
         'vec2 aqMg=aqWorld.xz*.42+vec2(aqWorld.y*.31,-aqWorld.y*.17);float aqMn=patinaNoise(aqMg)*.6+patinaNoise(aqMg*3.3)*.4;'+
-        'float aqMoss=(aqDry*smoothstep(.12,.46,aqUp+(aqMn-.5)*.7)+(1.-aqAbove)*smoothstep(.60,.74,aqMn)*smoothstep(.32,.7,aqUp)*.9)*(1.-smoothstep(72.5,75.,aqWorld.y));'+
-        // Both tones sit near 93° in sRGB, the hue of the reference moss.
-        'vec3 aqMossColor=mix(vec3(.035,.085,.012),vec3(.109,.25,.040),smoothstep(.25,.85,patinaNoise(aqMg*8.7)*.7+aqUp*.3));'+
+        'float aqMoss=(aqDry*smoothstep(.58,.86,aqMn)*smoothstep(.25,.7,aqUp)*.55+(1.-aqAbove)*smoothstep(.64,.80,aqMn)*smoothstep(.32,.7,aqUp)*.5)*(1.-smoothstep(64.5,66.,aqWorld.y));'+
+        'vec3 aqMossColor=mix(vec3(.022,.040,.010),vec3(.050,.090,.020),patinaNoise(aqMg*8.7));'+
         'diffuseColor.rgb=mix(diffuseColor.rgb,aqMossColor,aqMoss);');
       shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.42,aqBand);roughnessFactor=mix(roughnessFactor,.93,aqDry);roughnessFactor=mix(roughnessFactor,1.,aqMoss);');
+    }
+    if(patina==='rock'){
+      // Stones take their texture from three world-space projections, so the poles of the mesh never pinch it.
+      shader.vertexShader=shader.vertexShader.replace('varying vec3 aqWorld;','varying vec3 aqWorld;varying vec3 aqNormalW;').replace('aqUp=normalize(mat3(modelMatrix)*aqN).y;','aqNormalW=normalize(mat3(modelMatrix)*aqN);aqUp=aqNormalW.y;');
+      shader.fragmentShader=shader.fragmentShader.replace('varying vec3 aqWorld;','varying vec3 aqWorld;varying vec3 aqNormalW;').replace('#include <map_fragment>',
+        'vec3 aqTri=pow(abs(normalize(aqNormalW)),vec3(4.));aqTri/=aqTri.x+aqTri.y+aqTri.z;'+
+        'diffuseColor*=texture2D(map,aqWorld.zy*.075+.31)*aqTri.x+texture2D(map,aqWorld.xz*.075)*aqTri.y+texture2D(map,aqWorld.xy*.075+.67)*aqTri.z;');
     }
     if(patina){
       shader.uniforms.algae=algae;shader.fragmentShader=patinaNoise+'\n'+shader.fragmentShader;

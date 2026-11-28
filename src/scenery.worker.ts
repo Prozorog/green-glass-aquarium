@@ -20,7 +20,7 @@ function generate(audit:boolean):WorldData{
   lap('leaf paint');
   const plants=plantLayout(hard,masks,audit);lap('plants');
   // Bake contact occlusion into the static vertices once, using the occupied scape above each sample.
-  for(const mesh of [hard.soil,hard.rock,hard.wood]){
+  for(const mesh of [hard.soil,hard.rock,hard.wood,hard.hill]){
     for(let i=0;i<mesh.p.length;i+=3){
       const x=mesh.p[i],y=mesh.p[i+1],z=mesh.p[i+2];let cover=0;
       for(const a of hard.anchors){const dy=a.p[1]-y;if(dy<.7||dy>18)continue;const dx=a.p[0]-x,dz=a.p[2]-z,r=a.r+dy*.25;if(dx*dx+dz*dz<r*r)cover+=.06/(1+dy*.04);}

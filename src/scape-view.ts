@@ -98,14 +98,14 @@ function leafMaterial(tex:T.Texture,kind:LeafKind,lite:boolean){
       fine?'float resolved=smoothstep(28.,110.,distance(cameraPosition,w));sun=mix(sun,.58,resolved*.30);':'',
       'float incidence=abs(dot(n,l));float back=max(0.,-dot(n,eye)*dot(n,l));float sky=smoothstep(8.,31.,w.y);'+
       // Under water the shaded side gets little fill: the insides of stands and the undersides of leaves fall into real shade.
-      (air?'float shade=.46+(.67+1.02*incidence)*sun+.35*back+.32*sky;':'vec3 facing=gl_FrontFacing?n:-n;float under=step(dot(facing,l),0.)*(1.-.55*back);float shade=(.22+(.58+.86*incidence)*sun*(1.-.45*under)+.30*back+.10*sky)*(1.-.30*under);shade*=mix(1.,depthLight(w.y),waterEnabled);'),
+      (kind==='leaf'?'float shade=.24+(.62+.92*incidence)*sun+.24*back+.10*sky;':air?'float shade=.40+(.67+1.02*incidence)*sun+.30*back+.22*sky;':'vec3 facing=gl_FrontFacing?n:-n;float under=step(dot(facing,l),0.)*(1.-.55*back);float shade=(.22+(.58+.86*incidence)*sun*(1.-.45*under)+.30*back+.10*sky)*(1.-.30*under);shade*=mix(1.,depthLight(w.y),waterEnabled);'),
       moss?'shade*=.72+.46*vUv.y;':carpet?'shade*=.66+.49*vUv.y+.06*sin(w.x*4.+w.z*2.);':'shade*=.72+.38*vUv.y;',
       'float glint=pow(max(0.,dot(faceforward(n,-eye,n),normalize(l+eye))),19.)*.037;',
       air?'vec3 val=col*(.24+1.04*tex.rgb)*shade*vec3(.93,1.,.90)*1.05+col*glint*.9;':'float pocket=.70+.36*smoothstep(7.,32.,w.y);vec3 val=col*(.24+1.04*tex.rgb)*shade*vec3(.74,.98,.80)*pocket+col*glint*.7;',
       fine?'val*=1.-.075*resolved;':!moss&&!carpet?'val*=1.+.098*sky;':'',
       kind==='crypt'?'if(!gl_FrontFacing)val*=vec3(1.29,.79,.58);':'',
       'if(wear>0.){vec3 senescent=val*mix(vec3(1.91,1.31,.46),vec3(1.35,.69,.28),min(1.,dryEdge*2.7));val=mix(val,senescent,wear);}',
-      air?'val+=col*vec3(.62,.70,.22)*back*(.30+.70*sun)'+(kind==='leaf'?'*1.6':'')+';val=mix(val,val*vec3(1.12,.79,.55),evening);':'val+=col*vec3(.16,.46,.05)*back*(.24+.76*sun);if(abs(n.y)>.02)val*=1.+.58*waterLight(w,clock)*smoothstep(.0,.74,abs(n.y))*(1.-night)*(.3+.7*sun);val=mix(val,val*vec3(1.12,.79,.55),evening);',
+      air?'val+=col*'+(kind==='leaf'?'vec3(.22,.66,.07)*back*(.30+.70*sun)*1.35':'vec3(.34,.62,.12)*back*(.30+.70*sun)')+';val=mix(val,val*vec3(1.12,.79,.55),evening);':'val+=col*vec3(.16,.46,.05)*back*(.24+.76*sun);if(abs(n.y)>.02)val*=1.+.58*waterLight(w,clock)*smoothstep(.0,.74,abs(n.y))*(1.-night)*(.3+.7*sun);val=mix(val,val*vec3(1.12,.79,.55),evening);',
       'val=mix(val,dot(val,vec3(.22,.70,.08))*vec3(.082,.16,.32)+vec3(.0013,.0027,.0054),night);if(col.r<0.)val=vec3(1.,.006,.005);gl_FragColor=vec4(val,a);',
       '#include <tonemapping_fragment>','#include <colorspace_fragment>','}'].join('\n')
   });
@@ -140,8 +140,9 @@ void main() {`);
         soil=mix(soil,mix(vec3(.055,.048,.040),vec3(.15,.13,.105),big.y)*(.45+.65*dome)*(.85+.3*soilHash(floor(s*20.))),pebble);
         float hair=exp(-pow((fract(s.x*.21+sin(s.y*1.7+s.x*.3)*.45)-.5)*90.,2.))*smoothstep(.52,.7,soilHash(floor(vec2(s.x*.21,s.y*.5))));
         soil=mix(soil,vec3(.13,.105,.075),hair*.7*(1.-pebble));
-        float depth=(.85+.32*sin(s.x*1.9)+.18*sin(s.x*5.3+1.))*smoothstep(.1,.8,sand);
-        float layer=step(.01,sand)*smoothstep(-depth-.12,-depth+.12,aqWorld.y-(8.5-.159*aqWorld.z));
+        // The path is a thin surface layer: in section a light lens about 1–1.5 cm deep that thins out at its edges.
+        float depth=(1.15+.08*sin(s.x*1.9)+.05*sin(s.x*5.3+1.))*pow(smoothstep(.02,.9,sand),.7);
+        float layer=step(.02,sand)*smoothstep(-depth-.08,-depth+.08,aqWorld.y-(8.5-.159*aqWorld.z));
         vec4 fine=soilCells(s*9.,1.);
         soil=mix(soil,vec3(.36,.30,.22)*(.7+.3*fine.y)*(.75+.25*smoothstep(.9,.4,fine.x)),layer);
         diffuseColor.rgb=soil;
@@ -160,7 +161,7 @@ export function addScape(scene:T.Scene,data:WorldData,lite:boolean,showFaults=fa
   const moving:T.InstancedMesh[]=[],detail:{mesh:T.InstancedMesh;near:T.BufferGeometry;far:T.BufferGeometry;bounds:T.Box3}[]=[];
   for(const key of ['soil','rock','wood'] as const){
     const tex=bitmapTexture(data.maps[key]);
-    const mat=wet(new T.MeshStandardMaterial({map:tex,bumpMap:tex,bumpScale:key==='wood'?.19:key==='rock'?.12:.055,vertexColors:true,side:T.DoubleSide,roughness:key==='wood'?.79:.87,metalness:key==='rock'?.055:0}),key==='soil'?undefined:key);
+    const mat=wet(new T.MeshStandardMaterial({map:tex,bumpMap:key==='rock'?null:tex,bumpScale:key==='wood'?.19:.055,vertexColors:true,side:T.DoubleSide,roughness:key==='wood'?.79:.87,metalness:key==='rock'?.055:0}),key==='soil'?undefined:key);
     if(key==='soil')soilFinish(mat);
     if(key==='wood'){mat.normalMap=bitmapTexture(data.maps.barkNormal);mat.normalMap.colorSpace=T.NoColorSpace;mat.normalScale.set(.82,.82);mat.bumpMap=null;}
     const geo=geometry(data.hard[key]),mesh=new T.Mesh(geo,mat);
@@ -168,6 +169,12 @@ export function addScape(scene:T.Scene,data:WorldData,lite:boolean,showFaults=fa
     if(key==='wood')mesh.layers.enable(airLayer);
     scene.add(mesh);solids.push(mesh);
   }
+  // The moss hill's core and the bodies of the moss cushions: dark, soft and matte under their fronds.
+  const coreMat=wet(new T.MeshStandardMaterial({vertexColors:true,roughness:1,envMapIntensity:.4}));
+  const hillMesh=new T.Mesh(geometry(data.hard.hill),coreMat);hillMesh.name='hill';hillMesh.castShadow=true;hillMesh.receiveShadow=true;
+  computeBoundsTree.call(hillMesh.geometry);hillMesh.raycast=acceleratedRaycast;scene.add(hillMesh);solids.push(hillMesh);
+  const coreMesh=new T.Mesh(geometry(data.plants.cores),coreMat);coreMesh.name='moss cores';coreMesh.receiveShadow=true;coreMesh.castShadow=true;
+  coreMesh.layers.enable(airLayer);scene.add(coreMesh);
   const gMat=wet(new T.MeshStandardMaterial({color:0xffffff,roughness:.86}));
   const grainGeometry=new T.SphereGeometry(1,8,6),mirrorGrainGeometry=lite?new T.SphereGeometry(1,6,4):grainGeometry;
   const grainRecords=lite?tileInstances(data.plants.grains,13,11):[data.plants.grains];

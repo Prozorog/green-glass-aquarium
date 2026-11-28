@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {Anchor,Batch,Hardscape,LeafKind,MeshData,PlantAudit,PlantSet,TAU,clamp,floorY,mix,noise,packBatch,random,thinStem,vec,sandPath} from './shared';
+import {Anchor,Batch,Hardscape,LeafKind,MeshData,PlantAudit,PlantSet,TAU,clamp,floorY,hill,hillRise,inHill,mix,noise,packBatch,random,thinStem,vec,sandPath} from './shared';
 import {isGroundCover,isRosette,leafAxis,leafWidth} from './leaf-shape';
 import {overlap,plantChecks,plantContacts,plantKinds,LeafMask} from './plant-audit';
 
@@ -104,8 +104,8 @@ export function plantLayout(hard:Hardscape,masks:Record<LeafKind,LeafMask>,fullA
   const stemGreen=new T.Color(0x557241),rhizome=new T.Color(0x4c5537);
   const clusters=[
     [-37,-12,12,32],[-36,-6,11,34],[-29,-14,11,32],[-24,-17,9,27],[-19,-15,10,25],
-    [-11,-17,8,18],[-4,-17,6,14],[6,-17.5,7,14],[16,-16,9,23],[23,-17,11,28],
-    [32,-15,11,34],[38,-10,14,34],[38,-5,10,31]
+    [-11,-17,8,18],[-4,-17,6,14],[6,-17.5,7,14],[15,-18.6,5,20],[23.5,-19.2,4,24],
+    [31.5,-19.4,4,27],[41,-9,8,32],[40.6,-3.5,6,28]
   ];
   sectionLap('start');
   for(const [cx,cz,count,height] of clusters){
@@ -184,17 +184,18 @@ export function plantLayout(hard:Hardscape,masks:Record<LeafKind,LeafMask>,fullA
       }
     }
   }
-  const swords=[[-40,-12,28],[-33,-17,30],[-26,-14,26],[-19,-18,23],[-10,-18,16],[9,-17,17],[22,-18,24],[33,-17,29],[40,-12,28]];
+  const swords=[[-40,-12,28],[-33,-17,30],[-26,-14,26],[-19,-18,23],[-10,-18,16],[8,-18.4,17],[21,-19.6,22],[41,-15,26],[40.4,-12,24]];
   for(const [x,z,h] of swords){
     rosette('sword',x,floorY(x,z)-.03,z,h,13);volumes.push([x,z,4,4,h+6]);
   }
   const crypts:T.Vector3[]=[];
   for(let i=0;i<75&&crypts.length<28;i++){
     const x=(r()>.5?1:-1)*mix(14.5,41,r()),z=mix(-7.6,13.1,r()),y=floorY(x,z),p=vec(x,y,z);
-    if(crypts.some(other=>other.distanceToSquared(p)<3.8**2)||checks.support(x,z,y+13,12.72)!==undefined)continue;
+    if(inHill(x,z,3)||crypts.some(other=>other.distanceToSquared(p)<3.8**2)||checks.support(x,z,y+13,12.72)!==undefined)continue;
     crypts.push(p);rosette('crypt',x,y-.04,z,mix(6.0,10.5,r()),9+Math.floor(r()*5));
   }
-  const fernSites=[[-25,0,11],[-27,2,9],[-16,3,8],[18,-3,12],[22,-4,10],[29,-7,10],[-34,4,8]];
+  const fernSites=[[-25,0,11],[-27,2,9],[-16,3,8],[18,-3,12],[22,-4,10],[29,-7,10],[-34,4,8],
+    [-22.6,1.2,6],[-26.8,-1.6,5.5],[-31,6.4,5],[17.6,-2.2,6],[22,-1,5.5],[13.6,-1.6,5],[25.6,0,5],[30.6,-4.6,6],[19.6,-6,5.5]];
   for(const [x,z,h] of fernSites){
     const y=checks.support(x,z,38,32,true);if(y===undefined)continue;
     const crown=vec(x,y+.11,z);
@@ -229,13 +230,76 @@ export function plantLayout(hard:Hardscape,masks:Record<LeafKind,LeafMask>,fullA
       if(!accepted)audit.rejected++;
     }
   }
-  const moss:Anchor[]=[...hard.anchors];
+  // Moss cushions: a dark, rounded core sunk into the wood, covered in fine fronds that follow its dome.
+  // The rim follows the wood as it falls away, so no edge floats.
+  const cores=new MeshData(),cu=vec(),cv=vec(),probe=vec(),inward=vec(),dA=vec(),dB=vec(),spot=vec(),bent=vec();
+  function cushion(kind:'moss'|'airmoss',at:T.Vector3,normal:T.Vector3,radius:number,height:number,low:number,high:number,density:number,dry:number){
+    const n=normal.clone().normalize();
+    cu.set(1,0,0);if(Math.abs(n.x)>.85)cu.set(0,0,1);cu.addScaledVector(n,-cu.dot(n)).normalize();cv.crossVectors(n,cu);
+    const lon=14,lat=5,drops:number[]=[];inward.copy(n).negate();
+    let ru=radius*mix(.85,1.15,r()),rv=radius*mix(.8,1.1,r());
+    for(let attempt=0;attempt<3;attempt++){
+      drops.length=0;let misses=0;
+      for(let i=0;i<lon;i++){
+        const a=i/lon*TAU;probe.copy(at).addScaledVector(cu,Math.cos(a)*ru).addScaledVector(cv,Math.sin(a)*rv).addScaledVector(n,1.2);
+        const hit=checks.cast(probe,inward,4.6);
+        if(!hit){misses++;drops.push(2.2);}else drops.push(clamp(hit.distance-1.2,0,3.2));
+      }
+      if(misses<=1)break;ru*=.7;rv*=.7;if(attempt===2)return;
+    }
+    plant++;
+    const seed=r()*90,ink=random(Math.floor(seed*1000)+7);
+    const point=(a:number,ph:number,out:T.Vector3)=>{
+      const sn=Math.sin(ph*Math.PI/2),cs=Math.cos(ph*Math.PI/2);
+      const i=(a/TAU*lon%lon+lon)%lon,i0=Math.floor(i),drop=mix(drops[i0],drops[(i0+1)%lon],i-i0);
+      const bump=1+.20*(noise(Math.cos(a)*1.6+seed,Math.sin(a)*1.6+ph*1.4)-.5)+.09*(noise(Math.cos(a)*4.2+seed,Math.sin(a)*4.2+ph*3.3)-.5);
+      return out.copy(at).addScaledVector(cu,Math.cos(a)*ru*sn*bump).addScaledVector(cv,Math.sin(a)*rv*sn*bump).addScaledVector(n,height*cs*bump-.32-drop*sn*sn*1.05);
+    };
+    const surfaceNormal=(a:number,ph:number,out:T.Vector3)=>{
+      point(a+.05,ph,dA);point(a-.05,ph,probe);dA.sub(probe);
+      point(a,Math.min(1,ph+.04),dB);point(a,Math.max(0,ph-.04),probe);dB.sub(probe);
+      out.crossVectors(dB,dA).normalize();if(out.dot(n)<0)out.negate();if(ph<.05)out.copy(n);return out;
+    };
+    const first=cores.p.length/3,coreTone=mix(.75,1.2,ink());
+    for(let j=0;j<=lat;j++)for(let i=0;i<=lon;i++){
+      const a=i/lon*TAU,ph=j/lat,p=point(a,ph,vec()),nn=surfaceNormal(a,ph,vec());
+      const id=cores.vertex(p,nn,i/lon,ph,new T.Color(.030,.052,.013).multiplyScalar(coreTone*(.65+.35*(1-ph))));
+      if(i&&j)cores.quad(id-lon-2,id-lon-1,id,id-1);
+    }
+    const count=Math.ceil(density*Math.PI*ru*rv*(1+.6*height/Math.max(ru,rv)));
+    for(let k=0;k<count;k++){
+      const a=r()*TAU,ph=Math.acos(mix(.13,1,r()))/(Math.PI/2);
+      point(a,ph,spot);surfaceNormal(a,ph,bent);if(bent.y<-.25)continue;
+      const node=spot.clone().addScaledVector(bent,.03);
+      const lean=Math.acos(clamp(bent.y,-1,1))+(r()-.5)*.55,yaw=Math.atan2(bent.x,bent.z)+(r()-.5)*.8;
+      const h=mix(.5,.98,r())*(kind==='moss'?1.12:1)*(.85+.25*(1-ph)),w=h*mix(.55,.82,r());
+      const tone=clamp(.18+.48*(1-ph)+.34*(noise(node.x*.7+seed,node.z*.7+node.y*.3)-.5)+.22*r(),0,1);
+      const col=r()<dry?shade(0x5a4824,0x93783c,r()):shade(low,high,tone);
+      place(kind,node,yaw,lean,(r()-.5)*.5,w,h,col,.48+.40*(1-ph*ph)+.14*r());
+    }
+  }
+  const downward=vec(0,-1,0);
+  function woodBelow(x:number,y:number,z:number,reach:number){return checks.cast(vec(x,y,z),downward,reach);}
+  // Under water: cushions on the upper faces of every root, between 40 and 60 % of them.
+  function onWood(a:Anchor){
+    const n=vec(...a.n!),hit=checks.cast(vec(...a.p).addScaledVector(n,2.2),n.clone().negate(),4.6);
+    if(!hit?.face)return undefined;
+    const face=hit.face.normal.clone().normalize();if(face.dot(n)<0)face.negate();
+    return {point:hit.point,normal:face.add(n).normalize()};
+  }
+  for(const a of hard.anchors){
+    if(a.tag!=='wood'||!a.n)continue;
+    const site=onWood(a);if(!site||site.point.y>41.4)continue;
+    const radius=clamp(a.r*mix(.42,.72,r()),1.0,2.6);
+    cushion('moss',site.point,site.normal,radius,radius*mix(.42,.64,r()),0x2f5418,0x86b043,3.6,0);
+  }
+  sectionLap('wood moss');
+  const moss:Anchor[]=hard.anchors.filter(a=>a.tag==='rock');
   for(let i=0;i<175;i++){
     const x=mix(-42,42,r()),z=mix(-9,13,r()),gap=Math.exp(-((x+2)**2/68+(z-9)**2/18));
-    if(r()<gap*.9 || noise(x*.09+45,z*.15)<.29)continue;
+    if(r()<gap*.9 || noise(x*.09+45,z*.15)<.29 || inHill(x,z,2))continue;
     moss.push({p:[x,floorY(x,z)+.15,z],r:mix(1.5,4.4,r()),tag:'moss'});
   }
-  sectionLap('stem+feather');
   for(const a of moss){
     plant++;
     const [x,y,z]=a.p,rad=Math.min(4.7,a.r),n=Math.ceil(16+rad*rad*(a.tag==='moss'?7.3:19));
@@ -248,22 +312,33 @@ export function plantLayout(hard:Hardscape,masks:Record<LeafKind,LeafMask>,fullA
       if(under===undefined)continue;
       const dome=Math.sqrt(1-rr*rr),py=under+.047;
       const h=mix(.60,1.72,r())*(.59+.62*dome), col=shade(0x456323,0xa7c65a,clamp(.2+dome*.36+(noise(x*.35+dx*.2,z*.28)+r())*.25,0,1));
-      const node=vec(x+dx,py,z+dz),turn=angle+mix(-1,1,r()),lean=.10+rr*(a.tag==='wood'?1.15:.78)+r()*.38,roll=r()*.56-.28,w=h*mix(.51,.79,r());
+      const node=vec(x+dx,py,z+dz),turn=angle+mix(-1,1,r()),lean=.10+rr*.78+r()*.38,roll=r()*.56-.28,w=h*mix(.51,.79,r());
       for(let trial=0;trial<2;trial++){
         if(place('moss',node,turn+trial*1.98,lean/(1+trial),roll,w,h,col,.41+.47*dome+.23*r()))break;
       }
     }
   }
   sectionLap('moss');
-  // Above the water: grass tufts and small ferns near the waterline, emersed moss cushions on the top faces
-  // and the tree's open crown of small leaves along its fine twigs.
-  const front=vec(0,0,-1),onRoot=(x:number,y:number,z:number)=>checks.cast(vec(x,y,z+9),front,14);
+  // The moss hill: a dense, soft cushion of bright fronds over its dome.
+  plant++;
+  const hillHeight=(x:number,z:number)=>floorY(x,z)+hillRise(x,z)-.35;
+  for(let i=0;i<6800;i++){
+    const a=r()*TAU,rho=Math.sqrt(r())*.995,x=hill.x+Math.cos(a)*rho*hill.rx,z=hill.z+Math.sin(a)*rho*hill.rz;
+    if(Math.abs(x)>43.5||Math.abs(z)>20.6)continue;
+    const y=hillHeight(x,z);if(y<floorY(x,z)+.05)continue;
+    bent.set(hillHeight(x-.1,z)-hillHeight(x+.1,z),.2,hillHeight(x,z-.1)-hillHeight(x,z+.1)).normalize();
+    const h=mix(.9,1.6,r()),tone=clamp(.30+.40*(1-rho)+.45*(noise(x*.45+7,z*.45)-.5)+.2*r(),0,1);
+    place('moss',vec(x,y+.03,z),Math.atan2(bent.x,bent.z)+(r()-.5)*1.4,Math.acos(bent.y)+(r()-.5)*.6,(r()-.5)*.5,h*mix(.56,.8,r()),h,
+      shade(0x467f22,0xa6d652,tone),.52+.42*(1-rho*rho)+.12*r());
+  }
+  sectionLap('hill');
+  // Above the water. Grass and small ferns first, so the moss gives way around them.
   function tuft(kind:'grass'|'airfern',base:T.Vector3,normal:T.Vector3,count:number,height:number){
     plant++;const arr:typeof broad=[];crowns.push({kind,first:raws[kind].bases.length,leaves:arr});
     const facing=Math.atan2(normal.x,normal.z),open=Math.acos(clamp(normal.y,-1,1));
     for(let i=0;i<count;i++){
       const radial=(i+.5)/count,l=height*mix(.55,1.12,r());
-      const c=kind==='grass'?shade(0x5f8f33,0xd3e88e,.25+r()*.7):shade(0x3f6e2c,0x9cc457,.3+r()*.6);
+      const c=kind==='grass'?shade(0x4f8a2a,0xa9d462,.25+r()*.7):shade(0x356628,0x86b84a,.3+r()*.6);
       for(let trial=0;trial<14;trial++){
         const spread=(r()-.5)*(1.1+trial*.25),azimuth=facing+spread;
         const lean=Math.min(1.35,(kind==='grass'?.12+radial*.45:.4+radial*.6)+open*.55+(r()-.5)*.2);
@@ -272,46 +347,53 @@ export function plantLayout(hard:Hardscape,masks:Record<LeafKind,LeafMask>,fullA
       }
     }
   }
-  for(const [x,y,kind,count,height] of [[29.4,47.6,'grass',16,7.5],[32.4,52.4,'grass',12,6],[27.6,45.4,'grass',10,5],[33.8,49.6,'airfern',7,5],[28.6,56.2,'airfern',6,4.4],[31.4,45.2,'airfern',5,3.8]] as const){
-    const hit=onRoot(x,y,-13);if(!hit?.face)continue;
-    const n=hit.face.normal.clone().normalize();
-    tuft(kind,hit.point.clone().addScaledVector(n,.12),n,count,height);
-  }
-  for(const [x,z,count,height] of [[24.4,-13.2,18,6.5],[-14,-9.9,14,5.2],[6,-11,12,4.6],[-4,-10.6,10,4],[15,-12.4,12,5.4],[-20,-9.7,9,3.8]] as const){
-    const y=checks.support(x,z,80,25,true);if(y===undefined)continue;
-    tuft('grass',vec(x,y+.05,z),vec(0,1,0),count,height);
+  for(const [x,z,kind,count,height] of [[24.6,-12.6,'grass',16,6.5],[30.4,-15,'grass',12,5.5],[13.6,-10.8,'grass',12,5],[-2,-9.6,'grass',10,4.2],
+    [-16,-9.2,'grass',9,3.8],[6.4,-10.4,'airfern',6,4.4],[33.6,-16,'airfern',6,4],[-9.6,-9.4,'airfern',5,3.6],[19,-9.6,'airfern',5,3.8],[36.6,-17.2,'grass',9,4.6]] as const){
+    const hit=woodBelow(x,92,z,48);if(!hit?.face||hit.point.y<46)continue;
+    const n=hit.face.normal.clone().normalize();if(n.y<.45)continue;
+    tuft(kind,hit.point.clone().addScaledVector(n,.08),n.lerp(vec(0,1,0),.5).normalize(),count,height);
   }
   sectionLap('air tufts');
+  // Emersed cushions: plump and fine, varied greens with a few dry brown bits, on 50–70 % of the upper faces.
   for(const a of hard.anchors){
-    if(a.tag!=='air')continue;
-    plant++;
-    const [x,y,z]=a.p,rad=Math.min(4.8,a.r*1.2),n=Math.ceil(22+rad*rad*16);
-    for(let j=0;j<n;j++){
-      const angle=r()*TAU,rr=Math.sqrt(r()),rough=.8+.3*noise(x+Math.cos(angle)*3,z+Math.sin(angle)*3);
-      const dx=Math.cos(angle)*rr*rad*rough,dz=Math.sin(angle)*rr*rad*.82*rough;
-      const under=checks.support(x+dx,z+dz,y+rad*.7+1,rad*1.9+1.5,true);
-      if(under===undefined||under<43.7)continue;
-      const dome=Math.sqrt(1-rr*rr),h=mix(.55,1.3,r())*(.62+.5*dome);
-      const col=shade(0x4a7a1e,0xbad85c,clamp(.22+dome*.4+(noise(x*.4+dx*.3,z*.3)+r())*.22,0,1));
-      const node=vec(x+dx,under+.03,z+dz),turn=angle+mix(-1,1,r()),roll=r()*.5-.25,w=h*mix(.55,.8,r());
-      for(let trial=0;trial<3;trial++)if(place('airmoss',node,turn+trial*1.98,(.05+rr*.62+r()*.22)/(1+trial),roll,w,h,col,.62+.36*dome+.12*r()))break;
-    }
+    if(a.tag!=='air'||!a.n||r()<.34)continue;
+    const site=onWood(a);if(!site||site.point.y<45.6)continue;
+    const radius=clamp(a.r*mix(.5,.85,r()),1.0,3.0);
+    cushion('airmoss',site.point,site.normal,radius,radius*mix(.5,.74,r()),0x3a6a1c,0xa5cf55,4.8,.05);
   }
   sectionLap('airmoss');
-  // Leaves sit in loose alternate pairs along each twig, tilted up and out toward the light.
+  // A few strands of moss hanging under the arm.
+  const strandColor=new T.Color(0x3d4a22);
+  for(const [x,length] of [[-24,5.5],[-18.6,7.2],[-12.4,4.6],[-6.6,6.4],[-.4,5],[7.4,3.8]]){
+    const z=-9.6+(r()-.5)*1.6,hit=checks.cast(vec(x,47,z),vec(0,1,0),18);
+    if(!hit||hit.point.y<53)continue;
+    plant++;
+    const top=hit.point.clone().add(vec(0,.05,0)),seed=r()*9,steps=Math.ceil(length/.42);let prev=top;
+    for(let k=1;k<=steps;k++){
+      const t=k/steps,p=top.clone().add(vec(Math.sin(t*2.2+seed)*.7*t,-length*t,Math.cos(t*1.7+seed)*.5*t));
+      thinStem(stalks,prev,p,.05*(1-.45*t),strandColor);prev=p;
+      for(let f=0;f<5;f++){
+        const h=mix(.55,.95,r())*(1-.3*t);
+        place('airmoss',p,r()*TAU,Math.PI-.35-r()*.75,(r()-.5)*.5,h*mix(.6,.85,r()),h,shade(0x3b6a1e,0x8fbf4a,.3+.6*r()),.55+.3*r());
+      }
+    }
+  }
+  sectionLap('strands');
+  // The bonsai's leaves: 6–12 mm, in loose alternate pairs along the fine twigs of each pad. Darker in a pad's core,
+  // lighter and fresher on its outer faces.
   const tilt=new T.Quaternion(),outward=vec();
-  for(const [sx,sy,sz,size,tx,ty,tz] of hard.twigs){
+  for(const [sx,sy,sz,size,tx,ty,tz,outer] of hard.twigs){
     plant++;
     const at=vec(sx,sy,sz),along=vec(tx,ty,tz).normalize(),arr:typeof broad=[];
     crowns.push({kind:'leaf',first:raws.leaf.bases.length,leaves:arr});
     for(const side of [-1,1,0]){
-      if(r()<(side?.12:.55))continue;
-      const l=mix(1.45,2.15,r())*size,c=shade(0x6c9e33,0xcfe887,clamp(.3+r()*.6,0,1));
+      if(r()<(side?.06:.3))continue;
+      const l=mix(.62,1.18,r())*size,c=shade(0x2c5a19,0x7fbd42,clamp(.12+.72*outer+.25*(r()-.5),0,1));
       for(let trial=0;trial<4;trial++){
         outward.set(-along.z,0,along.x).multiplyScalar(side).add(vec(0,.55+r()*.5,0)).addScaledVector(along,side?.5:1.2).normalize();
         tilt.setFromAxisAngle(along,(r()-.5)*(.6+trial*.5));outward.applyQuaternion(tilt);
         const yaw=Math.atan2(outward.x,outward.z),lean=Math.acos(clamp(outward.y,-1,1));
-        if(place('leaf',at.clone().addScaledVector(outward,.08),yaw,lean,(r()-.5)*.7,l*.62,l,c,.82+.22*r(),0,arr))break;
+        if(place('leaf',at.clone().addScaledVector(outward,.05),yaw,lean,(r()-.5)*.7,l*.6,l,c,.38+.66*outer+.1*r(),0,arr))break;
       }
     }
   }
@@ -320,7 +402,7 @@ export function plantLayout(hard:Hardscape,masks:Record<LeafKind,LeafMask>,fullA
   plant++;
   for(let i=0;i<10550;i++){
     const x=mix(-44,44,r()),z=mix(-6,21.7,r()),patch=noise(x*.16+27,z*.18)+noise(x*.38,z*.34)*.23;
-    if(patch<.39+(Math.max(0,z)/22)*.17 || r()<.06 || r()<sandPath(x,z)*4)continue;
+    if(patch<.39+(Math.max(0,z)/22)*.17 || r()<.06 || r()<sandPath(x,z)*4 || inHill(x,z,.4))continue;
     const h=mix(.70,1.33,r()),c=shade(0x6a963a,0xa3cc5e,clamp(patch*.50+r()*.53,0,1));
     const gap=Math.max(Math.exp(-((x+21.8)**2/8+(z-17.1)**2/3.8)),Math.exp(-((x-8.1)**2/9+(z-14.5)**2/5.0)),Math.exp(-((x-32.1)**2/4+(z-19.2)**2/3.0)));
     place('carpet',vec(x,floorY(x,z)+.055,z),r()*TAU,(r()-.5)*.22,(r()-.5)*.18,h,h,c,.65+.33*r(),gap>.52?-gap:r()<.14?mix(.48,.86,r()):0);
@@ -378,5 +460,5 @@ export function plantLayout(hard:Hardscape,masks:Record<LeafKind,LeafMask>,fullA
   audit.complete=fullAudit;
   for(const [kind,indices] of offenders)audit.offenders[kind]=[...indices];
   audit.timing={place:Math.round(placed-started),audit:Math.round(performance.now()-placed),...sections};
-  return {batches,stalks:stalks.pack(),grains:packBatch(gm,gc),volumes,audit};
+  return {batches,stalks:stalks.pack(),cores:cores.pack(),grains:packBatch(gm,gc),volumes,audit};
 }

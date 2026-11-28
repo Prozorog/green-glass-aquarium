@@ -5,10 +5,11 @@ const canopyGLSL=`
 #ifndef AQ_CANOPY
 #define AQ_CANOPY
 float canopy(vec2 xz){
-  vec2 c=(xz-vec2(19.,-12.))/vec2(17.,9.5);float crown=1.-smoothstep(.55,1.15,length(c));
-  vec2 a=vec2(31.,-15.),ba=vec2(-23.5,-9.6)-a,pa=xz-a;float h=clamp(dot(pa,ba)/dot(ba,ba),0.,1.);
-  float arm=1.-smoothstep(3.,6.,length(pa-ba*h));
-  return 1.-max(crown*.62,arm*.72);
+  vec2 c=(xz-vec2(14.,-11.))/vec2(26.,9.5);float crown=1.-smoothstep(.55,1.12,length(c));
+  vec2 a=vec2(16.,-11.6),ba=vec2(-29.4,-8.6)-a,pa=xz-a;float h=clamp(dot(pa,ba)/dot(ba,ba),0.,1.);
+  float arm=1.-smoothstep(mix(3.4,1.,h),mix(6.,3.,h),length(pa-ba*h));
+  float mass=1.-smoothstep(5.,9.,length((xz-vec2(28.,-14.))/vec2(1.3,1.)));
+  return 1.-max(crown*.66,max(arm*.72,mass*.78));
 }
 #endif
 `;

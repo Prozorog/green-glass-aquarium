@@ -42,6 +42,13 @@ float sandPath(vec2 xz){
   float edge=abs(xz.x-center)-width*.5+wobble;
   return (1.-smoothstep(-.5,.6,edge))*(1.-smoothstep(.78,1.,t));
 }`;
+// The moss hill in the front right: a rounded mound grown over a stone, 10–15 cm above the soil.
+export const hill={x:31,z:8.6,rx:12,rz:10.2,h:12.2};
+export function hillRise(x:number,z:number){
+  const u=(x-hill.x)/hill.rx,v=(z-hill.z)/hill.rz,q=1-u*u-v*v;if(q<=0)return 0;
+  return hill.h*Math.pow(q,.58)*(1+.14*(noise(x*.31+3,z*.31)-.5)+.07*(noise(x*.83,z*.83+8)-.5));
+}
+export const inHill=(x:number,z:number,margin=0)=>((x-hill.x)/(hill.rx+margin))**2+((z-hill.z)/(hill.rz+margin))**2<1;
 export interface Surface { p: Float32Array; n: Float32Array; uv: Float32Array; c: Float32Array; ix: Uint32Array }
 export class MeshData {
   p:number[]=[]; n:number[]=[]; uv:number[]=[]; c:number[]=[]; ix:number[]=[];
@@ -64,10 +71,12 @@ export function geometry(d:Surface) {
 export interface Capsule {a:P3;b:P3;r:number;end:number}
 export interface Stone {center:P3; planes:P3Plane[]; radius:number}
 export type P3Plane=[number,number,number,number];
-export interface Anchor {p:P3; r:number; tag:'wood'|'moss'|'rock'|'air'}
-// crossing: where the emersed root pierces the water surface (x, z, radius).
-// twigs: leaf sites along the tree's fine twigs as [x, y, z, size, tangent x, y, z].
-export interface Hardscape {wood:Surface; rock:Surface; soil:Surface; caps:Capsule[]; stones:Stone[]; anchors:Anchor[]; crossing:P3; twigs:number[][]}
+// n: the outward surface normal at a moss site on the wood.
+export interface Anchor {p:P3; r:number; tag:'wood'|'moss'|'rock'|'air'; n?:P3}
+// crossings: where the emersed root's branches pierce the water surface, as x, z, radius triples.
+// twigs: leaf sites along the tree's fine twigs as [x, y, z, size, tangent x, y, z, outer], outer 0 at a pad's core, 1 at its skin.
+// hill: the moss hill's core, a dome over the soil.
+export interface Hardscape {wood:Surface; rock:Surface; soil:Surface; hill:Surface; caps:Capsule[]; stones:Stone[]; anchors:Anchor[]; crossings:number[]; twigs:number[][]}
 export type LeafKind='stem'|'feather'|'sword'|'crypt'|'fern'|'moss'|'carpet'|'leaf'|'airmoss'|'grass'|'airfern';
 export interface Batch { matrices:Float32Array; colors:Float32Array; age?:Float32Array }
 export interface PlantAudit {timing?:Record<string,number>;complete?:boolean;
@@ -86,7 +95,8 @@ export interface PlantAudit {timing?:Record<string,number>;complete?:boolean;
   rejected:number;
   offenders:Partial<Record<LeafKind,number[]>>;
 }
-export interface PlantSet {batches:Record<LeafKind,Batch>; stalks:Surface; grains:Batch; volumes:[number,number,number,number,number][]; audit:PlantAudit}
+// cores: the dark bodies of the moss cushions under their fronds.
+export interface PlantSet {batches:Record<LeafKind,Batch>; stalks:Surface; cores:Surface; grains:Batch; volumes:[number,number,number,number,number][]; audit:PlantAudit}
 export const GRID={x:61,y:31,z:31,step:1.5};
 export interface WorldData {hard:Hardscape; plants:PlantSet; field:Float32Array; maps:Record<string,ImageBitmap>; timing?:Record<string,number>}
 export const packBatch=(m:number[],c:number[]):Batch=>({matrices:new Float32Array(m),colors:new Float32Array(c)});
