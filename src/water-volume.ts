@@ -23,7 +23,8 @@ float floodedLight(vec3 p){
   vec2 a=(p.xz-vec2(-24.,-4.))/vec2(15.,11.);
   vec2 b=(p.xz-vec2(21.,-6.))/vec2(16.,12.);
   float cover=max(exp(-dot(a,a)),exp(-dot(b,b)))*(1.-smoothstep(8.,34.,p.y));
-  return mix(.55,1.,clamp((p.y-4.)/39.,0.,1.))*(.62-.37*cover);
+  float ledFootprint=exp(-pow((p.z+2.)/13.,2.));
+  return mix(.55,1.,clamp((p.y-4.)/39.,0.,1.))*(.62-.37*cover)*mix(.48,1.48,ledFootprint);
 }
 vec3 waterVolume(vec3 c,vec3 midpoint,float path){
   vec3 extinction=exp(-vec3(.0024,.0010,.0024)*path);

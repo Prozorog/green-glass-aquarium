@@ -97,7 +97,7 @@ async function run(){
     await page.keyboard.down('w');await page.waitForTimeout(450);await page.keyboard.up('w');await page.keyboard.press('q');await page.keyboard.press('e');
     await page.mouse.move(960,540);await page.mouse.down();await page.mouse.move(1006,548,{steps:3});await page.mouse.up();await page.mouse.wheel(0,90);
     await page.locator('[data-glide]').click();await speed('Glide');await page.keyboard.press('Escape');
-    await btn('Follow').click();await page.waitForTimeout(1400);await page.keyboard.press('Escape');
+    await btn('Follow').click();await page.waitForTimeout(1400);await speed('Follow');await page.keyboard.press('Escape');
     await btn('Species').click();await shot('qa/.work/drawer.png');await page.keyboard.press('Escape');
     const feedButton=btn('Feed');out.hoverBefore=await feedButton.evaluate(el=>getComputedStyle(el).backgroundColor);
     await feedButton.hover();await page.waitForTimeout(190);out.hoverAfter=await feedButton.evaluate(el=>getComputedStyle(el).backgroundColor);
@@ -105,6 +105,7 @@ async function run(){
     await shot('qa/.work/press.png');await page.mouse.up();await page.keyboard.press('Escape');await page.mouse.move(44,200);
     const remaining=Math.max(0,60000-(Date.now()-wallStart));await page.waitForTimeout(remaining);
     out.seconds=(Date.now()-wallStart)/1000;out.end=await stats();out.closed=await page.locator('#panel').isHidden();
+    if(!errors.length&&!failed.length&&out.Follow){const {gpu,firstFrameMs,Tank,Glide,Follow}=out;await json('qa/speed.json',{task:'speed',gpu,firstFrameMs,errors,failed,warnings,Tank,Glide,Follow});}
   }else throw new Error('Unknown QA task '+task);
 }
 try{await run();}catch(err){out.failure=String(err);console.error(out.failure);console.log('TEXT',(await page.locator('body').innerText().catch(()=>'' )).slice(0,700));await shot('qa/.work/error-'+task+'.png').catch(()=>{});process.exitCode=1;}

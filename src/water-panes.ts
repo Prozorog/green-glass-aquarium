@@ -32,10 +32,23 @@ export const paneGLSL=`
 uniform sampler2D paneLeft,paneRight,paneBack,paneFront;
 uniform mat4 matLeft,matRight,matBack,matFront,worldClip;
 vec3 reflectedPane(vec3 p,vec3 n,vec2 offset){
-  if(n.x<-.5)return projected(paneLeft,matLeft,p,offset);
-  if(n.x>.5)return projected(paneRight,matRight,p,offset);
-  if(n.z<-.5)return projected(paneBack,matBack,p,offset);
-  return projected(paneFront,matFront,p,offset);
+  vec3 result=vec3(.13,.135,.119);
+  if(n.x<-.5)result=projected(paneLeft,matLeft,p,offset);
+  else if(n.x>.5)result=projected(paneRight,matRight,p,offset);
+  else if(n.z<-.5)result=projected(paneBack,matBack,p,offset);
+  else result=projected(paneFront,matFront,p,offset);
+  return result;
+}
+vec3 roomThroughGlass(vec3 p,vec3 r,vec3 n){
+  vec3 air=refract(r,-n,1.333);
+  if(dot(air,air)<.1)return vec3(.11,.12,.105);
+  vec3 b=mix(vec3(-101.,-71.,-66.),vec3(101.,117.,106.),step(vec3(0.),air));
+  vec3 farT=(b-p)/(sign(air+vec3(.00001))*max(abs(air),vec3(.0001)));
+  float t=min(farT.x,min(farT.y,farT.z));vec3 end=p+t*air;
+  float soft=.88+.12*clamp((end.y+45.)/110.,0.,1.);
+  vec3 room=vec3(.153,.149,.134)*soft;
+  if(farT.y<t+.12&&air.y<0.)room=vec3(.189,.160,.113)*(.94+.06*sin(end.x*.21+sin(end.z*.15)));
+  return mix(room,room*vec3(.085,.13,.24),night);
 }
 vec3 paneAt(vec3 src,vec2 uv,vec3 r,float hit,float depth,bool entering){
   if(hit<.001||hit>=depth-.012)return src;
@@ -46,7 +59,8 @@ vec3 paneAt(vec3 src,vec2 uv,vec3 r,float hit,float depth,bool entering){
   if(!entering){
     float tir=1.-smoothstep(.642,.683,mu);
     float f=.022+.978*pow(1.-mu,5.);
-    vec3 outside=src*mix(vec3(.83,.85,.81),vec3(1.),smoothstep(.68,1.,mu));
+    bool wetEye=abs(eye.x)<44.46&&abs(eye.z)<21.95&&eye.y<43.;
+    vec3 outside=wetEye?roomThroughGlass(p,r,n):src*mix(vec3(.83,.85,.81),vec3(1.),smoothstep(.68,1.,mu));
     if(max(f,tir)<.032)return outside;
     return mix(outside,reflectedPane(p,n,vec2(0.)),max(f,tir));
   }

@@ -14,7 +14,7 @@ export function resetRipples(){for(const d of drops)d.z=-100;cursor=0;}
 export const waveSample=`
 uniform sampler2D waveMap;
 vec2 waveUV(vec2 p){return clamp(p/vec2(89.,44.)+.5,.001,.999);}
-vec4 wavesAt(vec2 p){return texture2D(waveMap,waveUV(p));}
+vec4 wavesAt(vec2 p){return textureLod(waveMap,waveUV(p),0.);}
 `;
 export const fullVertex='varying vec2 q;void main(){q=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}';
 export function fullTriangle(material:T.Material){
