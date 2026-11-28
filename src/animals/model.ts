@@ -75,8 +75,8 @@ function fishFins(d:AnimalMesh,s:Species,hi:boolean){
     const base=(t:number)=>{const u=mix(a,b,t);return vec(axial(s,u),contour(s.profile,u,axis)-sign*.009,0);};
     const front=base(0),mid=base(.40),back=base(1),long=b-a>.44;
     const edge=curvePoints([front.clone(),front.clone().add(vec(long?-.046:-.07,sign*h,0)),mid.clone().add(vec(-.052,sign*h*(long?.88:.68),0)),back.clone().add(vec(long?-.043:-.017,sign*h*(long?.44:.15),0)),back.clone()]);
-    const tint=s.id==='corydoras'&&!ventral?0x655b49:s.fin;
-    membrane(d,base,edge,small?10:2,tint,hi);
+    const tint=s.fin;
+    membrane(d,base,edge,ventral?14:small?10:2,tint,hi);
   }
   crest(false,s.dorsal);crest(true,s.anal);
   if(s.adipose)crest(false,[.77,.865,s.id==='corydoras'?.064:.035],true);
@@ -158,6 +158,8 @@ export function animalGeometry(s:Species,hi:boolean){
     for(let j=0;j<sides;j++){const a=first+i*(sides+1)+j;d.ix.push(c,a+(i?0:1),a+(i?1:0));}
   }
   if(s.id==='amano-shrimp')shrimpLimbs(d,s,hi);else fishFins(d,s,hi);
+  // The otocinclus' round oral disc under the snout; the shader makes it rasp.
+  if(s.id==='otocinclus')ellipsoid(d,vec(axial(s,.045),-.058,0),vec(.030,.010,.034),0xbdb19b,15,hi?16:8);
   const [u,ey,rad]=s.eye,ex=axial(s,u);
   for(const side of [-1,1]){
     const high=contour(s.profile,u,1),low=contour(s.profile,u,2);
@@ -201,37 +203,61 @@ export function fishMaterial(s:Species,index:number,skin:Skin){
     sh.vertexShader=sh.vertexShader.replace('#include <begin_vertex>',[
       '#include <begin_vertex>','kind=part;filamentCoverage=1.;tint=gait.w;trait=traits;aqUV=uv;float longitudinal=.50-position.x/sizeCm;',
       'finFacing=0.;if(abs(speciesNo-2.)<.1){vec3 eye=(viewMatrix*modelMatrix*instanceMatrix[3]).xyz;vec3 side=mat3(modelViewMatrix*instanceMatrix)*vec3(0.,0.,1.);finFacing=dot(normalize(-eye),side)*sign(position.z);}',
-      'float waveScale=speciesNo>4.5?.22:1.;transformed.z+=sizeCm*wave(longitudinal)*waveScale;',
-      'if(part>.5&&part<3.5){float f=uv.y;if(part<1.5)transformed.z+=sizeCm*sin(gait.x-6.4)*f*.035;else if(part>2.5){transformed.z+=sizeCm*cos(gait.x*1.48+sign(position.z))*f*.018;transformed.x+=sizeCm*sin(gait.x*1.48)*f*.020;}else transformed.z+=sizeCm*sin(gait.x-longitudinal*6.)*f*.010;}',
+      'float waveScale=abs(speciesNo-5.)<.1?.22:abs(speciesNo-7.)<.1?.45:1.;transformed.z+=sizeCm*wave(longitudinal)*waveScale;',
+      'if((part>.5&&part<3.5)||abs(part-14.)<.4){float f=uv.y;if(part<1.5)transformed.z+=sizeCm*sin(gait.x-6.4)*f*.035;else if(part>2.5&&part<3.5){transformed.z+=sizeCm*cos(gait.x*1.48+sign(position.z))*f*.018;transformed.x+=sizeCm*sin(gait.x*1.48)*f*.020;}else transformed.z+=sizeCm*sin(gait.x-longitudinal*6.)*f*.010;}',
+      // The gourami's thread feelers wander on their own, slowly, each side out of step with the other.
+      'if(abs(speciesNo-3.)<.1&&abs(part-9.)<.4){float side=sign(position.z),slow=aqClock*.9+tint*31.+side*2.3,reach=uv.x*uv.x;transformed.y+=sizeCm*reach*.05*sin(slow);transformed.x+=sizeCm*reach*.06*(.5+.5*sin(slow*.63+1.));transformed.z+=sizeCm*reach*side*.035*cos(slow*1.3);}',
+      'if(abs(part-15.)<.4)transformed.y+=sizeCm*.004*sin(aqClock*13.)*traits.y;',
       'if(part>7.5&&part<9.5){float reach=part<8.5?clamp(-position.y/sizeCm*6.,0.,1.):uv.x;transformed.y+=sizeCm*reach*.012*sin(gait.x*1.3+position.x*2.);transformed.z+=sizeCm*reach*.012*cos(gait.x+position.x);}',
       'if(abs(part-12.)<.4)transformed.y+=sizeCm*uv.x*.009*sin(gait.x*.76+uv.x*2.);',
       'if(part<.5&&longitudinal<.14&&position.y<.015*sizeCm)transformed.y-=traits.y*.021*sizeCm*(1.-smoothstep(0.,.14,longitudinal));'
     ].join('\n'));
-    sh.vertexShader=sh.vertexShader.replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\nfloat ax=.5-position.x/sizeCm;objectNormal.x+=objectNormal.z*(wave(ax+.006)-wave(ax-.006))/.012*(speciesNo>4.5?.22:1.);');
+    sh.vertexShader=sh.vertexShader.replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\nfloat ax=.5-position.x/sizeCm;objectNormal.x+=objectNormal.z*(wave(ax+.006)-wave(ax-.006))/.012*(abs(speciesNo-5.)<.1?.22:abs(speciesNo-7.)<.1?.45:1.);');
     sh.vertexShader=sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nanimalWorld=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz; if(abs(part-12.)<.4){float perspective=abs(projectionMatrix[2][3]);vec3 axis=mat3(modelViewMatrix*instanceMatrix)*normal;vec2 dir=axis.xy-perspective*mvPosition.xy*axis.z/min(-.001,mvPosition.z);vec2 edge=normalize(vec2(-dir.y,dir.x)+vec2(.000001));float truePixels=abs(uv.y)*sizeCm*viewportRows*projectionMatrix[1][1]*.5/mix(1.,max(.01,-mvPosition.z),perspective);float width=max(1.12,truePixels);gl_Position.xy+=edge*sign(uv.y)*width*(2./viewportRows)*vec2(projectionMatrix[0][0]/projectionMatrix[1][1],1.)*gl_Position.w;filamentCoverage=clamp(truePixels/width,0.,1.);}');
     sh.fragmentShader='varying float kind;varying float tint;varying vec2 trait;varying vec2 aqUV;varying vec3 animalWorld;varying float filamentCoverage;varying float finFacing;uniform float finLayer;uniform float inAquarium;uniform float speciesNo;uniform float aqClock;uniform float night,resting;\n'+causticFunction+'\n'+sh.fragmentShader;
     sh.fragmentShader=sh.fragmentShader.replace('#include <map_fragment>',[
       'if(abs(speciesNo-2.)<.1&&((kind>3.5&&kind<6.5)||abs(kind-11.)<.4)&&finFacing<-.11)discard;',
-      'if(kind<.5){if((abs(speciesNo-2.)<.1||speciesNo>4.5)&&!gl_FrontFacing)discard;vec2 skinUV=aqUV;float rest=resting*inAquarium;',
+      'if(kind<.5){if((abs(speciesNo-2.)<.1||abs(speciesNo-5.)<.1)&&!gl_FrontFacing)discard;vec2 skinUV=aqUV;float rest=resting*inAquarium;',
       'if(speciesNo<.5&&rest>.01){float meridian=aqUV.y*6.283185,yy=sin(meridian);float stripe=.235+.11*aqUV.x+.024*sin(aqUV.x*10.);float distanceToStripe=yy-stripe;float y=clamp(yy+distanceToStripe*rest*1.18*(1.-smoothstep(.20,.50,abs(distanceToStripe))),-.99,.99);float a=asin(y);if(cos(meridian)<0.)a=3.141593-a;skinUV.y=fract(a*.15915494+1.);}',
       'vec4 skin=texture2D(map,skinUV);diffuseColor*=skin;',
-      'if(speciesNo>2.5&&speciesNo<3.5&&trait.x>.5){float yy=sin(aqUV.y*6.283185);diffuseColor.rgb=mix(vec3(.66,.261,.040),vec3(.035,.050,.057),smoothstep(.0,.66,-yy)*(1.-smoothstep(.28,.83,aqUV.x)));}',
-      'if(speciesNo<1.5||abs(speciesNo-3.)<.1){vec3 c=diffuseColor.rgb;float gray=dot(c,vec3(.34,.50,.16));float cool=max(0.,c.b-max(c.r,c.g*.77));float pale=speciesNo<.5?.75:speciesNo<1.5?.54:.36;vec3 restColor=vec3(gray)*vec3(.78,.84,.79)-cool*.078;diffuseColor.rgb=mix(c,max(vec3(0.),restColor),rest*pale);}',
-      '}else if((kind>.5&&kind<3.5)||abs(kind-10.)<.4){bool fan=speciesNo>4.5&&kind<1.5;float count=fan?5.:(kind<1.5?15.:11.);float angle=aqUV.x*6.283185*count+sin(aqUV.y*2.1+aqUV.x*4.)*.49;float rays=.5+.5*cos(angle);float ray=mix(smoothstep(.73,.98,rays),.25,smoothstep(.55,2.5,fwidth(angle)));',
-      'diffuseColor.a=(.28+(fan?.075:.19)*ray+.07*(1.-aqUV.y))*(.72+.28*smoothstep(0.,.18,aqUV.y));diffuseColor.rgb*=.81+(fan?.13:.32)*ray;if(abs(speciesNo-4.)<.1){diffuseColor.a+=.15*ray+.11;diffuseColor.rgb*=.94+.18*ray;}',
+      'if(speciesNo>2.5&&speciesNo<3.5&&trait.x>.5){float yy=sin(aqUV.y*6.283185);diffuseColor.rgb=mix(vec3(.66,.261,.040),vec3(.035,.050,.057),smoothstep(.0,.66,-yy)*(1.-smoothstep(.28,.83,aqUV.x)))*(.45+.75*dot(skin.rgb,vec3(.3,.5,.2)));}',
+      'if(speciesNo<1.5||abs(speciesNo-3.)<.1||abs(speciesNo-6.)<.1){vec3 c=diffuseColor.rgb;float gray=dot(c,vec3(.34,.50,.16));float cool=max(0.,c.b-max(c.r,c.g*.77));float pale=speciesNo<.5?.75:speciesNo<1.5?.54:speciesNo>5.5?.72:.36;vec3 restColor=vec3(gray)*vec3(.78,.84,.79)-cool*.078;diffuseColor.rgb=mix(c,max(vec3(0.),restColor),rest*pale);}',
+      '}else if((kind>.5&&kind<3.5)||abs(kind-10.)<.4||abs(kind-14.)<.4){bool fan=abs(speciesNo-5.)<.1&&kind<1.5;float count=fan?5.:(kind<1.5?15.:11.);float angle=aqUV.x*6.283185*count+sin(aqUV.y*2.1+aqUV.x*4.)*.49;float rays=.5+.5*cos(angle);float ray=mix(smoothstep(.73,.98,rays),.25,smoothstep(.55,2.5,fwidth(angle)));',
+      'diffuseColor.a=(.28+(fan?.075:.19)*ray+.07*(1.-aqUV.y))*(.72+.28*smoothstep(0.,.18,aqUV.y));diffuseColor.rgb*=.81+(fan?.13:.32)*ray;if(abs(speciesNo-4.)<.1){diffuseColor.a+=.08*ray+.03;diffuseColor.rgb*=.94+.18*ray;}',
+      // Fins blend before tone mapping, over a bright backdrop: a coloured patch needs alpha near .9 to read as colour.
+      // Harlequin: orange-red dorsal and anal fins with clear edges, a tail tinted along its lobes.
+      'if(abs(speciesNo-1.)<.1){if(abs(kind-2.)<.4||abs(kind-14.)<.4){diffuseColor.rgb=mix(vec3(.90,.28,.08),vec3(.90,.86,.80),smoothstep(.78,1.,aqUV.y));diffuseColor.a=max(diffuseColor.a,.95*(1.-smoothstep(.70,1.,aqUV.y))*(1.-.2*aqUV.x));}else if(kind<1.5){float lobe=smoothstep(.20,.42,abs(aqUV.x-.5))*(1.-smoothstep(.7,1.,aqUV.y));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.34,.10),lobe*.85);diffuseColor.a=max(diffuseColor.a,lobe*.8);}}',
+      // Panda corydoras: a black patch high on the dorsal fin.
+      'if(abs(speciesNo-4.)<.1&&abs(kind-2.)<.4){float blot=smoothstep(.18,.36,aqUV.y)*(1.-smoothstep(.80,.96,aqUV.y))*smoothstep(0.,.14,aqUV.x)*(1.-smoothstep(.70,.92,aqUV.x));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.022,.020,.018),blot*.94);diffuseColor.a=max(diffuseColor.a,blot*.97);}',
+      // Honey gourami display male: a yellow edge on the dorsal fin and a dark anal fin.
+      'if(abs(speciesNo-3.)<.1&&trait.x>.5){if(abs(kind-2.)<.4){diffuseColor.rgb=mix(vec3(.80,.40,.08),vec3(1.,.84,.16),smoothstep(.62,.88,aqUV.y));diffuseColor.a=max(diffuseColor.a,.97*(1.-.5*smoothstep(.9,1.,aqUV.y)));}else if(abs(kind-14.)<.4){diffuseColor.rgb=mix(vec3(.04,.05,.06),vec3(.86,.40,.10),smoothstep(.70,.94,aqUV.y));diffuseColor.a=max(diffuseColor.a,.98);}else if(kind<1.5){diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.44,.10),.8);diffuseColor.a=max(diffuseColor.a,.94*(1.-.6*smoothstep(.75,1.,aqUV.y)));}}',
+      // Rummy-nose: a white tail with three black bars, one through the middle and one on each lobe.
+      'if(abs(speciesNo-6.)<.1&&kind<1.5){float mid=(1.-smoothstep(.045,.075,abs(aqUV.x-.5)))*(1.-smoothstep(.55,.8,aqUV.y));float lobes=(1.-smoothstep(.05,.085,abs(abs(aqUV.x-.5)-.33)))*smoothstep(.10,.28,aqUV.y);float bar=max(mid,lobes);diffuseColor.rgb=mix(vec3(.93,.94,.91),vec3(.018),bar);diffuseColor.a=mix(.80,.98,bar);}',
       'if(abs(speciesNo-2.)<.1){if(abs(kind-3.)<.3&&((finFacing>0.&&finLayer<0.)||(finFacing<=0.&&finLayer>0.)))discard;diffuseColor.a*=.72+.28*smoothstep(0.,.29,aqUV.y);}',
       'if(kind<1.5&&speciesNo<1.5){vec3 rootHue=speciesNo<.5?vec3(.51,.023,.024):vec3(.58,.19,.074);diffuseColor.rgb=mix(diffuseColor.rgb,rootHue,(1.-smoothstep(.03,.32,aqUV.y))*.82);}',
       'if(speciesNo<.5&&kind>1.5&&kind<2.5)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.91,.92,.84),smoothstep(.68,.96,aqUV.y)*.65);',
+      'if(speciesNo<.5&&abs(kind-14.)<.4){diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.96,.97,.94),(1.-smoothstep(.05,.2,aqUV.x))*.88);diffuseColor.a=max(diffuseColor.a,(1.-smoothstep(.05,.2,aqUV.x))*.9);}',
       '}else if(abs(kind-6.)<.4)diffuseColor.a=.052;else if(abs(kind-9.)<.4)diffuseColor.a=.78;else if(abs(kind-8.)<.4)diffuseColor.a=.54;else if(abs(kind-7.)<.4&&abs(speciesNo-2.)<.1)diffuseColor.a=.29;else if(abs(kind-12.)<.4)diffuseColor.a=.81*sqrt(filamentCoverage);else if(abs(kind-13.)<.4)diffuseColor.a=.26;',
       'diffuseColor.rgb*=tint;'
     ].join('\n'));
+    // The body's guanine film stays on the body: on fins it laid a pale sheen over their colour.
+    sh.fragmentShader=sh.fragmentShader.replace('#include <lights_physical_fragment>','#include <lights_physical_fragment>\nif((kind>.5&&kind<3.5)||abs(kind-10.)<.4||abs(kind-14.)<.4){material.iridescence=0.;material.clearcoat*=.3;}');
+    sh.fragmentShader=sh.fragmentShader.replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\nif(abs(kind-4.)<.4)metalnessFactor=.62;');
     sh.fragmentShader=sh.fragmentShader.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nif(kind>3.5&&kind<6.5)roughnessFactor=.22;else if(abs(kind-13.)<.4)roughnessFactor=.79;else if(kind<.5)roughnessFactor+=.08*smoothstep(.15,.95,sin(aqUV.y*6.283185));');
     sh.fragmentShader=sh.fragmentShader.replace('#include <opaque_fragment>',`
       float dorsal=sin(aqUV.y*6.28318);
       if(dorsal>.025)outgoingLight+=(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse*.36)*waterLight(animalWorld,aqClock)*smoothstep(.0,.82,dorsal)*(1.-night);
       float facing=abs(dot(normal,normalize(vViewPosition))),rim=pow(1.-clamp(facing,0.,1.),3.);
       float belly=kind<.5?smoothstep(.05,.78,-dorsal):0.;
-      outgoingLight+=vec3(.068,.059,.040)*rim*(belly+float(kind>.5&&kind<3.5)*.76)*(1.-night);
+      outgoingLight+=vec3(.068,.059,.040)*rim*(belly+float((kind>.5&&kind<3.5)||abs(kind-14.)<.4)*.76)*(1.-night);
+      // Cardinal: the blue line shifts from blue-green to violet with the viewing angle.
+      if(speciesNo<.5&&kind<.5){
+        float stripe=texture2D(iridescenceMap,aqUV).r,grazing=1.-facing;
+        vec3 hue=mix(vec3(.04,.62,.66),vec3(.34,.10,.78),smoothstep(.12,.78,grazing));
+        outgoingLight=mix(outgoingLight,outgoingLight*.55+hue*(.30+.70*(1.-night))*.42,stripe*.7);
+      }
+      // Rummy-nose: the red head glows.
+      if(abs(speciesNo-6.)<.1&&kind<.5)outgoingLight+=vec3(.20,.014,.010)*(1.-smoothstep(.20,.30,aqUV.x))*(1.-.75*night)*(1.-.6*resting*inAquarium);
       outgoingLight*=mix(1.,depthLight(animalWorld.y),inAquarium*waterEnabled);
       if(abs(speciesNo-2.)<.1&&kind<.5){
         float shell=smoothstep(.14,.33,aqUV.x),fresnel=pow(max(0.,1.-facing),2.);
@@ -242,7 +268,7 @@ export function fishMaterial(s:Species,index:number,skin:Skin){
       if(abs(kind-12.)<.4)outgoingLight=mix(vec3(.24,.25,.202),vec3(.046,.069,.089),night);
       #include <opaque_fragment>`);
   };
-  mat.customProgramCacheKey=()=> 'animal-v12';return mat;
+  mat.customProgramCacheKey=()=> 'animal-v14';return mat;
   }
   return glass?[make(0),make(-1),make(1)]:make(0);
 }

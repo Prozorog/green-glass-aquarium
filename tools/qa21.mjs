@@ -70,6 +70,12 @@ async function run(){
     await open('?capture=1');const s=await stats();out.instances=s.instances;out.audit=await aq(()=>__aq.plantAudit());
     console.log(JSON.stringify(out.instances));const {offenders,...rest}=out.audit;console.log(JSON.stringify(rest));
     console.log(JSON.stringify(Object.fromEntries(Object.entries(offenders).map(([k,v])=>[k,v.length]))));
+  }else if(task==='sheets'){
+    // Fish studio sheets for every species, written to qa/fish/<id>.png.
+    await page.setViewportSize({width:1200,height:800});await open('?studio=fish&sheet=1',true);
+    const ids=await page.$$eval('[data-species]',els=>els.map(e=>e.dataset.species));
+    for(const id of ids)await page.locator('[data-species="'+id+'"]').screenshot({path:'qa/fish/'+id+'.png'});
+    console.log('sheets',ids.join(' '));
   }else throw Error('Unknown task '+task);
   if(errors.length||failed.length)throw Error(`${errors.length} console errors, ${failed.length} failed requests`);
 }

@@ -6,12 +6,16 @@ import {DistanceField} from './field';
 import {ScapeView} from './scape-view';
 import {WorldData,TAU,clamp,floorY,mix,random,vec} from './shared';
 
-export interface Creature {kind:number;index:number;p:T.Vector3;dir:T.Vector3;offset:T.Vector3;home:T.Vector3;rest:T.Vector3;phase:number;speed:number;seed:number;variation:number;turn:number;bite:number;gulp:number;surface:number;slope:number}
+export interface Creature {kind:number;index:number;p:T.Vector3;dir:T.Vector3;offset:T.Vector3;home:T.Vector3;rest:T.Vector3;phase:number;speed:number;seed:number;variation:number;turn:number;bite:number;gulp:number;surface:number;slope:number;cling?:Cling}
+// An otocinclus rests on a surface (glass, wood or stone), then darts along a curve to the next one.
+interface Cling {normal:T.Vector3;from:T.Vector3;control:T.Vector3;to:T.Vector3;fromNormal:T.Vector3;toNormal:T.Vector3;heading:T.Vector3;until:number;travel:number;duration:number}
 export interface Flake {p:T.Vector3;home:T.Vector3;born:number;seed:number;sink:number;wait:number;floor:number;gone:boolean;carried:Creature|null}
 const desired=vec(),forward=vec(),gradient=vec(),aim=vec(),away=vec(),scratch=vec(),nose=vec(),anchor=vec();
 const q=new T.Quaternion(),euler=new T.Euler(),mat=new T.Matrix4(),unit=vec(1,1,1);
 const oldPoint=vec(),oldHeading=vec(),sideAxis=vec(),upAxis=vec(),samplePoint=vec(),deepest=vec(),pushOut=vec();
 const bodyChecks=[-.40,.43];
+const SCHOOLS=[0,1,6],OTO=7,RUMMY=6;
+const basis=new T.Matrix4(),across=vec(),upward=vec();
 const probes=species.map(s=>[.02,.20,.38,.65,.97].flatMap(u=>{
   const x=axial(s,u)*s.length,high=contour(s.profile,u,1)*s.length,low=contour(s.profile,u,2)*s.length,w=contour(s.profile,u,3)*s.length;
   return [vec(x,high,0),vec(x,low,0),vec(x,(high+low)*.5,w),vec(x,(high+low)*.5,-w)];
@@ -36,7 +40,7 @@ export class AquariumLife {
     const sm=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{},
       vertexShader:'varying vec2 v;varying float strength;void main(){v=uv;strength=instanceColor.r;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}',
       fragmentShader:'varying vec2 v;varying float strength;void main(){float a=1.-smoothstep(.03,.5,length(v-.5));gl_FragColor=vec4(.012,.016,.008,a*strength*.36);}'});
-    this.shadows=new T.InstancedMesh(new T.PlaneGeometry(1,1),sm,57);this.shadows.frustumCulled=false;this.shadows.renderOrder=1;
+    this.shadows=new T.InstancedMesh(new T.PlaneGeometry(1,1),sm,species.reduce((n,s)=>n+s.count,0));this.shadows.frustumCulled=false;this.shadows.renderOrder=1;
     this.shadows.setColorAt(0,this.shadowColor);
     if(lite)scene.add(this.shadows);
     this.reset();
@@ -44,23 +48,25 @@ export class AquariumLife {
   reset(){
     this.time=0;this.lastFeed=-99;this.alarmAt=-100;this.rng=random(5721);this.flakes=[];this.animals=[];this.groups=species.map(()=>[]);
     species.forEach((s,k)=>{for(let i=0;i<s.count;i++){
-      const r=this.rng,seed=r()*TAU;let offset=vec((r()-.5)*17,(r()-.5)*6.7,(r()-.5)*8);
+      const r=this.rng,seed=r()*TAU,spread=k===0?1.25:k===RUMMY?.42:1;let offset=vec((r()-.5)*17*spread,(r()-.5)*6.7*Math.sqrt(spread),(r()-.5)*8*spread);
       let p=vec();this.school(k,0,p);p.add(offset);
       if(k===2){p.set(8+i*3.5,31+r()*6,-9+r()*8);}
       if(k===3){p.set([-30,-10,16,34][i],27+r()*10,-9+r()*11);}
       if(k===4){const xs=[-30,-19,-7.4,-1.4,13.5,24.1],zs=[15.7,17,16.3,16.7,17.7,12.8];p.set(xs[i]+r()*1.1,0,zs[i]+r()*.8);p.y=floorY(p.x,p.z)+.95;}
       if(k===5){const sites=[[-10.4,3.1],[12.2,6],[23.8,0],[-30.2,5],[-9.8,8.2],[4,9]];const [x,z]=sites[i];const hit=this.scape.surface(x,z);p.set(x,(hit?.point.y??floorY(x,z))+.66,z);}
-      if(k<4)this.field.safe(p,s.length*.29+.35);
-      offset=k<2?offset:vec();
+      if(k<4||k===RUMMY)this.field.safe(p,s.length*.29+.35);
+      offset=SCHOOLS.includes(k)?offset:vec();
       const heading=k>2&&i%3===0?-1:k===1||k===2?-1:1;
       const rest=p.clone();
       if(k===0){const cluster=i%3;rest.set([-29,-15,22][cluster]+offset.x*.65,10.8+offset.y*.46,[7,10,6][cluster]+offset.z*.80);}
       if(k===1){const pair=Math.floor(i/2),side=i%2===0?-1:1;rest.set([-29,-24,-15,13,24,34][pair]+1.42*side,16.7+Math.sin(pair*2.5)*4+side*.48,3.4+Math.cos(pair*1.63)*5+side*.61);}
       if(k===2)rest.set(-34+Math.sin(seed)*3.7,19+Math.sin(seed*1.8)*2.3,-11+Math.cos(seed)*3.1);
       if(k===3)rest.set([-35,-27,24,35][i],36.2+Math.sin(seed)*2.0,-11+Math.cos(seed)*3.4);
-      if(k<4)this.field.safe(rest,s.length*.59+.3);
+      if(k===RUMMY)rest.set(-22+offset.x*.9,12.5+offset.y*.5,6+offset.z*.8);
+      if(k<4||k===RUMMY)this.field.safe(rest,s.length*.59+.3);
       const a:Creature={kind:k,index:i,p,dir:vec(heading,k===2?.08:k===4?-.11:0,(r()-.5)*(k>2?.95:.58)).normalize(),offset,home:p.clone(),rest,phase:seed,speed:s.speed,seed,variation:.95+.10*r(),turn:0,bite:0,gulp:62+r()*109,surface:p.y,slope:0};
-      if(k<5)this.protect(a);this.groups[k].push(a);this.animals.push(a);
+      if(k===OTO)this.settle(a,i===0);else if(k!==5)this.protect(a);
+      this.groups[k].push(a);this.animals.push(a);
     }});
     this.ordered=this.groups.map((group,k)=>k===2||k===5?group.slice():group);
     if(this.sleep>.001)this.rhythm(1-this.sleep,true);
@@ -69,13 +75,15 @@ export class AquariumLife {
     this.sleep=1-awake;
     if(!reposition||this.sleep<.001)return;
     for(const a of this.animals){
-      if(a.kind>3)continue;
+      if(a.kind===4||a.kind===5||a.kind===OTO)continue;
       a.p.lerp(a.rest,this.sleep);a.speed*=mix(1,.07,this.sleep);
       this.protect(a);
     }
   }
   school(k:number,t:number,out:T.Vector3){
-    if(k===0)return out.set(3+Math.sin(t*.091+.12)*13,21.7+Math.sin(t*.13)*2.8,8.2+Math.sin(t*.108)*3);
+    // The cardinals sweep wide enough to meet the root on the right, where the school splits and re-forms.
+    if(k===0)return out.set(6+Math.sin(t*.071+.12)*19,21+Math.sin(t*.13)*3.2,1+Math.sin(t*.093+1.1)*8);
+    if(k===RUMMY)return out.set(-14+Math.sin(t*.11+1.9)*13,17.5+Math.sin(t*.17+.4)*3,3+Math.sin(t*.137)*5);
     return out.set(-13+Math.sin(t*.078+2.8)*9,26.5+Math.sin(t*.1+.8)*2.3,1+Math.sin(t*.083)*3.4);
   }
   feed(x:number,z:number){
@@ -89,7 +97,7 @@ export class AquariumLife {
   }
   tap(p:T.Vector3){this.alarm.copy(p);this.alarmAt=this.time;}
   private foodFor(a:Creature){
-    if(this.time-this.lastFeed<.35+(a.seed/TAU)*1.1)return null;
+    if(a.kind===OTO||this.time-this.lastFeed<.35+(a.seed/TAU)*1.1)return null;
     let nearest:Flake|null=null,best=Infinity;
     for(const f of this.flakes){
       if(f.gone||f.carried)continue;
@@ -128,15 +136,17 @@ export class AquariumLife {
         if(food&&a.p.distanceTo(food.p)<1.9){food.carried=a;a.bite=1;this.onBite();}
         a.phase+=dt*(5+travel*4);continue;
       }
-      if(k<2){
+      if(k===OTO){this.clingStep(a,dt);continue;}
+      if(k<2||k===RUMMY){
         this.school(k,t,anchor);
         const offScale=1-alarm*.55;aim.copy(anchor).addScaledVector(a.offset,offScale);
         aim.x+=Math.sin(t*.38+a.seed)*1.5;aim.y+=Math.sin(t*.46+a.seed)*1.25;aim.z+=Math.cos(t*.27+a.seed)*1.36;
         desired.copy(aim).sub(a.p).multiplyScalar(.72);
         for(const other of this.groups[k]){
           if(other===a)continue;away.copy(a.p).sub(other.p);const dist2=away.lengthSq();
-          if(dist2<12&&dist2>.001)desired.addScaledVector(away,(12-dist2)/((dist2+.15)*4));
-          else if(dist2<64)desired.addScaledVector(other.dir,.13*(1-n));
+          const near=k===RUMMY?6.5:12;
+          if(dist2<near&&dist2>.001)desired.addScaledVector(away,(near-dist2)/((dist2+.15)*4));
+          else if(dist2<64)desired.addScaledVector(other.dir,(k===RUMMY?.42:.13)*(1-n));
         }
         speed*=.68+.45*(.5+.5*Math.sin(t*.91+a.seed))**2;
         if(desired.lengthSq()<4)desired.addScaledVector(a.dir,2.2);
@@ -153,7 +163,7 @@ export class AquariumLife {
         aim.y=up?40.4:floorY(a.p.x,a.p.z)+.87+.09*Math.cos(t*5+a.seed);
         desired.copy(aim).sub(a.p);speed=up||down?11:1.18+n*2.55;desiredPitch=up?.48:down?-.46:-.13;
       }
-      if(k<4&&n>.001){
+      if((k<4||k===RUMMY)&&n>.001){
         scratch.copy(a.rest);
         scratch.x+=Math.sin(t*.39+a.seed)*.22;scratch.y+=Math.sin(t*.63+a.seed)*.15;scratch.z+=Math.cos(t*.33+a.seed)*.29;
         scratch.sub(a.p);
@@ -181,7 +191,7 @@ export class AquariumLife {
         desired.addScaledVector(gradient,(margin+1.2-clearance)*4.6);
       }
       if(desired.lengthSq()<.0001)desired.copy(a.dir);
-      const maxSlope=food?1.65:k===4&&((t+a.gulp)%132)<8.5?4.5:k<2?.29:k===2?.18:.37;
+      const maxSlope=food?1.65:k===4&&((t+a.gulp)%132)<8.5?4.5:k<2||k===RUMMY?.29:k===2?.18:.37;
       desired.y=clamp(desired.y,-Math.hypot(desired.x,desired.z)*maxSlope,Math.hypot(desired.x,desired.z)*maxSlope);desired.normalize();
       const oldX=a.dir.x,oldZ=a.dir.z;
       a.dir.lerp(desired,1-Math.exp(-dt*(food?2.9:k===2?1.2:2.0)));
@@ -195,8 +205,62 @@ export class AquariumLife {
       if(k===2&&!food){a.dir.y=mix(a.dir.y,desiredPitch,dt*2);a.dir.normalize();}
       if(!this.protect(a)){a.p.copy(oldPoint);a.dir.copy(oldHeading);a.speed*=.83;}
       a.turn=mix(a.turn,clamp((oldX*a.dir.z-oldZ*a.dir.x)/Math.max(dt,.001),-1,1),1-Math.exp(-dt*6));
-      a.phase+=dt*(k===2?mix(4.1,1.9,n):mix(3.2,1.45,k<4?n:0)+a.speed*(k===0?1.48:.98));
+      a.phase+=dt*(k===2?mix(4.1,1.9,n):mix(3.2,1.45,k<4||k===RUMMY?n:0)+a.speed*(k===0||k===RUMMY?1.48:.98));
     }
+  }
+  // Picks a resting spot on the glass, the wood or a stone. The first otocinclus starts on the front glass.
+  private perch(a:Creature,front:boolean,point:T.Vector3,normal:T.Vector3){
+    const r=this.rng;
+    for(let trial=0;trial<40;trial++){
+      const pick=front&&trial<20?0:Math.floor(r()*5);
+      if(pick<=1||pick===4){
+        const glass=pick===4?(r()<.5?-1:1):0;
+        if(glass){const x=glass*44.05,z=mix(-18,18,r());point.set(x,mix(floorY(x,z)+2.5,39,r()),z);normal.set(-glass,0,0);}
+        else{const z=pick===0?21.52:-21.52,x=mix(-39,39,r());point.set(x,mix(floorY(x,z)+2.2,39,r()),z);normal.set(0,0,pick===0?-1:1);}
+      }else{
+        const x=mix(-36,36,r()),z=mix(-16,14,r()),hit=this.scape.surface(x,z,41);
+        if(!hit?.face||hit.object.name==='soil')continue;
+        normal.copy(hit.face.normal).normalize();if(normal.y<.35)continue;
+        point.copy(hit.point).addScaledVector(normal,.34);
+      }
+      if(this.field.at(point.x+normal.x*1.2,point.y+normal.y*1.2,point.z+normal.z*1.2)>.6)return;
+    }
+    point.set(-6,24,21.52);normal.set(0,0,-1);
+  }
+  private settle(a:Creature,front:boolean){
+    const c:Cling={normal:vec(),from:vec(),control:vec(),to:vec(),fromNormal:vec(),toNormal:vec(),heading:vec(),until:0,travel:1,duration:1};
+    this.perch(a,front,c.to,c.toNormal);c.normal.copy(c.toNormal);a.p.copy(c.to);
+    this.restHeading(c);a.dir.copy(c.heading);c.until=this.time+mix(8,30,this.rng());a.cling=c;
+  }
+  // Head up and a little sideways on the glass; any direction along the surface elsewhere.
+  private restHeading(c:Cling){
+    const r=this.rng;
+    if(Math.abs(c.toNormal.y)<.5)c.heading.set((r()-.5)*1.4,1,(r()-.5)*1.4);else c.heading.set(Math.cos(r()*TAU),0,Math.sin(r()*TAU));
+    c.heading.addScaledVector(c.toNormal,-c.heading.dot(c.toNormal)).normalize();
+  }
+  private clingStep(a:Creature,dt:number){
+    const c=a.cling!,t=this.time,dusk=4*this.sleep*(1-this.sleep);
+    if(c.travel>=1){
+      // Resting: the oral disc rasps now and then; shorter rests at dusk.
+      a.bite=Math.max(0,Math.sin(t*.7+a.seed*3))**3;a.speed=.02;a.phase+=dt*.6;
+      if(t>c.until){
+        c.from.copy(a.p);c.fromNormal.copy(c.normal);this.perch(a,false,c.to,c.toNormal);
+        const reach=c.from.distanceTo(c.to);
+        c.control.copy(c.from).add(c.to).multiplyScalar(.5).addScaledVector(c.fromNormal,Math.min(6,reach*.35)).addScaledVector(c.toNormal,Math.min(6,reach*.35));
+        this.field.safe(c.control,1.4);c.duration=clamp(reach/11,.8,4.2);c.travel=0;this.restHeading(c);
+      }
+      return;
+    }
+    // Darting along a curve that leaves one surface and lands belly-first on the next.
+    c.travel=Math.min(1,c.travel+dt/c.duration);const u=c.travel,e=u*u*(3-2*u);
+    oldPoint.copy(a.p);
+    a.p.set(0,0,0).addScaledVector(c.from,(1-e)**2).addScaledVector(c.control,2*e*(1-e)).addScaledVector(c.to,e*e);
+    if(u<.98)this.field.safe(a.p,.45);
+    forward.copy(a.p).sub(oldPoint);
+    if(forward.lengthSq()>1e-6){forward.normalize();a.dir.lerp(u>.82?c.heading:forward,1-Math.exp(-dt*(u>.82?9:12))).normalize();}
+    upward.set(0,1,0).lerp(u<.5?c.fromNormal:c.toNormal,Math.abs(u-.5)*2).normalize();c.normal.copy(upward);
+    a.speed=oldPoint.distanceTo(a.p)/Math.max(dt,1e-3);a.bite=0;a.phase+=dt*(4+a.speed*1.4);
+    if(c.travel>=1){c.normal.copy(c.toNormal);a.p.copy(c.to);c.until=t+mix(9,40,this.rng())*(1-.6*dusk);}
   }
   private skinClearance(a:Creature){
     sideAxis.set(-a.dir.z,0,a.dir.x).normalize();upAxis.crossVectors(sideAxis,a.dir).normalize();
@@ -221,8 +285,14 @@ export class AquariumLife {
       const s=species[a.kind],hi=a.p.distanceToSquared(camera.position)<31*31||a===follow;
       const b=hi?this.batches[a.kind].high:this.batches[a.kind].low,idx=amounts[a.kind*2+(hi?0:1)]++;
       const yaw=Math.atan2(-a.dir.z,a.dir.x),pitch=Math.asin(clamp(a.dir.y,-.92,.92))+.045*a.bite;
-      q.setFromEuler(euler.set(-a.turn*.13,yaw,pitch,'YZX'));
-      b.mesh.setMatrixAt(idx,mat.compose(a.p,q,unit));
+      if(a.cling){
+        // Belly to the surface: the body's up axis is the surface normal.
+        upward.copy(a.cling.normal);across.crossVectors(a.dir,upward).normalize();upward.crossVectors(across,a.dir).normalize();
+        b.mesh.setMatrixAt(idx,basis.makeBasis(a.dir,upward,across).setPosition(a.p));
+      }else{
+        q.setFromEuler(euler.set(-a.turn*.13,yaw,pitch,'YZX'));
+        b.mesh.setMatrixAt(idx,mat.compose(a.p,q,unit));
+      }
       b.motion.setXYZW(idx,a.phase,a.speed/s.speed,a.turn,a.variation);b.traits.setXY(idx,a.kind===3&&a.index===1?1:0,a.bite);
       if(this.lite){
         const floor=floorY(a.p.x,a.p.z),height=a.p.y-floor;
@@ -239,7 +309,7 @@ export class AquariumLife {
   }
   inspectClearance(minima:number[]){
     for(const a of this.animals){
-      if(a.kind===5)continue;
+      if(a.kind===5||a.kind===OTO)continue;
       minima[a.kind]=Math.min(minima[a.kind],this.skinClearance(a));
     }
   }

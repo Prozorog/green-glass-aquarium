@@ -124,7 +124,7 @@ export class CalmDirector {
     else if(v==='Tank')this.rig.tank(true);
     else if(v==='Swim in'){this.rig.swim(true);this.rig.setGlide(false);}
     else{
-      const group=this.rig.life.groups[[1,0,3,2,5,4][this.serial++%6]];
+      const group=this.rig.life.groups[[1,0,6,3,2,7,5,4][this.serial++%8]];
       this.rig.followFish(group[Math.floor(group.length*.37)],true);
     }
   }

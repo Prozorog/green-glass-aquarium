@@ -42,6 +42,10 @@ function elastic(value:number,limit:number,give:number){
   const start=limit-give,magnitude=Math.abs(value);
   return magnitude<=start?value:Math.sign(value)*(start+2*give*Math.tanh((magnitude-start)/(2*give)));
 }
+// Inside portraits: species index, fish index, distance, height above the fish and field of view.
+const portraits:Record<string,[number,number,number,number,number]>={
+  'gourami-feelers':[3,1,9,-1.6,40],'cory-panda':[4,2,7,1.4,40],'rasbora-close':[1,0,7.5,.6,40]
+};
 // Fixed outside shots: eye, aim and vertical field of view.
 const outsideShots:Record<string,{eye:number[];aim:number[];fov:number}>={
   'waterline':{eye:[-7,43.02,61],aim:[1,43.02,-12],fov:40},
@@ -173,7 +177,9 @@ export class Cameras{
     if(this.still==='algae-close-glass'){
       c.fov=44;c.updateProjectionMatrix();c.position.set(58.6,14.0,-41.7);this.look.set(43.2,12.0,-20.3);c.lookAt(this.look);return;
     }
-    const shot=this.still?outsideShots[this.still]:undefined;
+    let shot=this.still?outsideShots[this.still]:undefined;
+    // The otocinclus that rests on the front glass, seen from outside.
+    if(this.still==='oto-glass'){const p=this.life.groups[7][0].p;shot={eye:[p.x+7,p.y+2,p.z+13],aim:[p.x,p.y,p.z],fov:22};}
     if(shot){
       if(c.fov!==shot.fov){c.fov=shot.fov;c.updateProjectionMatrix();}
       c.position.fromArray(shot.eye);this.look.fromArray(shot.aim);c.lookAt(this.look);this.focusDistance=c.position.distanceTo(this.look);return;
@@ -214,6 +220,7 @@ export class Cameras{
     if(this.still==='carpet-close')cfov=33;
     if(this.still==='school-inside')cfov=56;
     if(this.still==='surface-under'||this.still==='inside-up')cfov=77;
+    if(this.still&&this.still in portraits)cfov=portraits[this.still][4];
     if(this.still==='dappled')cfov=64;
     if(this.still==='rays-motes')cfov=65;
     if(this.still?.startsWith('sweep-inside-'))cfov=58;
@@ -235,7 +242,13 @@ export class Cameras{
       this.safeMove(pos,snap);this.look.lerp(target,snap?1:1-Math.exp(-dt*7.5));c.lookAt(this.look);this.focusDistance=c.position.distanceTo(this.look);return;
     }
     if(this.still){
-      if(this.still==='school-inside'){this.life.school(0,this.life.time,target);to.copy(target).add(vec(-10.4,.8,10.4));}
+      if(this.still==='school-inside'||this.still==='cardinal-school'){this.life.school(0,this.life.time,target);to.copy(target).add(vec(-10.4,.8,10.4));}
+      else if(this.still==='rummy-school'){this.life.school(6,this.life.time,target);to.copy(target).add(vec(-6.5,1.2,9.5));}
+      else if(this.still in portraits){
+        // A side portrait of one fish: the camera keeps beside it as it swims.
+        const [kind,index,distance,height]=portraits[this.still],a=this.life.groups[kind][index];
+        target.copy(a.p);to.set(-a.dir.z,0,a.dir.x).normalize();if(to.z<0)to.negate();to.multiplyScalar(distance).add(a.p);to.y+=height;
+      }
       else if(this.still==='surface-under'){to.set(-6.2,31.4,12.6);target.set(.2,41.4,-1.4);}
       // Looking up through Snell's window at the emersed root and the tree.
       else if(this.still==='inside-up'){to.set(8,26,9);target.set(22,43,-9);}
@@ -284,7 +297,7 @@ export class Cameras{
     }else if(name in orbits){
       const [yaw,pitch,zoom]=orbits[name];this.yaw=deg(yaw);this.pitch=deg(pitch);this.zoom=zoom;this.sinceDrag=9;
       this.panTo.set(0,0,0);this.enterOrbit(true);
-    }else if(name in outsideShots||name==='algae-close-glass'){
+    }else if(name in outsideShots||name==='algae-close-glass'||name==='oto-glass'){
       this.enterOrbit(true);this.still=name;this.update(0,true);
     }else if(name==='follow-rasbora'||name==='moss-shrimp')this.followFish(this.life.groups[name==='moss-shrimp'?5:1][0],true);
     else if(name==='glide'){this.swim(true);this.setGlide(true);this.update(0,true);}

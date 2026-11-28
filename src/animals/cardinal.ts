@@ -1,7 +1,7 @@
 import {Species,band} from './spec';
 import {smooth} from '../shared';
 export const cardinal:Species={
-  id:'cardinal-tetra',name:'Cardinal tetra',latin:'Paracheirodon axelrodi',fact:'Its blue stripe changes hue as the school turns.',count:22,length:3.5,depth:'Midwater',
+  id:'cardinal-tetra',name:'Cardinal tetra',latin:'Paracheirodon axelrodi',fact:'Its blue stripe changes hue as the school turns.',count:40,length:3.5,depth:'Midwater',
   profile:[[0,.021,-.003,.009],[.035,.050,-.041,.027],[.13,.092,-.077,.046],[.35,.131,-.116,.060],[.53,.116,-.107,.052],[.73,.069,-.067,.033],[.89,.031,-.038,.015],[1,.034,-.031,.013]],
   eye:[.13,.025,.0285],iris:0x8d987e,fin:0xc1c6af,fork:.13,dorsal:[.39,.59,.108],anal:[.52,.83,.075],adipose:true,bodyEnd:-.295,speed:4.6,ref:'cardinal-side-t56',
   paint(p,u,y) {

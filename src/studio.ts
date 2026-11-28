@@ -8,9 +8,9 @@ import {vec} from './shared';
 const reference=import.meta.glob('../ref/fish/*.png',{eager:true,query:'?url',import:'default'}) as Record<string,string>;
 export function skinWorker(){
   return new Promise<Skin[]>((resolve,reject)=>{
-    const worker=new Worker(new URL('./animals/skin.worker.ts',import.meta.url),{type:'module'}),result:Skin[]=new Array(6);let count=0;
+    const worker=new Worker(new URL('./animals/skin.worker.ts',import.meta.url),{type:'module'}),result:Skin[]=new Array(species.length);let count=0;
     worker.onerror=e=>{worker.terminate();reject(new Error(e.message||'Fish texture worker failed'));};
-    worker.onmessage=({data})=>{const i=species.findIndex(s=>s.id===data.id);result[i]={skin:data.skin,ir:data.ir};if(++count===6){worker.terminate();resolve(result);}};
+    worker.onmessage=({data})=>{const i=species.findIndex(s=>s.id===data.id);result[i]={skin:data.skin,ir:data.ir};if(++count===species.length){worker.terminate();resolve(result);}};
   });
 }
 const shots=['Side','Three-quarter','Top','Front','Head'] as const;
@@ -65,7 +65,9 @@ export async function fishStudio(canvas:HTMLCanvasElement,root:HTMLElement,query
       page.innerHTML='<header><div><small>SPECIES STUDY &nbsp; / &nbsp; '+String(i+1).padStart(2,'0')+'</small><h1>'+s.name+'</h1><i>'+s.latin+'</i></div><span>'+s.length+' cm &nbsp;·&nbsp; '+s.depth+'</span></header><div class="sheet-grid"></div>';
       const grid=page.querySelector('.sheet-grid')!;
       for(const shot of shots){lab.draw(i,shot,510,254,shot==='Three-quarter'?.46:.1);const img=renderer.domElement.toDataURL();grid.insertAdjacentHTML('beforeend','<figure><img src="'+img+'" alt="'+shot+' model view"><figcaption>'+shot+'</figcaption></figure>');}
-      const url=reference['../ref/fish/'+s.ref+'.png'];grid.insertAdjacentHTML('beforeend','<figure class="ref-study"><img src="'+url+'" alt="Supplied comparison crop"><figcaption>Recording reference</figcaption></figure>');
+      const url=reference['../ref/fish/'+s.ref+'.png'];
+      if(url)grid.insertAdjacentHTML('beforeend','<figure class="ref-study"><img src="'+url+'" alt="Supplied comparison crop"><figcaption>Recording reference</figcaption></figure>');
+      else{lab.draw(i,'Portrait',510,254,.3);grid.insertAdjacentHTML('beforeend','<figure><img src="'+renderer.domElement.toDataURL()+'" alt="Portrait model view"><figcaption>Portrait (no recording reference)</figcaption></figure>');}
       sheets.append(page);
     }
     await Promise.all([...root.querySelectorAll('img')].map(img=>img.decode()));

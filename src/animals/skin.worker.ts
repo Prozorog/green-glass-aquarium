@@ -13,7 +13,7 @@ for(const s of species){
       const gill=.211+.042*Math.cos(y*2.3)+y*.033;
       if(s.id!=='amano-shrimp'){
         p.add(0x655e4e,Math.exp(-((u-gill)**2)/.000035)*band(y,-.71,.54,.22)*.28);
-        const mouth=-.18+(s.id==='honey-gourami'?.24:0)+u*.8;
+        const mouth=-.18+(s.id==='honey-gourami'?.24:s.id==='harlequin-rasbora'?.20:s.id==='corydoras'?-.25:s.id==='otocinclus'?-.35:0)+u*.8;
         p.add(0x655e50,(1-smooth(.034,.098,u))*Math.exp(-((y-mouth)**2)/.0042)*.53);
         p.add(0xc3bcaa,.097*detail*Math.exp(-((y+.095)**2)/.002));
       }
