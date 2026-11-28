@@ -214,7 +214,8 @@ export function plantLayout(hard:Hardscape):PlantSet{
     const x=mix(-44,44,r()),z=mix(-6,21.7,r()),patch=noise(x*.16+27,z*.18)+noise(x*.38,z*.34)*.23;
     if(patch<.39+(Math.max(0,z)/22)*.17 || r()<.06)continue;
     const h=mix(.70,1.33,r()),c=shade(0x6a963a,0xa3cc5e,clamp(patch*.50+r()*.53,0,1));
-    place('carpet',vec(x,floorY(x,z)+.055,z),r()*TAU,(r()-.5)*.22,(r()-.5)*.18,h,h,c,.65+.33*r(),r()<.14?mix(.48,.86,r()):0);
+    const gap=Math.max(Math.exp(-((x+21.8)**2/8+(z-17.1)**2/3.8)),Math.exp(-((x-8.1)**2/9+(z-14.5)**2/5.0)),Math.exp(-((x-32.1)**2/4+(z-19.2)**2/3.0)));
+    place('carpet',vec(x,floorY(x,z)+.055,z),r()*TAU,(r()-.5)*.22,(r()-.5)*.18,h,h,c,.65+.33*r(),gap>.52?-gap:r()<.14?mix(.48,.86,r()):0);
   }
   const gm:number[]=[],gc:number[]=[];
   for(let i=0;i<10900;i++){
