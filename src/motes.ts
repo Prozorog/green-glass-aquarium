@@ -6,7 +6,7 @@ import {algae} from './algae';
 
 export function suspendedMatter(renderer:T.WebGLRenderer,sceneDepth:T.DepthTexture,lite:boolean){
   const scene=new T.Scene();scene.background=new T.Color(0);
-  const image=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false});
+  const image=new T.WebGLRenderTarget(1,1,{type:lite?T.UnsignedByteType:T.HalfFloatType,depthBuffer:false});
   const rng=random(47199),count=2032,positions=new Float32Array(count*3),seed=new Float32Array(count*2);
   for(let i=0;i<count;i++){
     positions.set([(rng()-.5)*87,4+rng()*38.7,(rng()-.5)*43],i*3);
@@ -44,7 +44,10 @@ export function suspendedMatter(renderer:T.WebGLRenderer,sceneDepth:T.DepthTextu
         gl_FragColor=vec4(mix(vec3(.80,.86,.70),vec3(.69,.43,.20),debris),disc*brightness);
       }`});
   const points=new T.Points(geometry,material);points.frustumCulled=false;points.renderOrder=4;scene.add(points);
-  return {texture:image.texture,resize(w:number,h:number){image.setSize(w,h);uniforms.resolution.value.set(w,h);uniforms.pixels.value=h;},
+  return {texture:image.texture,resize(w:number,h:number){
+    const scale=lite?.72:1,x=Math.max(1,Math.round(w*scale)),y=Math.max(1,Math.round(h*scale));
+    image.setSize(x,y);uniforms.resolution.value.set(x,y);uniforms.pixels.value=y;
+  },
     async prepare(camera:T.Camera){renderer.setRenderTarget(image);await renderer.compileAsync(scene,camera);},
     draw(camera:T.Camera,focus:number,inside:boolean){uniforms.focus.value=focus;uniforms.inside.value=inside?1:0;renderer.setRenderTarget(image);renderer.render(scene,camera);}
   };

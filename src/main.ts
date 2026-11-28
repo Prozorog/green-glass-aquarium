@@ -1,6 +1,6 @@
 import * as T from 'three';
 import './style.css';
-import {resetRipples,waterSwitch} from './waves';
+import {resetRipples,waveClock,waterSwitch} from './waves';
 import {WorldData} from './shared';
 import {clock,lighting,modeWeights} from './lighting';
 import {housing} from './housing';
@@ -31,7 +31,7 @@ async function run(){
   const lights=lighting(scene,lite),house=housing(scene);
   const [data,skins]=await assets,scape=addScape(scene,data,lite,query.get('debug')==='plants'),life=new AquariumLife(scene,data,scape,skins,lite),rig=new Cameras(camera,life,capture);
   const shadows=lite?undefined:motionShadows(renderer,lights.led,[...scape.moving,...life.batches.flatMap(({low,high})=>[low.mesh,high.mesh])]);
-  const pipeline=optics(renderer,scene,house,lite,shadows);
+  const pipeline=optics(renderer,scene,house,lite,capture,shadows);
   const setDetailAge=ageingDetails(scene,scape);setDetailAge(algae.value);house.algae(algae.value);
   function setAlgae(value:number){
     if(!Number.isFinite(value))return;
@@ -52,14 +52,14 @@ async function run(){
   function step(dt:number){
     blend=Math.min(3,blend+dt);const f=blend/3,sm=f*f*(3-2*f),w=modeWeights(mode,life.time,weights);
     n=T.MathUtils.lerp(fromN,w[0],sm);e=T.MathUtils.lerp(fromE,w[1],sm);illuminate();
-    life.step(dt,rig.inside?camera.position:undefined);rig.update(dt);elapsed+=dt;clock.value=life.time;
+    life.step(dt,rig.inside?camera.position:undefined);rig.update(dt);elapsed+=dt;clock.value=waveClock.value=life.time;
     if(audit&&++auditTick%3===0){audit.samples++;if(rig.inside)audit.camera=Math.min(audit.camera,life.field.at(camera.position.x,camera.position.y,camera.position.z));life.inspectClearance(audit.fish);}
   }
   function draw(){camera.updateMatrixWorld();life.render(camera,rig.follow);fx.draw(life.time);pipeline.draw(camera,rig.inside,rig.focusDistance,rig.ripple);}
   let last=performance.now(),sampleCount=0,nextFps=last,fpsMs=0,fpsFrames=0;
   const samples=new Float64Array(4096),cpuSamples=new Float64Array(samples.length);
   function readSamples(buffer:Float64Array){const length=Math.min(sampleCount,buffer.length),start=sampleCount-length;return Array.from({length},(_,i)=>buffer[(start+i)%buffer.length]);}
-  function reset(){const id=rig.follow?[rig.follow.kind,rig.follow.index]:null;life.reset();resetRipples();if(id)rig.follow=life.groups[id[0]][id[1]];elapsed=0;clock.value=0;}
+  function reset(){const id=rig.follow?[rig.follow.kind,rig.follow.index]:null;life.reset();resetRipples();if(id)rig.follow=life.groups[id[0]][id[1]];elapsed=0;clock.value=waveClock.value=0;}
   function setTime(t:number){
     if(!Number.isFinite(t)||t<0)return;fixed=true;const name=mode;
     if(t<life.time-.00001||t===0){reset();chooseLight(name,true);}
@@ -72,7 +72,8 @@ async function run(){
     orbit:(yaw:number,pitch:number,zoom?:number)=>{rig.orbit(yaw,pitch,zoom);ui.sync();draw();},
     plantAudit:()=>structuredClone(data.plants.audit),
     algae:(value:number)=>setAlgae(value),
-    ...(capture?{nonFinitePixels:pipeline.nonFinitePixels,waterProof:()=>{reset();waterSwitch.value=1;chooseLight('Day',true);rig.photo('school-inside');setTime(4);return pipeline.waterProof();}}:{}),
+    ...(capture?{nonFinitePixels:pipeline.nonFinitePixels,waterFrame:(time:number)=>{waveClock.value=time;draw();},
+      waterProof:()=>{reset();waterSwitch.value=1;chooseLight('Day',true);rig.photo('school-inside');setTime(4);return pipeline.waterProof();}}:{}),
     tankBox:()=>rig.tankBox(canvas.width,canvas.height),
     photo:(name:string)=>{waterSwitch.value=name==='water-off'?0:1;if(name==='water-on'||name==='water-off')name='school-inside';if(name==='night')chooseLight('Night',true);else chooseLight('Day',true);rig.photo(name);if(name==='feed-frenzy')fx.feed(4,6);ui.sync();draw();},
     light:(name:string,snap=false)=>{chooseLight(name,snap);ui.sync();draw();},

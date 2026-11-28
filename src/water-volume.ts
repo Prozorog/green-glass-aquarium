@@ -30,7 +30,8 @@ vec3 waterVolume(vec3 c,vec3 midpoint,float path){
   vec3 transmittance=exp(-extinction*path);
   vec3 redirected=incident*(scatter/extinction)*(1.-transmittance);
   float lost=dot(c*(1.-transmittance),luminance);
-  return c*transmittance+redirected*clamp(lost/max(1.e-6,dot(redirected,luminance)),0.,1.);
+  float fill=mix(.67,.20,smoothstep(3.,37.,path));
+  return c*transmittance+redirected*clamp(fill*lost/max(1.e-6,dot(redirected,luminance)),0.,1.);
 }
 `;
 

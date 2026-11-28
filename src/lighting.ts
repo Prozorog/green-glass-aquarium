@@ -18,13 +18,13 @@ export function wet<TM extends T.MeshStandardMaterial>(mat:TM,patina?:'wood'|'ro
     shader.fragmentShader='varying vec3 aqWorld;varying float aqUp;uniform float aqClock;uniform float aqNight;\n'+causticFunction+motionGLSL+'\n'+shader.fragmentShader;
     if(patina){
       shader.uniforms.algae=algae;shader.fragmentShader=patinaNoise+'\n'+shader.fragmentShader;
-      const color=patina==='wood'?'diffuseColor.rgb*=1.-algae*patch*vec3(.37,.24,.48);':
-        'diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.44,.92,.49),algae*patch*smoothstep(.39,.83,aqUp));';
+      const color=patina==='wood'?'diffuseColor.rgb*=1.-algae*mottling*vec3(.37,.24,.48);':
+        'diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.44,.92,.49),algae*mottling*smoothstep(.39,.83,aqUp));';
       shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n'+
-        'if(algae>.001){vec2 grain=aqWorld.xz*.34+vec2(aqWorld.y*.24,-aqWorld.y*.33);float patch=smoothstep(.40,.79,patinaNoise(grain)*.75+.25*patinaNoise(grain*4.1));'+color+'}');
+        'if(algae>.001){vec2 grain=aqWorld.xz*.34+vec2(aqWorld.y*.24,-aqWorld.y*.33);float mottling=smoothstep(.40,.79,patinaNoise(grain)*.75+.25*patinaNoise(grain*4.1));'+color+'}');
     }
     shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',
-      'outgoingLight+=(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse*.48)*waterLight(aqWorld,aqClock)*smoothstep(.02,.78,aqUp)*(1.-aqNight);outgoingLight+=reflectedLight.directDiffuse*(movingShade(aqWorld)-1.);outgoingLight*=mix(1.,depthLight(aqWorld.y),waterEnabled);\n#include <opaque_fragment>');
+      'if(aqUp>.02&&aqWorld.y+.127*aqWorld.z>6.01)outgoingLight+=(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse*.48)*waterLight(aqWorld,aqClock)*smoothstep(.02,.78,aqUp)*(1.-aqNight);outgoingLight+=reflectedLight.directDiffuse*(movingShade(aqWorld)-1.);outgoingLight*=mix(1.,depthLight(aqWorld.y),waterEnabled);\n#include <opaque_fragment>');
   };
   if(patina)mat.customProgramCacheKey=()=>patina+'-wet-patina';
   return mat;

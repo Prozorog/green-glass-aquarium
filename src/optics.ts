@@ -34,18 +34,23 @@ export function studioEnvironment(renderer:T.WebGLRenderer,scene:T.Scene){
   const pmrem=new T.PMREMGenerator(renderer),env=pmrem.fromEquirectangular(tex);scene.environment=env.texture;scene.environmentIntensity=.40;
   tex.dispose();pmrem.dispose();return env;
 }
-export function optics(renderer:T.WebGLRenderer,scene:T.Scene,house:Housing,lite:boolean,shadows?:ReturnType<typeof motionShadows>){
+export function optics(renderer:T.WebGLRenderer,scene:T.Scene,house:Housing,lite:boolean,capture:boolean,shadows?:ReturnType<typeof motionShadows>){
   const main=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,samples:lite?0:4,minFilter:T.LinearFilter,magFilter:T.LinearFilter});
   main.depthTexture=new T.DepthTexture(1,1,T.UnsignedIntType);
   const bakeWaves=waveField(renderer,lite),motes=suspendedMatter(renderer,main.depthTexture,lite);
-  const top=tankMirror(renderer,scene,vec(0,1,0),vec(0,43,0),lite?384:640);
-  const panes=paneMirrors(renderer,scene,lite?384:704);
+  const history=lite&&!capture;
+  const top=tankMirror(renderer,scene,vec(0,1,0),vec(0,43,0),lite?384:640,history);
+  const panes=paneMirrors(renderer,scene,lite?320:704,history),visible:ReturnType<typeof tankMirror>[]=[];
   const surfaceBounds=new T.Box3(vec(-44.5,42.6,-22),vec(44.5,43.4,22));
   const frustum=new T.Frustum(),clipMatrix=new T.Matrix4();
   const post=new T.Scene(),cam=new T.Camera();
-  const fx=new T.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{...panes.uniforms,worldClip:{value:new T.Matrix4()},source:{value:main.texture},motesImage:{value:motes.texture},depthMap:{value:main.depthTexture},px:{value:new T.Vector2()},focus:{value:10},dof:{value:0},crossing:{value:0},nearFar:{value:new T.Vector2(.09,1400)},inverseProjection:{value:new T.Matrix4()},cameraWorld:{value:new T.Matrix4()},eye:{value:vec()},enableVolume:{value:1},proof:{value:0},night,evening,clock,algae,waterEnabled:waterSwitch,waveMap:waveTexture,surfaceMirror:{value:top.texture},surfaceMatrix:{value:top.matrix},mirrorPixel:{value:1/(lite?384:640)}},
+  const shaftTarget=lite?new T.WebGLRenderTarget(1,1,{format:T.RedFormat,type:T.HalfFloatType,depthBuffer:false}):undefined;
+  const shaftScene=new T.Scene(),shaftWeight={value:0};
+  const fx=new T.ShaderMaterial({depthTest:false,depthWrite:false,defines:history?{MIRROR_HISTORY:1}:{},
+    uniforms:{...panes.uniforms,worldClip:{value:new T.Matrix4()},source:{value:main.texture},motesImage:{value:motes.texture},depthMap:{value:main.depthTexture},px:{value:new T.Vector2()},focus:{value:10},dof:{value:0},crossing:{value:0},nearFar:{value:new T.Vector2(.09,1400)},inverseProjection:{value:new T.Matrix4()},cameraWorld:{value:new T.Matrix4()},eye:{value:vec()},enableVolume:{value:1},proof:{value:0},night,evening,clock,algae,waterEnabled:waterSwitch,waveMap:waveTexture,surfaceMirror:top.image,surfaceMatrix:{value:top.matrix},priorSurfaceMirror:top.priorImage,priorSurfaceMatrix:top.priorMatrix,mixSurfaceMirror:top.blend,mirrorPixel:{value:1/(lite?384:640)},shaftImage:{value:shaftTarget?.texture??null},shaftWeight},
     vertexShader:fullVertex,
-    toneMapped:false,fragmentShader:[volumeGLSL,displayGLSL,waveSample,'uniform sampler2D source;uniform float waterEnabled;uniform float clock;',surfaceGLSL,paneGLSL,shaftGLSL(lite),
+    toneMapped:false,fragmentShader:[volumeGLSL,displayGLSL,waveSample,'uniform sampler2D source;uniform float waterEnabled;uniform float clock;',surfaceGLSL,paneGLSL,
+      lite?'uniform sampler2D shaftImage;uniform float shaftWeight;':shaftGLSL(false),
       'uniform float proof;uniform sampler2D depthMap,motesImage;uniform vec2 px;uniform vec2 nearFar;uniform float focus;uniform float dof;uniform float crossing;varying vec2 q;',
       lite?`float luma(vec3 c){return dot(c,vec3(.25,.66,.09));}
       vec3 antialias(vec2 uv,vec3 c){
@@ -62,19 +67,38 @@ export function optics(renderer:T.WebGLRenderer,scene:T.Scene,house:Housing,lite
       'float z=nearFar.x*nearFar.y/(nearFar.y-dep*(nearFar.y-nearFar.x));float coc=clamp(abs(z-focus)/max(1.,z)*2.3,0.,2.1)*dof;',
       lite?'if(coc>.18){vec2 r=px*coc*vec2(.89,.54);c=(c*2.+texture2D(source,uv+r).rgb+texture2D(source,uv-r).rgb)*.25;}else c=antialias(uv,c);':
         'if(coc>.18){vec2 r=px*coc;c=(c*2.+texture2D(source,uv+vec2(.93,.36)*r).rgb+texture2D(source,uv+vec2(-.37,.91)*r).rgb+texture2D(source,uv+vec2(-.89,-.39)*r).rgb+texture2D(source,uv+vec2(.41,-.88)*r).rgb)/6.;}',
-      'vec3 halo=max(texture2D(source,uv+vec2(0.,px.y*3.)).rgb-1.55,0.)+max(texture2D(source,uv-vec2(0.,px.y*3.)).rgb-1.55,0.);',
+      (lite?'vec3 halo=vec3(0.);if(max(c.r,max(c.g,c.b))>.72)halo=':'vec3 halo=')+
+      'max(texture2D(source,uv+vec2(0.,px.y*3.)).rgb-1.55,0.)+max(texture2D(source,uv-vec2(0.,px.y*3.)).rgb-1.55,0.);',
       'vec3 p=surfacePosition(uv,dep),ray=normalize(p-eye);vec2 seg=waterBox(eye,ray,length(p-eye));float path=seg.y-seg.x;',
+      lite?'':`if(dof<.01&&waterEnabled>.5&&p.y>4.&&p.y<42.86&&abs(p.x)<44.45&&abs(p.z)<21.96&&z>112.){
+        vec2 pixel=px*1.53;
+        vec3 resolved=texture2D(source,uv+pixel).rgb+texture2D(source,uv-pixel).rgb
+          +texture2D(source,uv+vec2(pixel.x,-pixel.y)).rgb+texture2D(source,uv+vec2(-pixel.x,pixel.y)).rgb;
+        c=mix(c,resolved*.25,.57*smoothstep(112.,210.,z));
+      }`,
       'float topHit=-1.;if(waterEnabled>.5){c=interfaceTop(c,uv,ray,length(p-eye),topHit);float stop=topHit>0.?topHit:length(p-eye);if(path>.005){c=paneAt(c,uv,ray,seg.y,stop,false);c=paneAt(c,uv,ray,seg.x,stop,true);}if(topHit>0.){halo=vec3(0.);seg=waterBox(eye,ray,topHit);path=seg.y-seg.x;}}',
-      'if(enableVolume>.5 && waterEnabled>.5)c=waterVolume(c,eye+ray*(seg.x+seg.y)*.5,path);if(waterEnabled>.5)c+=vec3(.91,1.,.79)*shafts(ray,seg)+texture2D(motesImage,uv).rgb;float bin=path<=10.?1.:path<=20.?2.:path<=35.?3.:4.;',
+      'if(enableVolume>.5&&waterEnabled>.5&&path>.001)c=waterVolume(c,eye+ray*(seg.x+seg.y)*.5,path);',
+      'if(waterEnabled>.5){c+=texture2D(motesImage,uv).rgb;'+(lite?'if(shaftWeight>.5)c+=vec3(.91,1.,.79)*texture2D(shaftImage,uv).r;':'c+=vec3(.91,1.,.79)*shafts(ray,seg);')+'}float bin=path<=10.?1.:path<=20.?2.:path<=35.?3.:4.;',
       'gl_FragColor=vec4(displayRGB(c+halo*.047),proof>.5?bin/255.:1.);}'].join('\n')});
   post.add(fullTriangle(fx));
+  if(shaftTarget){
+    const {waveMap,depthMap,eye,cameraWorld,inverseProjection,clock,night,evening,enableVolume}=fx.uniforms;
+    const beam=new T.ShaderMaterial({depthTest:false,depthWrite:false,toneMapped:false,
+      uniforms:{waveMap,depthMap,eye,cameraWorld,inverseProjection,clock,night,evening,enableVolume},vertexShader:fullVertex,
+      fragmentShader:volumeGLSL+waveSample+'uniform sampler2D depthMap;uniform float clock;varying vec2 q;'+shaftGLSL(true)+
+        'void main(){vec3 p=surfacePosition(q,texture2D(depthMap,q).r)-eye;float stop=length(p);vec3 ray=p/max(.0001,stop);gl_FragColor=vec4(shafts(ray,waterBox(eye,ray,stop)),0.,0.,1.);}'});
+    shaftScene.add(fullTriangle(beam));
+  }
   const screen=new T.Vector2();
+  let mirrorFrame=0;
   function resize(w:number,h:number,dpr:number){
     renderer.setPixelRatio(dpr);renderer.setSize(w,h,false);renderer.getDrawingBufferSize(screen);
     main.setSize(screen.x,screen.y);motes.resize(screen.x,screen.y);fx.uniforms.px.value.set(1/screen.x,1/screen.y);
+    shaftTarget?.setSize(Math.max(1,Math.round(screen.x/3)),Math.max(1,Math.round(screen.y/3)));
   }
   async function prepare(camera:T.PerspectiveCamera){
     await shadows?.prepare();await bakeWaves.prepare();await motes.prepare(camera);
+    if(shaftTarget){renderer.setRenderTarget(shaftTarget);await renderer.compileAsync(shaftScene,cam);}
     renderer.setRenderTarget(main);await renderer.compileAsync(scene,camera);
     renderer.setRenderTarget(null);await renderer.compileAsync(post,cam);
   }
@@ -86,14 +110,25 @@ export function optics(renderer:T.WebGLRenderer,scene:T.Scene,house:Housing,lite
     if(waterSwitch.value>.5){
       house.group.visible=false;
       frustum.setFromProjectionMatrix(clipMatrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
-      if(camera.position.y<43&&frustum.intersectsBox(surfaceBounds))top.update(camera);
-      panes.update(camera,frustum);
+      visible.length=0;
+      if(camera.position.y<43&&frustum.intersectsBox(surfaceBounds))visible.push(top);
+      panes.select(camera,frustum,visible);
+      if(history&&mirrorFrame>0&&visible.length>1){
+        let selected=visible[mirrorFrame%visible.length];
+        for(const mirror of visible){mirror.tick();if(!selected.ready()||mirror.ready())continue;selected=mirror;}
+        selected.update(camera,visible.length);
+      }else for(const mirror of visible)mirror.update(camera);
+      mirrorFrame++;
       house.group.visible=true;
     }
     motes.draw(camera,focus,inside);
     fx.uniforms.worldClip.value.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);fx.uniforms.inverseProjection.value.copy(camera.projectionMatrixInverse);fx.uniforms.cameraWorld.value.copy(camera.matrixWorld);fx.uniforms.eye.value.copy(camera.position);
     fx.uniforms.focus.value=focus;fx.uniforms.dof.value=inside?.72:0;fx.uniforms.crossing.value=ripple;
     fx.uniforms.nearFar.value.set(camera.near,camera.far);
+    if(shaftTarget){
+      shaftWeight.value=Number(waterSwitch.value>.5&&surfaceBounds.distanceToPoint(camera.position)<126);
+      if(shaftWeight.value){renderer.setRenderTarget(shaftTarget);renderer.render(shaftScene,cam);}
+    }
     renderer.setRenderTarget(null);renderer.render(post,cam);
 
   }

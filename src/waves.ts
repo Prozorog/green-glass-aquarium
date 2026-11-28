@@ -1,5 +1,6 @@
 import * as T from 'three';
 export const clock={value:0},night={value:0},evening={value:0};
+export const waveClock={value:0};
 
 export const waterSwitch={value:1},inAquarium={value:0};
 export const waveTexture:{value:T.Texture|null}={value:null};
@@ -24,7 +25,7 @@ export function fullTriangle(material:T.Material){
 export function waveField(renderer:T.WebGLRenderer,lite:boolean){
   const target=new T.WebGLRenderTarget(lite?256:384,lite?128:192,{type:T.HalfFloatType,depthBuffer:false});
   waveTexture.value=target.texture;inAquarium.value=1;
-  const material=new T.ShaderMaterial({uniforms:{t:clock,drops:{value:drops},wakes:{value:bubbleWakes}},toneMapped:false,depthTest:false,depthWrite:false,vertexShader:fullVertex,fragmentShader:`
+  const material=new T.ShaderMaterial({uniforms:{t:waveClock,drops:{value:drops},wakes:{value:bubbleWakes}},toneMapped:false,depthTest:false,depthWrite:false,vertexShader:fullVertex,fragmentShader:`
     uniform float t;uniform vec4 drops[8],wakes[6];varying vec2 q;
     void wave(inout vec4 f,vec2 p,vec2 dir,float k,float amplitude,float phase){
       vec2 gradient=k*normalize(dir);float u=dot(p,gradient)+phase-t*k*2.55;
