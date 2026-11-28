@@ -46,13 +46,13 @@ float windowSun(vec3 p){
   float edge=.74+travel*.0057;
   float frame=min(min(w.y+10.5,159.5-w.y),min(w.z+7.,233.-w.z));
   if(frame < -edge)return 0.;
-  float patch=smoothstep(-edge,edge,frame);
-  patch*=mix(.17,1.,smoothstep(.1,edge+1.59,abs(w.z-113.)));
-  patch*=mix(.17,1.,smoothstep(.1,edge+1.59,abs(w.y-67.7)));
-  patch*=mix(.36,1.,smoothstep(58.,104.,w.z));
+  float aperture=smoothstep(-edge,edge,frame);
+  aperture*=mix(.17,1.,smoothstep(.1,edge+1.59,abs(w.z-113.)));
+  aperture*=mix(.17,1.,smoothstep(.1,edge+1.59,abs(w.y-67.7)));
+  aperture*=mix(.36,1.,smoothstep(58.,104.,w.z));
   float sample1=softShade(sunShadow1,sunMatrix1,p);
   if(sunBlend<.999)sample1=mix(softShade(sunShadow0,sunMatrix0,p),sample1,sunBlend);
-  return patch*sample1*sunStrength;
+  return aperture*sample1*sunStrength;
 }
 float lampFalloff(vec3 p){
   vec3 q=(p-vec3(212.,64.,24.))/vec3(85.,106.,100.);

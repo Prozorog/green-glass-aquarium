@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {acceleratedRaycast,computeBoundsTree} from 'three-mesh-bvh';
 import {Batch,LeafKind,WorldData,floorY,geometry,vec} from './shared';
-import {waveTexture,waterSwitch} from './waves';
+import {waveTexture,waterSwitch,resting} from './waves';
 import {bitmapTexture,causticFunction,clock,evening,night,wet} from './lighting';
 import {motionGLSL,motionUniforms,shadowClock} from './motion-shadows';
 import {leafSurface,swayX,swayZ} from './leaf-shape';
@@ -53,11 +53,12 @@ function tileInstances(records:Batch,width:number,depth:number){
 function leafMaterial(tex:T.Texture,kind:LeafKind,lite:boolean){
   const moss=kind==='moss',carpet=kind==='carpet',fine=kind==='stem'||kind==='feather';
   return new T.ShaderMaterial({
-    vertexColors:true,lights:true,uniforms:{...T.UniformsUtils.clone(T.UniformsLib.lights),...motionUniforms,waveMap:waveTexture,waterEnabled:waterSwitch,atlas:{value:tex},clock,night,evening,algae},side:T.DoubleSide,alphaToCoverage:!lite,
+    vertexColors:true,lights:true,uniforms:{...T.UniformsUtils.clone(T.UniformsLib.lights),...motionUniforms,waveMap:waveTexture,waterEnabled:waterSwitch,atlas:{value:tex},clock,night,evening,algae,resting},side:T.DoubleSide,alphaToCoverage:!lite,
     vertexShader:[
-      'uniform float clock;uniform float algae;attribute float leafAge;varying float age;varying vec2 vUv;varying vec3 col;varying vec3 w;varying vec3 norm;',
+      'uniform float clock,algae,resting;attribute float leafAge;varying float age;varying vec2 vUv;varying vec3 col;varying vec3 w;varying vec3 norm;',
       '#if NUM_DIR_LIGHT_SHADOWS > 0','uniform mat4 directionalShadowMatrix[NUM_DIR_LIGHT_SHADOWS]; varying vec4 leafShadow;','#endif',
       'void main(){vUv=uv;age=leafAge;',leafWorld,
+      kind==='feather'?'float tuck=resting*smoothstep(22.,34.,root.y)*uv.y*uv.y;wp.xz=mix(wp.xz,root.xz,tuck*.21);wp.y=min(42.69,wp.y+length(wp.xz-root.xz)*tuck*.25);':'',
       carpet?'wp.xyz=mix(root,wp.xyz,1.-.89*smoothstep(.12,.67,algae)*clamp(-leafAge,0.,1.));':'',
       'w=wp.xyz;mat3 m=mat3(instanceMatrix);vec3 lengths=vec3(dot(m[0],m[0]),dot(m[1],m[1]),dot(m[2],m[2]));norm=normalize(m*(normal/lengths));col=instanceColor*color;',
       '#if NUM_DIR_LIGHT_SHADOWS > 0','leafShadow=directionalShadowMatrix[0]*vec4(wp.xyz+norm*.045,1.);','#endif',

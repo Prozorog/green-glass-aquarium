@@ -1,6 +1,6 @@
 import * as T from 'three';
 import './style.css';
-import {resetRipples,waveClock,waterSwitch} from './waves';
+import {resetRipples,waveClock,waterSwitch,pearlingPower,resting} from './waves';
 import {WorldData} from './shared';
 import {clock,evening,lighting,night} from './lighting';
 import {housing} from './housing';
@@ -16,6 +16,7 @@ import {motionShadows} from './motion-shadows';
 import {ageingDetails,algae} from './algae';
 import {roomLight} from './room-light';
 import {ApartmentDay,readHour,TankMode} from './day';
+import {pearling} from './pearling';
 
 const query=new URLSearchParams(location.search);
 const canvas=document.querySelector<HTMLCanvasElement>('#water')!,root=document.querySelector<HTMLElement>('#interface')!;
@@ -34,6 +35,7 @@ async function run(){
   const [data,skins]=await assets,scape=addScape(scene,data,lite,query.get('debug')==='plants'),life=new AquariumLife(scene,data,scape,skins,lite),rig=new Cameras(camera,life,capture);
   const shadows=lite?undefined:motionShadows(renderer,lights.led,[...scape.moving,...life.batches.flatMap(({low,high})=>[low.mesh,high.mesh])]);
   const pipeline=optics(renderer,scene,house,lite,capture,shadows);
+  const pearlDraw=pearling(scene,data.plants.batches);
   const setDetailAge=ageingDetails(scene,scape);setDetailAge(algae.value);house.algae(algae.value);
   function setAlgae(value:number){
     if(!Number.isFinite(value))return;
@@ -46,6 +48,7 @@ async function run(){
   const dayReflection=new T.Color(.145,.140,.125),nightReflection=new T.Color(.018,.030,.055);
   function illuminate(dt=0,snap=false,wallDelta=dt){
     const s=day.update(dt,snap,wallDelta);
+    life.rhythm(s.awake,snap);resting.value=1-s.awake;pearlingPower.value=s.pearls;
     apartment.update(s,elapsed,dt,snap);
     lights.illuminate(s.tank,s.moon,s.dark,s.warm*.42);
     house.illuminate(s.tank,s.moon,s.dark,s.lamp,day.liveHour);
@@ -63,7 +66,7 @@ async function run(){
     life.step(dt,rig.inside?camera.position:undefined);rig.update(dt);elapsed+=dt;clock.value=waveClock.value=life.time;
     if(audit&&++auditTick%3===0){audit.samples++;if(rig.inside)audit.camera=Math.min(audit.camera,life.field.at(camera.position.x,camera.position.y,camera.position.z));life.inspectClearance(audit.fish);}
   }
-  function draw(){camera.updateMatrixWorld();apartment.visible(camera);life.render(camera,rig.follow);fx.draw(life.time);pipeline.draw(camera,rig.inside,rig.focusDistance,rig.ripple);}
+  function draw(){camera.updateMatrixWorld();apartment.visible(camera);life.render(camera,rig.follow);fx.draw(life.time);pearlDraw();pipeline.draw(camera,rig.inside,rig.focusDistance,rig.ripple);}
   let last=performance.now(),sampleCount=0,nextFps=last,fpsMs=0,fpsFrames=0;
   const samples=new Float64Array(4096),cpuSamples=new Float64Array(samples.length);
   function readSamples(buffer:Float64Array){const length=Math.min(sampleCount,buffer.length),start=sampleCount-length;return Array.from({length},(_,i)=>buffer[(start+i)%buffer.length]);}
