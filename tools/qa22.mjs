@@ -71,7 +71,7 @@ async function run(){
   }else if(task==='wall'){
     const [dir='qa/.work/wall']=rest;await mkdir(dir,{recursive:true});
     await open('?capture=1');await weather('clear');await at('13:00');await at(0);await photo('wide');await at(2.5);
-    await shot(dir+'/wide.png');out.regions=await wallRegions();await json(dir+'/regions.json',out.regions);
+    await shot(dir+'/wide.png');out.regions=await wallRegions([-16,16,88,97]);await json(dir+'/regions.json',out.regions);
   }else if(task.startsWith('live')){
     // 60 s through every view, both orbit limits, the presets, every weather, Day-lapse, feeding, Follow, Glide and Calm.
     const btn=name=>page.getByRole('button',{name,exact:true});

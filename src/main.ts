@@ -149,8 +149,8 @@ async function run(){
   };
   illuminate(0,true);if(capture)rig.photo('front-wide');
   marks.built=Math.round(performance.now());
-  await Promise.all([pipeline.prepare(camera),calm.prepare()]);marks.compiled=Math.round(performance.now());
-  scape.warm(()=>{const view=camera.layers.mask;camera.layers.enableAll();renderer.render(scene,camera);camera.layers.mask=view;});marks.warmed=Math.round(performance.now());
+  {const view=camera.layers.mask;camera.layers.enableAll();await Promise.all([pipeline.prepare(camera),calm.prepare()]);camera.layers.mask=view;}marks.compiled=Math.round(performance.now());
+  scape.warm(()=>{const view=camera.layers.mask;camera.layers.enableAll();pipeline.renderScene(camera);camera.layers.mask=view;});marks.warmed=Math.round(performance.now());
   rig.wide(true);draw();marks.drawn=Math.round(performance.now());
   if(startWide)rig.wide(true);else if(capture)rig.photo('front-wide');else rig.tank(true);
   draw();ui.sync();marks.redrawn=Math.round(performance.now());

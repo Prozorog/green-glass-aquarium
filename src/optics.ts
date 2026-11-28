@@ -194,5 +194,8 @@ export function optics(renderer:T.WebGLRenderer,scene:T.Scene,house:Housing,lite
     let bad=0;for(let i=0;i<data.length;i+=4){if((data[i]&0x7c00)===0x7c00||(data[i+1]&0x7c00)===0x7c00||(data[i+2]&0x7c00)===0x7c00)bad++;}
     return bad;
   }
-  return {draw,prepare,resize,setScale,waterProof,nonFinitePixels};
+  // A plain scene pass into the scene target, for warming the detail levels at startup. Drawing to the canvas
+  // instead would compile a second, never-used set of every scene shader (tone-mapped canvas variants).
+  function renderScene(camera:T.Camera){const prior=renderer.getRenderTarget();renderer.setRenderTarget(main);renderer.render(scene,camera);renderer.setRenderTarget(prior);}
+  return {draw,prepare,resize,setScale,renderScene,waterProof,nonFinitePixels};
 }

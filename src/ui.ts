@@ -33,7 +33,7 @@ export function interfaceUI(root:HTMLElement,rig:Cameras,life:AquariumLife,sound
   // Views on the left, things to do in the middle, then Calm and the inhabitants chip.
   const groups=[['Tank','Wide','Follow','Swim in'],['Feed','Time','Sound'],['Calm','Species']];
   const total=species.reduce((n,s)=>n+s.count,0);
-  const dockButton=(a:string)=>'<button type="button" data-action="'+a+'" aria-label="'+(a==='Species'?'Species drawer':a)+'" title="'+(a==='Species'?'Species drawer':a)+'"'+(a==='Species'?' class="species-chip"':'')+'>'+icon(a,20)+'<span>'+(a==='Species'?'<b>'+species.length+'</b> species · <b>'+total+'</b>':a)+'</span></button>';
+  const dockButton=(a:string)=>'<button type="button" data-action="'+a+'" aria-label="'+a+'" title="'+(a==='Species'?'Species drawer':a)+'"'+(a==='Species'?' class="species-chip"':'')+'>'+icon(a,20)+'<span>'+(a==='Species'?'<b>'+species.length+'</b> species · <b>'+total+'</b>':a)+'</span></button>';
   root.innerHTML='<header class="app-header"><div class="identity"><span class="identity-mark">'+icon('mark',24)+'</span><div><h1>Planted aquarium</h1><p>Freshwater<b></b>90 × 45 × 45 cm<b></b><span>'+species.length+' species</span></p></div></div>'
     +'<div class="status"><span class="live" title="Time in the aquarium"><i></i><span data-clock></span></span><span class="status-rule"></span><button class="round help" data-action="info" aria-label="Settings and controls" title="Settings and controls">'+icon('info',19)+'</button></div></header>'
     +'<button class="sleep-chip" data-wake hidden>The tank is sleeping. Lights on for an hour?</button><div id="context"></div><aside id="panel" hidden></aside>'
