@@ -66,12 +66,10 @@ vec3 interfaceTop(vec3 src,vec2 uv,vec3 ray,float stop,out float topHit){
     if(wetEye){
       src=mix(ceilingLight(p,refract(ray,-n,1.333)),reflection*.89,max(f,tir));
     }else{
-      float bright=dot(reflection,vec3(.21,.72,.07));
+      // Seen through the front glass from below, the underside of the surface is a rippled mirror of the scene
+      // under it (total internal reflection): plant tops, fish and open water at nearly their own brightness.
       float across=smoothstep(-21.9,21.9,p.z);
-      vec3 darkMirror=vec3(.018,.025,.016)+reflection*.83/(1.+1.39*bright);
-      float foliage=smoothstep(.014,.093,reflection.g-max(reflection.r,reflection.b));
-      vec3 darkLeaf=vec3(.028,.056,.033)+min(reflection,vec3(.15))*.17;
-      src=mix(darkMirror,darkLeaf,foliage*.83)*(.91+.09*across+.028*field.z);
+      src=mix(ceilingLight(p,refract(ray,-n,1.333)),reflection*.93,max(f,tir))*(.95+.05*across+.03*field.z);
     }
   }else{
     // The waves bend the view into the water, but never onto something in front of it (the glass rims and
@@ -85,7 +83,7 @@ vec3 interfaceTop(vec3 src,vec2 uv,vec3 ray,float stop,out float topHit){
   float contact=1.-smoothstep(.04,.55,stop-t);
   src=mix(src,src*.55+vec3(.42,.46,.42)*(tankPower*.85+.12+.08*moonPower),contact*.6);
   float corners=smoothstep(34.,44.,abs(p.x))*smoothstep(13.,21.9,abs(p.z));
-  float film=algae*.12*corners*smoothstep(-.12,.13,field.x*.54+.08*sin(p.x*.76+p.z*1.12));
+  float film=smoothstep(.66,.72,algae)*algae*.12*corners*smoothstep(-.12,.13,field.x*.54+.08*sin(p.x*.76+p.z*1.12));
   return mix(src,vec3(.13,.17,.085)*(1.-.70*night),film);
 }
 `;

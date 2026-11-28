@@ -142,7 +142,7 @@ export function plantLayout(hard:Hardscape,masks:Record<LeafKind,LeafMask>,fullA
             if(t<.41&&r()<(1-t)*.29)continue;
             const bearing=angle+TAU*(k+(r()-.5)*.61+spread*Math.sin(k*4.62+spiral*9))/whorl;
             const len=(feather?1.75:1.53)*gene*mix(.72,1.30,r())*(1-.37*young)*(parent?.83:1)*(feather?mix(.65,1.41,silhouette()):1);
-            const c=shade(feather?0x35642a:0x35642b,feather?0xb6da68:0x9cda53,Math.min(1,.12+.83*t+.13*r()));
+            const c=shade(feather?0x305f28:0x2f5c26,feather?0x96cc52:0x84c645,Math.min(1,.12+.83*t+.13*r()));
             c.offsetHSL((r()-.5)*.032,(r()-.5)*.105,(r()-.5)*.034);
             const wear=t<.57&&r()<.46?mix(.52,1,r()):0;
             for(let trial=0;trial<4;trial++){

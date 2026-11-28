@@ -94,15 +94,18 @@ function leafMaterial(tex:T.Texture,kind:LeafKind,lite:boolean){
       lite?'vec3 tap=vec3(1.20/1024.,1.20/1024.,0.);sun=(texture(directionalShadowMap[0],sc+tap)+texture(directionalShadowMap[0],sc-tap))*.5;':
         'vec2 texel=vec2(1.65/2048.);sun=.25*(texture(directionalShadowMap[0],sc+vec3(texel,0.))+texture(directionalShadowMap[0],sc-vec3(texel,0.))+texture(directionalShadowMap[0],sc+vec3(texel.x,-texel.y,0.))+texture(directionalShadowMap[0],sc+vec3(-texel.x,texel.y,0.)));',
       '#endif',lite?'':'sun=min(sun,movingShade(w));',
-      fine?'float resolved=smoothstep(28.,110.,distance(cameraPosition,w));sun=mix(sun,.50,resolved*.82);':'',
-      'float incidence=abs(dot(n,l));float back=max(0.,-dot(n,eye)*dot(n,l));float sky=smoothstep(8.,31.,w.y);float shade=.46+(.67+1.02*incidence)*sun+.35*back+.32*sky;'+(air?'':'shade*=mix(1.,depthLight(w.y),waterEnabled);'),
+      // Far away the fine leaves keep most of their shadow, so the dense stands stay deep instead of flat and milky.
+      fine?'float resolved=smoothstep(28.,110.,distance(cameraPosition,w));sun=mix(sun,.58,resolved*.30);':'',
+      'float incidence=abs(dot(n,l));float back=max(0.,-dot(n,eye)*dot(n,l));float sky=smoothstep(8.,31.,w.y);'+
+      // Under water the shaded side gets little fill: the insides of stands and the undersides of leaves fall into real shade.
+      (air?'float shade=.46+(.67+1.02*incidence)*sun+.35*back+.32*sky;':'vec3 facing=gl_FrontFacing?n:-n;float under=step(dot(facing,l),0.)*(1.-.55*back);float shade=(.22+(.58+.86*incidence)*sun*(1.-.45*under)+.30*back+.10*sky)*(1.-.30*under);shade*=mix(1.,depthLight(w.y),waterEnabled);'),
       moss?'shade*=.72+.46*vUv.y;':carpet?'shade*=.66+.49*vUv.y+.06*sin(w.x*4.+w.z*2.);':'shade*=.72+.38*vUv.y;',
       'float glint=pow(max(0.,dot(faceforward(n,-eye,n),normalize(l+eye))),19.)*.037;',
-      air?'vec3 val=col*(.24+1.04*tex.rgb)*shade*vec3(.93,1.,.90)*1.05+col*glint*.9;':'float pocket=.655+.770*smoothstep(7.,32.,w.y);vec3 val=col*(.24+1.04*tex.rgb)*shade*vec3(.78,.98,.83)*pocket+col*glint*.7;',
+      air?'vec3 val=col*(.24+1.04*tex.rgb)*shade*vec3(.93,1.,.90)*1.05+col*glint*.9;':'float pocket=.70+.36*smoothstep(7.,32.,w.y);vec3 val=col*(.24+1.04*tex.rgb)*shade*vec3(.74,.98,.80)*pocket+col*glint*.7;',
       fine?'val*=1.-.075*resolved;':!moss&&!carpet?'val*=1.+.098*sky;':'',
       kind==='crypt'?'if(!gl_FrontFacing)val*=vec3(1.29,.79,.58);':'',
       'if(wear>0.){vec3 senescent=val*mix(vec3(1.91,1.31,.46),vec3(1.35,.69,.28),min(1.,dryEdge*2.7));val=mix(val,senescent,wear);}',
-      air?'val+=col*vec3(.62,.70,.22)*back*(.30+.70*sun)'+(kind==='leaf'?'*1.6':'')+';val=mix(val,val*vec3(1.12,.79,.55),evening);':'val+=col*vec3(.42,.45,.10)*back*(.24+.76*sun);val=mix(val,vec3(dot(val,vec3(.24,.67,.09))),.030);if(abs(n.y)>.02)val*=1.+waterLight(w,clock)*smoothstep(.0,.74,abs(n.y))*(1.-night)*(.3+.7*sun);val=mix(val,val*vec3(1.12,.79,.55),evening);',
+      air?'val+=col*vec3(.62,.70,.22)*back*(.30+.70*sun)'+(kind==='leaf'?'*1.6':'')+';val=mix(val,val*vec3(1.12,.79,.55),evening);':'val+=col*vec3(.16,.46,.05)*back*(.24+.76*sun);if(abs(n.y)>.02)val*=1.+.58*waterLight(w,clock)*smoothstep(.0,.74,abs(n.y))*(1.-night)*(.3+.7*sun);val=mix(val,val*vec3(1.12,.79,.55),evening);',
       'val=mix(val,dot(val,vec3(.22,.70,.08))*vec3(.082,.16,.32)+vec3(.0013,.0027,.0054),night);if(col.r<0.)val=vec3(1.,.006,.005);gl_FragColor=vec4(val,a);',
       '#include <tonemapping_fragment>','#include <colorspace_fragment>','}'].join('\n')
   });

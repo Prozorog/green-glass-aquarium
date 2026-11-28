@@ -20,17 +20,17 @@ vec2 waterBox(vec3 o,vec3 r,float hit){
   return vec2(enter,max(enter,leave));
 }
 vec3 waterVolume(vec3 c,vec3 midpoint,float path){
-  const vec3 absorption=vec3(.0030,.0012,.0026);
-  const float scatter=.0025;
+  const vec3 absorption=vec3(.0040,.0013,.0019);
+  const float scatter=.0021;
   const vec3 extinction=absorption+scatter;
   const vec3 luminance=vec3(.2126,.7152,.0722);
   float midLight=mix(.70,1.,clamp((midpoint.y-4.)/39.,0.,1.));
-  vec3 incident=mix(vec3(.159,.181,.144),vec3(.016,.030,.056),night)*midLight;
+  vec3 incident=mix(vec3(.128,.166,.168),vec3(.016,.030,.056),night)*midLight;
   incident*=mix(vec3(1.),vec3(1.12,.84,.65),evening);
   vec3 transmittance=exp(-extinction*path);
   vec3 redirected=incident*(scatter/extinction)*(1.-transmittance);
   float lost=dot(c*(1.-transmittance),luminance);
-  float fill=mix(.67,.20,smoothstep(3.,37.,path));
+  float fill=mix(.55,.13,smoothstep(3.,37.,path));
   return c*transmittance+redirected*clamp(fill*lost/max(1.e-6,dot(redirected,luminance)),0.,1.);
 }
 `;

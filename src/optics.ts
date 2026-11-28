@@ -85,7 +85,7 @@ export function optics(renderer:T.WebGLRenderer,scene:T.Scene,house:Housing,lite
         vec2 pixel=px*1.53;
         vec3 resolved=texture2D(source,uv+pixel).rgb+texture2D(source,uv-pixel).rgb
           +texture2D(source,uv+vec2(pixel.x,-pixel.y)).rgb+texture2D(source,uv+vec2(-pixel.x,pixel.y)).rgb;
-        c=mix(c,resolved*.25,.57*smoothstep(112.,210.,z));
+        c=mix(c,resolved*.25,.30*smoothstep(112.,210.,z));
       }`,
       'float topHit=-1.;if(waterEnabled>.5){c=interfaceTop(c,uv,ray,length(p-eye),topHit);float stop=topHit>0.?topHit:length(p-eye);if(path>.005){c=paneAt(c,uv,ray,seg.x,stop,true);c=paneAt(c,uv,ray,seg.y,stop,false);}if(topHit>0.){halo=vec3(0.);seg=waterBox(eye,ray,topHit);path=seg.y-seg.x;}}',
       'if(enableVolume>.5&&waterEnabled>.5&&path>.001)c=waterVolume(c,eye+ray*(seg.x+seg.y)*.5,path);',
@@ -124,7 +124,7 @@ export function optics(renderer:T.WebGLRenderer,scene:T.Scene,house:Housing,lite
     renderer.setRenderTarget(main);timers.run('scene and corner',()=>renderer.render(scene,camera));
     if(waterSwitch.value>.5&&timers.includes('tank mirrors')){
       timers.begin('tank mirrors');
-      house.group.visible=false;
+      const shown=house.mirrorHidden.map(o=>o.visible);for(const o of house.mirrorHidden)o.visible=false;
       frustum.setFromProjectionMatrix(clipMatrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
       visible.length=0;
       if(camera.position.y<43&&frustum.intersectsBox(surfaceBounds))visible.push(top);
@@ -135,7 +135,7 @@ export function optics(renderer:T.WebGLRenderer,scene:T.Scene,house:Housing,lite
         selected.update(camera,visible.length);
       }else for(const mirror of visible)mirror.update(camera);
       mirrorFrame++;
-      house.group.visible=true;
+      house.mirrorHidden.forEach((o,i)=>{o.visible=shown[i];});
       timers.end();
     }
     if(waterSwitch.value>.5&&airFrame++%(lite?3:1)===0)timers.run('air capture',air.update);

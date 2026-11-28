@@ -211,7 +211,9 @@ export function housing(scene:T.Scene){
 
   const white=new T.Color(2.6,2.72,2.62),moon=new T.Color(.045,.115,.40);
   const cleanPipe=tubing.color.clone(),stainedPipe=new T.Color(0x799956),cleanHose=hose.color.clone(),stainedHose=new T.Color(0x515936);
-  return {group,illuminate:(power:number,moonlight:number,dark:number)=>{
+  // The tank mirrors draw the wall (seen through the back glass in a reflection) but none of the other furniture.
+  const mirrorHidden=group.children.filter(child=>child!==wallMesh);
+  return {group,mirrorHidden,illuminate:(power:number,moonlight:number,dark:number)=>{
     emitter.color.copy(white).multiplyScalar(power);
     emitter.color.r+=moon.r*moonlight;emitter.color.g+=moon.g*moonlight;emitter.color.b+=moon.b*moonlight;
     waterline.opacity=.53-.39*(1-power)*dark;meniscus.opacity=waterSwitch.value*waterline.opacity;

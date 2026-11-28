@@ -5,12 +5,13 @@ You continue an existing project. You work alone and autonomously from start to 
 ## Project
 
 - **Folder:** `D:\Ai\Aquarium\Astra 6.2 aquarium`. It is a git repository with no remote.
-- **Base:** tag `aquarium-p2.1`. Never move the earlier tags. Do not add a remote.
+- **Base:** tag `aquarium-p2.2`. Never move the earlier tags. Do not add a remote.
 - **Read first:**
   - `ref/PROMPT-aquarium-phase1.md`;
   - `ref/PROMPT-aquarium-phase1.2-smooth-lived-in.md`;
   - `ref/PROMPT-aquarium-phase2-room-and-clock.md`;
   - `ref/PROMPT-aquarium-phase2.1-gallery-root-fish.md`: the apartment is gone, and the tank now stands on an old table against a plaster wall;
+  - `ref/PROMPT-aquarium-phase2.2-clear-lush-tree.md`: clear water, one mossy root mass with a bonsai tree, a lush scape, a closer Wide view;
   - `NOTES.md`.
 
   All of their rules still hold unless this prompt changes them.
@@ -22,9 +23,9 @@ You continue an existing project. You work alone and autonomously from start to 
   - every view and verb, and the capture API;
   - `waterProof()` and `plantAudit()`.
 
-## Step 0: close the phase 2.1 gaps first
+## Step 0: close the phase 2.2 gaps first
 
-Open your "2.1" section in NOTES.md. Fix every eye-check "no", every unmet speed or loading target and every open Doubtful spot that you can fix within about an hour. Commit that work. Log what is still open, then start the care loop.
+Open your "2.2" section in NOTES.md. Fix every eye-check "no", every unmet speed or loading target and every open Doubtful spot that you can fix within about an hour. Commit that work. Log what is still open, then start the care loop.
 
 ## What the user wants
 
@@ -203,8 +204,8 @@ The tone is calm and friendly. No red warnings and no scores.
 
 ## Stills for this pass
 
-Copy the phase 2.1 stills to `qa/p21-stills/` first. Capture at 1920 × 1080:
-- every phase 2.1 still again;
+Copy the phase 2.2 stills to `qa/p22-stills/` first. Capture at 1920 × 1080:
+- every phase 2.2 still again;
 - `algae-0-35-70-100.png`: four front wide shots side by side;
 - `scrape-before-after.png`: the front glass at level 70, before, mid-stroke with flakes and fish, and after a full clean;
 - `siphon-mid.png`: the tube on the soil, mulm swirling, the water level lowered;
@@ -216,7 +217,7 @@ Copy the phase 2.1 stills to `qa/p21-stills/` first. Capture at 1920 × 1080:
 ## Delivery
 
 **Git**
-- Commit at each milestone: phase 2.1 gaps, algae visibility and masks, tank state, Scraper, Siphon and water level, Trim and growth, Feed, snails and crew, the tank card, QA.
+- Commit at each milestone: phase 2.2 gaps, algae visibility and masks, tank state, Scraper, Siphon and water level, Trim and growth, Feed, snails and crew, the tank card, QA.
 - Add an annotated tag `aquarium-p3` at the end.
 - Never rewrite history and never move older tags.
 
@@ -242,7 +243,7 @@ Keep all checks to about 30 minutes in total. Never re-run a long check for a ti
    - 15 s each: Tank with a slow orbit, the scraper being dragged, the siphon running, and the week-lapse.
    - The phase 2 targets apply.
 4. **Algae ΔE:** the 0 to 100 and 0 to 35 targets from A are met. Report the values.
-5. **The 2.1 wall check** still meets its targets at level 35, 13:00 clear. Metrics v1.1 stay diagnostics only.
+5. **The 2.1 wall check** still meets its targets at level 35, 13:00 clear, and `ref/measure_clarity.py` still PASSes on the front wide still at level 35 with clear water. Metrics v1.1 stay diagnostics only.
 6. **Eye check with evidence**
    - Save 100 % crops to `qa/crops/` (prefix `p3-`) and answer yes or no in NOTES.md.
    - **The questions:**
@@ -263,7 +264,7 @@ Keep all checks to about 30 minutes in total. Never re-run a long check for a ti
 3. In your final reply, give:
    - the URL;
    - what changed;
-   - the phase 2.1 gaps you closed and those still open;
+   - the phase 2.2 gaps you closed and those still open;
    - the speed table;
    - the algae ΔE values;
    - the eye-check list;
