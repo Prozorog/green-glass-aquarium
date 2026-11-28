@@ -111,11 +111,16 @@ export function optics(renderer:T.WebGLRenderer,scene:T.Scene,house:Housing,lite
     shaftTarget?.setSize(Math.max(1,Math.round(screen.x/3)),Math.max(1,Math.round(screen.y/3)));
   }
   async function prepare(camera:T.PerspectiveCamera){
-    await shadows?.prepare();await bakeWaves.prepare();await motes.prepare(camera);
-    if(shaftTarget){renderer.setRenderTarget(shaftTarget);await renderer.compileAsync(shaftScene,cam);}
-    renderer.setRenderTarget(main);await renderer.compileAsync(scene,camera);
+    // Every program is handed to the driver first and awaited together, so the GPU process compiles them in
+    // parallel (KHR_parallel_shader_compile) instead of one pass at a time. Each compile reads the render target
+    // as it starts, so the targets are still set in turn.
+    const jobs:Promise<unknown>[]=[];
+    if(shadows)jobs.push(shadows.prepare());jobs.push(bakeWaves.prepare(),motes.prepare(camera));
+    if(shaftTarget){renderer.setRenderTarget(shaftTarget);jobs.push(renderer.compileAsync(shaftScene,cam));}
+    renderer.setRenderTarget(main);jobs.push(renderer.compileAsync(scene,camera));
     air.prepare();
-    renderer.setRenderTarget(null);await renderer.compileAsync(post,cam);
+    renderer.setRenderTarget(null);jobs.push(renderer.compileAsync(post,cam));
+    await Promise.all(jobs);
   }
   function draw(camera:T.PerspectiveCamera,inside:boolean,focus:number,ripple:number){
     renderer.info.reset();timers.run('wave field',bakeWaves);

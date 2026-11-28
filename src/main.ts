@@ -33,7 +33,7 @@ function scenery(){
   return new Promise<WorldData>((resolve,reject)=>{const w=new Worker(new URL('./scenery.worker.ts',import.meta.url),{type:'module'});
     w.onmessage=e=>{if(e.data.world)resolve(e.data.world);if(e.data.done)w.terminate();};
     w.onerror=e=>{w.terminate();reject(new Error(e.message||'Scenery worker failed'));};
-    w.postMessage({audit,cache});});
+    w.postMessage({audit,cache,bake:!import.meta.env.DEV||query.has('bake')});});
 }
 // Startup milestones in ms since navigation, for the load-time checks.
 const marks:Record<string,number|string>={};
@@ -147,7 +147,7 @@ async function run(){
   };
   illuminate(0,true);if(capture)rig.photo('front-wide');
   marks.built=Math.round(performance.now());
-  await pipeline.prepare(camera);await calm.prepare();marks.compiled=Math.round(performance.now());
+  await Promise.all([pipeline.prepare(camera),calm.prepare()]);marks.compiled=Math.round(performance.now());
   scape.warm(()=>{const view=camera.layers.mask;camera.layers.enableAll();renderer.render(scene,camera);camera.layers.mask=view;});marks.warmed=Math.round(performance.now());
   rig.wide(true);draw();marks.drawn=Math.round(performance.now());
   if(startWide)rig.wide(true);else if(capture)rig.photo('front-wide');else rig.tank(true);
