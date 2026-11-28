@@ -3,9 +3,10 @@ import {causticGLSL} from './water-light';
 import {waveTexture,waterSwitch,clock,night,evening} from './waves';
 import {clamp} from './shared';
 import {motionGLSL,motionUniforms} from './motion-shadows';
+import {algae,patinaNoise} from './algae';
 export {clock,night,evening};
 export const causticFunction=causticGLSL;
-export function wet<TM extends T.MeshStandardMaterial>(mat:TM):TM {
+export function wet<TM extends T.MeshStandardMaterial>(mat:TM,patina?:'wood'|'rock'):TM {
   mat.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,motionUniforms,{waveMap:waveTexture,waterEnabled:waterSwitch,aqClock:clock,aqNight:night});
     shader.vertexShader='varying vec3 aqWorld; varying float aqUp;\n'+shader.vertexShader;
@@ -15,9 +16,17 @@ export function wet<TM extends T.MeshStandardMaterial>(mat:TM):TM {
       'aqWorld=(modelMatrix*aqPoint).xyz;aqUp=normalize(mat3(modelMatrix)*aqN).y;'
     ].join('\n'));
     shader.fragmentShader='varying vec3 aqWorld;varying float aqUp;uniform float aqClock;uniform float aqNight;\n'+causticFunction+motionGLSL+'\n'+shader.fragmentShader;
+    if(patina){
+      shader.uniforms.algae=algae;shader.fragmentShader=patinaNoise+'\n'+shader.fragmentShader;
+      const color=patina==='wood'?'diffuseColor.rgb*=1.-algae*patch*vec3(.37,.24,.48);':
+        'diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.44,.92,.49),algae*patch*smoothstep(.39,.83,aqUp));';
+      shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n'+
+        'if(algae>.001){vec2 grain=aqWorld.xz*.34+vec2(aqWorld.y*.24,-aqWorld.y*.33);float patch=smoothstep(.40,.79,patinaNoise(grain)*.75+.25*patinaNoise(grain*4.1));'+color+'}');
+    }
     shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',
       'outgoingLight+=reflectedLight.directDiffuse*(waterLight(aqWorld,aqClock)*smoothstep(.0,.77,aqUp)*(1.-aqNight)+movingShade(aqWorld)-1.);outgoingLight*=mix(1.,depthLight(aqWorld.y),waterEnabled);\n#include <opaque_fragment>');
   };
+  if(patina)mat.customProgramCacheKey=()=>patina+'-wet-patina';
   return mat;
 }
 export function lighting(scene:T.Scene,lite:boolean) {

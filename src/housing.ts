@@ -2,6 +2,7 @@ import * as T from 'three';
 import {vec,TAU} from './shared';
 import {waterSwitch} from './waves';
 import {night,evening} from './lighting';
+import {algae,glassPatina,patinaNoise} from './algae';
 
 export const roomBounds=new T.Box3(vec(-330,-70.5,-182.5),vec(330,229.7,570));
 
@@ -50,9 +51,17 @@ export function housing(scene:T.Scene){
   box(group,[87.8,65.6,.44],[0,-35.12,-22.53],walnut);
   box(group,[89.4,.22,44.7],[0,-.04,0],new T.MeshStandardMaterial({color:0x22241e,roughness:.88}));
   const metal=new T.MeshStandardMaterial({color:0x484b47,metalness:.68,roughness:.28});
+  const bar=metal.clone();
+  bar.onBeforeCompile=shader=>{
+    shader.uniforms.algae=algae;shader.vertexShader='varying vec3 barPosition;\n'+shader.vertexShader;
+    shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nbarPosition=position;');
+    shader.fragmentShader='varying vec3 barPosition;\n'+patinaNoise+'\n'+shader.fragmentShader;
+    shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n'+
+      'float dust=step(.36,barPosition.y)*smoothstep(.48,.79,patinaNoise(barPosition.xz*3.8)+patinaHash(barPosition.xz*17.)*.34);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.25,.235,.181),algae*dust*.63);');
+  };
   const black=new T.MeshStandardMaterial({color:0x252823,metalness:.5,roughness:.33});
   const silver=new T.MeshStandardMaterial({color:0x989d95,metalness:.6,roughness:.23});
-  box(group,[86,.79,2.02],[0,51.2,-1.7],metal);
+  box(group,[86,.79,2.02],[0,51.2,-1.7],bar);
   const emitter=new T.MeshBasicMaterial({color:new T.Color(2.6,2.72,2.62)});
   box(group,[85.5,.15,1.68],[0,50.74,-1.7],emitter);
   for(const sign of [-1,1]){
@@ -73,6 +82,7 @@ export function housing(scene:T.Scene){
   const meniscus=waterline.clone();
   for(const z of [-21.9,21.9])box(group,[89,.065,.08],[0,43,z],meniscus);
   for(const x of [-44.44,44.44])box(group,[.085,.07,44],[x,43,0],meniscus);
+  glassPatina(group);
   const tubing=new T.MeshPhysicalMaterial({color:0xc4cfc1,roughness:.13,metalness:.21,transparent:true,opacity:.30,depthWrite:false});
   const hose=new T.MeshStandardMaterial({color:0x304238,roughness:.5});
   const canister=new T.Mesh(new T.CylinderGeometry(7.7,8.2,16.1,36),black);canister.position.set(34,-62.35,-38.2);group.add(canister);
@@ -92,5 +102,7 @@ export function housing(scene:T.Scene){
   box(group,[7.2,5.4,.32],[65,-54,-182.15],silver);
   for(const x of [64,66])box(group,[1.6,1.7,.52],[x,-54,-181.9],black);
   const white=new T.Color(2.6,2.72,2.62),amber=new T.Color(2.1,1.18,.59),moon=new T.Color(.045,.115,.40);
-  return {group,illuminate:(n:number,e:number)=>{emitter.color.copy(white).lerp(amber,e).lerp(moon,n);waterline.opacity=.53-.39*n;meniscus.opacity=waterSwitch.value*waterline.opacity;}};
+  const cleanPipe=tubing.color.clone(),stainedPipe=new T.Color(0x799956),cleanHose=hose.color.clone(),stainedHose=new T.Color(0x515936);
+  return {group,illuminate:(n:number,e:number)=>{emitter.color.copy(white).lerp(amber,e).lerp(moon,n);waterline.opacity=.53-.39*n;meniscus.opacity=waterSwitch.value*waterline.opacity;},
+    algae:(amount:number)=>{tubing.color.copy(cleanPipe).lerp(stainedPipe,amount*.59);hose.color.copy(cleanHose).lerp(stainedHose,amount*.59);}};
 }

@@ -21,7 +21,7 @@ const strokes:Record<string,string>={
   orbit:'<path d="M19 9c2.8 1.8 2.2 4.3-1.7 6.1-4.6 2.1-11.3 2-14.2-.3-2.1-1.7-.9-4 2.6-5.6M16 7l3.7 1.6-1 3.6"/><circle cx="11" cy="11.5" r="2"/>'
 };
 export const icon=(key:string,size=21)=>'<svg aria-hidden="true" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">'+(strokes[key]||strokes.Light)+'</svg>';
-export function interfaceUI(root:HTMLElement,rig:Cameras,life:AquariumLife,sound:WaterSound,getLight:()=>string,setLight:(s:string)=>void,gpu:string){
+export function interfaceUI(root:HTMLElement,rig:Cameras,life:AquariumLife,sound:WaterSound,getLight:()=>string,setLight:(s:string)=>void,gpu:string,getAlgae:()=>number,setAlgae:(value:number)=>void){
   let panel='',armed=false,thumbs:string[]=[],chosen=0,lastFollow='';
   let fps=0,fpsOutput:HTMLOutputElement|null=null;
   const actions=['Tank','Follow','Swim in','Feed','Light','Sound','Species'];
@@ -38,16 +38,18 @@ export function interfaceUI(root:HTMLElement,rig:Cameras,life:AquariumLife,sound
       html+='<div class="species-list">'+species.map((s,i)=>'<button class="species-row" data-species="'+i+'"><span class="thumb">'+(thumbs[i]?'<img alt="" src="'+thumbs[i]+'">':'')+'</span><span class="species-copy"><strong>'+s.name+'</strong><small>'+s.fact+'</small></span><span class="count">'+s.count+'</span></button>').join('')+'</div>';
     }else if(panel==='Light'){
       html+='<div class="light-options">'+['Day','Evening','Night','Auto'].map(s=>'<button data-light="'+s+'" aria-pressed="'+(getLight()===s)+'">'+icon(s==='Day'?'Light':s,19)+'<span>'+s+'</span>'+(s===getLight()?icon('check',16):'')+'</button>').join('')+'</div>';
+      html+='<div class="audio-controls algae-control"><label for="algae">Algae <output for="algae">'+getAlgae()+'%</output></label><input id="algae" type="range" min="0" max="100" value="'+getAlgae()+'"></div>';
     }else if(panel==='Sound'){
       html+='<div class="audio-controls"><label for="volume">Water volume <output>'+Math.round(sound.volume*100)+'%</output></label><input id="volume" type="range" min="0" max="100" value="'+Math.round(sound.volume*100)+'"><button data-mute aria-pressed="'+sound.muted+'">'+icon(sound.muted?'muted':'Sound',18)+'<span>'+(sound.muted?'Unmute':'Mute')+'</span></button></div>';
     }else{
       html+='<dl class="commands"><div><dt>Orbit & zoom</dt><dd>Drag · scroll</dd></div><div><dt>Pan the tank</dt><dd>Right drag · two fingers</dd></div><div><dt>Follow an animal</dt><dd>Click its body</dd></div><div><dt>Switch individual</dt><dd>← &nbsp; →</dd></div><div><dt>Feed at the pointer</dt><dd>F</dd></div><div><dt>Tap the glass</dt><dd>Click open glass</dd></div><div><dt>Swim & look</dt><dd>WASD / arrows · drag</dd></div><div><dt>Rise & sink</dt><dd>E / Q</dd></div><div><dt>Swim speed</dt><dd>Scroll</dd></div><div><dt>Swim on touch</dt><dd>Two-finger drag</dd></div><div><dt>Close / return</dt><dd>Esc</dd></div></dl>';
-      html+='<p class="graphics-status"><output data-fps>'+fps+' fps</output>'+(/iris.*xe/i.test(gpu)?' · Integrated graphics':'')+'</p>';
+      html+='<p class="graphics-status"><output data-fps>'+fps+' fps</output></p>';
       if(/iris.*xe/i.test(gpu))html+='<p class="graphics-status">Running on integrated graphics. For the full look, set your browser to High performance in Windows Settings › System › Display › Graphics.</p>';
     }
     drawer.innerHTML=html;
     fpsOutput=drawer.querySelector('[data-fps]');if(fpsOutput)fpsOutput.title=gpu;
     const input=drawer.querySelector<HTMLInputElement>('#volume');if(input)input.oninput=()=>{sound.level(Number(input.value)/100);drawer.querySelector('output')!.textContent=input.value+'%';};
+    const algae=drawer.querySelector<HTMLInputElement>('#algae');if(algae)algae.oninput=()=>{setAlgae(algae.valueAsNumber);drawer.querySelector('output')!.textContent=algae.value+'%';};
   }
   function sync(){
     root.dataset.view=rig.mode;root.dataset.lighting=getLight();document.body.classList.toggle('feeding',armed);
