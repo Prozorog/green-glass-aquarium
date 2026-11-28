@@ -1,8 +1,8 @@
 import * as T from 'three';
 import {causticGLSL} from './water-light';
-import {waveTexture,waterSwitch} from './waves';
+import {waveTexture,waterSwitch,clock,night,evening} from './waves';
 import {clamp} from './shared';
-export const clock={value:0}, night={value:0}, evening={value:0};
+export {clock,night,evening};
 export const causticFunction=causticGLSL;
 export function wet<TM extends T.MeshStandardMaterial>(mat:TM):TM {
   mat.onBeforeCompile=shader=>{
