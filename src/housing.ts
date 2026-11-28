@@ -156,7 +156,16 @@ export function housing(scene:T.Scene){
   const steel=new T.MeshStandardMaterial({color:0xa7aba6,metalness:.85,roughness:.27});
   const {center:pc,width:pw,depth:pd,height:ph}=pendant;
   const body=new T.Mesh(rounded(pw,ph,pd,.55,3),black);body.position.set(pc.x,pc.y+ph*.5,pc.z);group.add(body);
-  const emitter=new T.MeshBasicMaterial({color:new T.Color(2.6,2.72,2.62)});
+  // The diffuser glows brightest along its middle and falls off softly toward the black frame, like opal acrylic
+  // over a row of LEDs: never a flat white slab.
+  const glow=new Uint8Array(64*16*4);
+  for(let j=0;j<16;j++)for(let i=0;i<64;i++){
+    const u=Math.abs((i+.5)/64*2-1),v=Math.abs((j+.5)/16*2-1);
+    const level=(1-.42*Math.pow(u,2.4))*(1-.55*Math.pow(v,1.6))*(1-.5*T.MathUtils.smoothstep(u,.9,1))*(1-.5*T.MathUtils.smoothstep(v,.72,1));
+    glow.set([255*level,255*level,255*level,255],(j*64+i)*4);
+  }
+  const glowMap=new T.DataTexture(glow,64,16);glowMap.magFilter=glowMap.minFilter=T.LinearFilter;glowMap.colorSpace=T.SRGBColorSpace;glowMap.needsUpdate=true;
+  const emitter=new T.MeshBasicMaterial({color:new T.Color(2.6,2.72,2.62),map:glowMap});
   box(group,[pw-1.6,.08,pd-1.6],[pc.x,pc.y-.03,pc.z],emitter).layers.enable(1);
   for(const sx of [-1,1]){
     const x=pc.x+sx*(pw*.5-5.5);
@@ -201,7 +210,9 @@ export function housing(scene:T.Scene){
   for(const [x,h] of [[35,25],[39,37]]){
     pipe(group,[[x,h,-18.5],[x,40,-18.5],[x,45.3,-19],[x,46.1,-21.8],[x,44,-24.5],[x,38,-24.9]],.43,tubing);
     const inlet=x===35?cx-2.6:cx+2.6;
-    pipe(group,[[x,39,-24.9],[x,24,-25.3],[x+1,8,-26.6],[x+2,-2,-28.6],[x+8,-12,-29.6],[x+16,-25,-30.2],[inlet+.5,-45,-30.6],[inlet,cy+40,cz-1.3],[inlet,cy+34.4,cz-1.3]],.51,hose);
+    // Down the back of the table, under its top to the right rear leg, then straight down behind that leg,
+    // so from the front the leg hides both hoses.
+    pipe(group,[[x,39,-24.9],[x,24,-25.3],[x+.6,6,-25.7],[x+2,-5,-25.4],[x+12,-13.2,-22.8],[inlet,-15.5,-20.3],[inlet,-30,-19.9],[inlet,cy+43,-20.4],[inlet,cy+38.4,cz+.6],[inlet,cy+34.4,cz+.4]],.51,hose);
   }
   const bell=new T.Mesh(new T.LatheGeometry([new T.Vector2(.39,0),new T.Vector2(.44,.7),new T.Vector2(.68,1.55),new T.Vector2(1.05,2.2),new T.Vector2(1.18,2.35)],24),tubing);
   bell.position.set(39,37.5,-18.5);bell.rotation.z=Math.PI*.57;group.add(bell);

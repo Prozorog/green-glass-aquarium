@@ -17,7 +17,7 @@ const sides=[1,-1],fishLift=[.15,.45],shrimpLift=[.18,.52,.86];
 const minPitch=T.MathUtils.degToRad(-5),maxPitch=T.MathUtils.degToRad(65),yawLimit=T.MathUtils.degToRad(70),baseFov=10.4;
 const halfLens=Math.tan(T.MathUtils.degToRad(baseFov*.5)),wideLens=Math.tan(T.MathUtils.degToRad(13.6));
 export const wideZoom=2;
-const wideYaw=T.MathUtils.degToRad(-3),widePitch=T.MathUtils.degToRad(4.5);
+const wideYaw=T.MathUtils.degToRad(-3),widePitch=T.MathUtils.degToRad(1);
 const ray=new T.Ray();
 function direction(yaw:number,pitch:number,out:T.Vector3){
   const horizontal=Math.cos(pitch);return out.set(Math.sin(yaw)*horizontal,Math.sin(pitch),Math.cos(yaw)*horizontal);
@@ -49,8 +49,10 @@ const portraits:Record<string,[number,number,number,number,number]>={
 // Fixed outside shots: eye, aim and vertical field of view.
 const outsideShots:Record<string,{eye:number[];aim:number[];fov:number}>={
   'waterline':{eye:[-7,43.02,61],aim:[1,43.02,-12],fov:40},
-  'tree-close':{eye:[-6,71,92],aim:[13,77,-12],fov:33},
-  'tree-rise':{eye:[-24,40,182],aim:[9,86,-12],fov:30},
+  'tree-close':{eye:[-6,66,92],aim:[13,71,-12],fov:33},
+  'root-mass':{eye:[52,58,74],aim:[24,56,-13],fov:30},
+  'moss-hill':{eye:[22,17,62],aim:[31,10,8],fov:30},
+  'tree-rise':{eye:[-24,40,182],aim:[9,80,-12],fov:30},
   'soil-front':{eye:[-3,7.5,40],aim:[-1.5,4.2,21.9],fov:30},
   'stones-close':{eye:[3,19,62],aim:[9,10.5,7],fov:22}
 };
@@ -203,10 +205,12 @@ export class Cameras{
       this.panAt.lerp(this.panTo,f);
       const w=this.wideness,shown=this.limits(w);
       const tankHalf=Math.max(45/((this.capture?.93:.822)*c.aspect),this.capture?24.8:29.0);
-      const wideHalf=Math.max(73,130/c.aspect);
+      // Wide: the tank fills about 56 % of a 16:9 frame, the crown just inside the top, the pendant above it
+      // (only its cables show), the table top in the lower third and clear of the dock.
+      const wideHalf=Math.max(46.6,82.9/c.aspect);
       const lens=mix(halfLens,wideLens,Math.pow(w,1.25)),half=mix(tankHalf,wideHalf,w);
       const wanted=22.5+half/lens*Math.min(1,this.orbitZoom);
-      target.set(0,mix(this.capture?23.5:24.5,46,w),-4*w).addScaledVector(this.panAt,1-w);
+      target.set(0,mix(this.capture?23.5:24.5,38,w),-4*w).addScaledVector(this.panAt,1-w);
       const yaw=elastic(this.orbitYaw,shown.yaw,T.MathUtils.degToRad(5));
       const pitchHigh=elastic(this.orbitPitch-(shown.pitch+minPitch)*.5,(shown.pitch-minPitch)*.5,T.MathUtils.degToRad(4))+(shown.pitch+minPitch)*.5;
       direction(yaw,pitchHigh,front);

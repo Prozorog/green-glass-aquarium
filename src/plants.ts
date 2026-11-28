@@ -263,7 +263,7 @@ export function plantLayout(hard:Hardscape,masks:Record<LeafKind,LeafMask>,fullA
     const first=cores.p.length/3,coreTone=mix(.75,1.2,ink());
     for(let j=0;j<=lat;j++)for(let i=0;i<=lon;i++){
       const a=i/lon*TAU,ph=j/lat,p=point(a,ph,vec()),nn=surfaceNormal(a,ph,vec());
-      const id=cores.vertex(p,nn,i/lon,ph,new T.Color(.030,.052,.013).multiplyScalar(coreTone*(.65+.35*(1-ph))));
+      const id=cores.vertex(p,nn,i/lon,ph,(kind==='airmoss'?new T.Color(.060,.105,.022):new T.Color(.034,.060,.015)).multiplyScalar(coreTone*(.65+.35*(1-ph))));
       if(i&&j)cores.quad(id-lon-2,id-lon-1,id,id-1);
     }
     const count=Math.ceil(density*Math.PI*ru*rv*(1+.6*height/Math.max(ru,rv)));
@@ -272,7 +272,7 @@ export function plantLayout(hard:Hardscape,masks:Record<LeafKind,LeafMask>,fullA
       point(a,ph,spot);surfaceNormal(a,ph,bent);if(bent.y<-.25)continue;
       const node=spot.clone().addScaledVector(bent,.03);
       const lean=Math.acos(clamp(bent.y,-1,1))+(r()-.5)*.55,yaw=Math.atan2(bent.x,bent.z)+(r()-.5)*.8;
-      const h=mix(.5,.98,r())*(kind==='moss'?1.12:1)*(.85+.25*(1-ph)),w=h*mix(.55,.82,r());
+      const h=mix(.5,.98,r())*(kind==='moss'?1.12:1.3)*(.85+.25*(1-ph)),w=h*mix(.55,.82,r());
       const tone=clamp(.18+.48*(1-ph)+.34*(noise(node.x*.7+seed,node.z*.7+node.y*.3)-.5)+.22*r(),0,1);
       const col=r()<dry?shade(0x5a4824,0x93783c,r()):shade(low,high,tone);
       place(kind,node,yaw,lean,(r()-.5)*.5,w,h,col,.48+.40*(1-ph*ph)+.14*r());
@@ -356,10 +356,10 @@ export function plantLayout(hard:Hardscape,masks:Record<LeafKind,LeafMask>,fullA
   sectionLap('air tufts');
   // Emersed cushions: plump and fine, varied greens with a few dry brown bits, on 50–70 % of the upper faces.
   for(const a of hard.anchors){
-    if(a.tag!=='air'||!a.n||r()<.34)continue;
+    if(a.tag!=='air'||!a.n||r()<.12)continue;
     const site=onWood(a);if(!site||site.point.y<45.6)continue;
-    const radius=clamp(a.r*mix(.5,.85,r()),1.0,3.0);
-    cushion('airmoss',site.point,site.normal,radius,radius*mix(.5,.74,r()),0x3a6a1c,0xa5cf55,4.8,.05);
+    const radius=clamp(a.r*mix(.62,.98,r()),1.2,3.4);
+    cushion('airmoss',site.point,site.normal,radius,radius*mix(.5,.74,r()),0x467a22,0xa8d258,8.5,.05);
   }
   sectionLap('airmoss');
   // A few strands of moss hanging under the arm.
@@ -388,7 +388,7 @@ export function plantLayout(hard:Hardscape,masks:Record<LeafKind,LeafMask>,fullA
     crowns.push({kind:'leaf',first:raws.leaf.bases.length,leaves:arr});
     for(const side of [-1,1,0]){
       if(r()<(side?.06:.3))continue;
-      const l=mix(.62,1.18,r())*size,c=shade(0x2c5a19,0x7fbd42,clamp(.12+.72*outer+.25*(r()-.5),0,1));
+      const l=mix(.62,1.18,r())*size,c=shade(0x1f4a14,0x6fae3c,clamp(.08+.80*outer+.22*(r()-.5),0,1));
       for(let trial=0;trial<4;trial++){
         outward.set(-along.z,0,along.x).multiplyScalar(side).add(vec(0,.55+r()*.5,0)).addScaledVector(along,side?.5:1.2).normalize();
         tilt.setFromAxisAngle(along,(r()-.5)*(.6+trial*.5));outward.applyQuaternion(tilt);

@@ -41,14 +41,17 @@ const risingFirst=6,risingLast=10,massFirst=14;
 const buried=new Set([6,7,8,9,10,14,15,16]);
 // The bonsai: a thick, twisting trunk with exposed roots on the top of the mass, branches curving and forking
 // over three levels, and a crown of 7 rounded foliage pads, wider than it is tall.
-const trunk:Limb=[[[19.6,63.4,-12.4],[18.2,67.6,-11.6],[19.4,71.2,-12.4],[17.2,74.8,-12.0],[14.8,77.8,-11.5],[13.2,80.6,-11.2]],1.65,.62];
+// The crown is drawn up first and then lowered toward the trunk base, so the emersed part stands about 0.8 times
+// the tank's height above the rim, as in the reference, and Wide can hold the tank large in the frame.
+const crownBase=63.4,lower=(p:P3):P3=>[p[0],crownBase+(p[1]-crownBase)*.72,p[2]];
+const trunk:Limb=[[[19.6,63.4,-12.4],[17.6,66.6,-11.4],[19.8,69.6,-12.6],[17.0,72.6,-12.0],[14.4,75.0,-11.2],[12.6,76.8,-11.0]],1.65,.62];
 const treeRoots:P3[][]=[
   [[19.6,65.6,-12.4],[22.6,65.0,-12.8],[24.8,63.4,-13.2]],[[19.0,65.6,-12.0],[16.6,64.9,-11.0],[14.8,63.4,-10.6]],
   [[19.6,65.4,-11.8],[20.6,64.6,-9.8],[21.4,62.6,-8.8]],[[19.2,65.4,-12.9],[18.0,64.8,-14.8],[17.4,63.0,-15.8]],
   [[20.2,65.2,-12.9],[22.2,64.4,-14.8],[23.4,62.8,-16.0]]
 ];
 // Pads: the branch start on the trunk (0-1 along it), its path to the pad and the pad's centre and radii.
-const pads:{from:number;path:P3[];center:P3;radius:P3}[]=[
+const drawnPads:{from:number;path:P3[];center:P3;radius:P3}[]=[
   {from:.42,path:[[11.0,71.6,-10.2],[4.0,72.6,-9.2],[-1.6,73.4,-8.6]],center:[-3.4,75.4,-8.6],radius:[8.8,4.4,6.8]},
   {from:.50,path:[[24.6,74.0,-13.0],[29.6,75.2,-13.6],[32.6,76.6,-14.0]],center:[33.4,78.0,-14.2],radius:[7.6,4.2,6.4]},
   {from:.80,path:[[8.4,80.0,-10.6],[4.6,81.6,-10.0]],center:[4.0,83.0,-10.0],radius:[8.0,4.4,6.4]},
@@ -57,6 +60,7 @@ const pads:{from:number;path:P3[];center:P3;radius:P3}[]=[
   {from:.60,path:[[14.6,76.6,-7.4],[13.4,77.4,-4.6]],center:[13.2,78.6,-4.2],radius:[7.0,3.8,5.2]},
   {from:.66,path:[[17.6,78.2,-16.0],[17.0,78.8,-17.8]],center:[17.0,80.0,-18.2],radius:[6.6,3.8,4.8]}
 ];
+const pads=drawnPads.map(p=>({...p,path:p.path.map(lower),center:lower(p.center),radius:[p.radius[0],p.radius[1]*1.1,p.radius[2]] as P3}));
 
 function growWood() {
   const data=new MeshData(), caps:Capsule[]=[], anchors:Anchor[]=[], rng=random(8149), twigs:number[][]=[];
@@ -80,8 +84,8 @@ function growWood() {
       }
       // Moss sites face up and a little toward the front, so the near-vertical branches carry moss too.
       const wet=center.y<40.5,dry=center.y>45.5;
-      if(!twig&&t<.94&&((wet&&j%6===3)||(dry&&j%3===1))&&rng()>.08){
-        const tangent=frames.tangents[j],out=vec((rng()-.5)*.9,1,(wet?.75:.3)+(rng()-.5)*.7);
+      if(!twig&&t<.94&&((wet&&j%6===3)||(dry&&j%2===1))&&rng()>.05){
+        const tangent=frames.tangents[j],out=vec((rng()-.5)*.9,1,(wet?.75:.55)+(rng()-.5)*.8);
         out.addScaledVector(tangent,-out.dot(tangent));if(out.lengthSq()<.05)out.set(0,0,1).addScaledVector(tangent,-tangent.z);out.normalize();
         anchors.push({p:array3(center.clone().addScaledVector(out,rad*.92)),r:rad*mix(.8,1.2,rng()),tag:wet?'wood':'air',n:array3(out)});
       }

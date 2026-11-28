@@ -31,7 +31,7 @@ export const cameraSolids:T.Box3[]=[
   tableBox.clone().expandByScalar(1.5),
   pendantBox.clone().expandByScalar(2),
   // The emersed root, its long arm and the tree crown.
-  new T.Box3(vec(23,42,-21),vec(40,80,-9)),
-  new T.Box3(vec(-29,54,-17),vec(34,71,-4)),
-  new T.Box3(vec(1,69,-23),vec(39,103,-2))
+  new T.Box3(vec(8,42,-22),vec(45,73,-7)),
+  new T.Box3(vec(-31,52,-14),vec(18,65,-5)),
+  new T.Box3(vec(-13,63,-25),vec(42,86,1))
 ];
