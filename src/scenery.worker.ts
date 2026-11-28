@@ -1,10 +1,11 @@
 import {hardscape} from './hardscape';
 import {plantLayout,leafPaint,leafKinds} from './plants';
 import {bakeField} from './field';
-import {barkMap,soilMap,slateMap} from './paint';
+import {barkMap,barkNormal,soilMap,slateMap} from './paint';
 import type {WorldData} from './shared';
 const hard=hardscape(),plants=plantLayout(hard),field=bakeField(hard);
 const maps:Record<string,ImageBitmap>={wood:barkMap(),soil:soilMap(),rock:slateMap()};
+maps.barkNormal=barkNormal(maps.wood);
 for(const key of leafKinds)maps[key]=leafPaint(key);
 // Bake contact occlusion into the static vertices once, using the occupied scape above each sample.
 for(const mesh of [hard.soil,hard.rock,hard.wood]){

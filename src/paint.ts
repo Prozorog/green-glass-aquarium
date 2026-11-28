@@ -14,7 +14,8 @@ export function barkMap(){
     const thin=.5+.5*Math.cos(grain*90+Math.sin(5*a-b)*3);
     const worn=clamp((Math.sin(grain*5+Math.sin(b))+.6*Math.cos(a*3-b)-.38)*1.4,0,1);
     const flake=noise(x*.065+warp*4,y*.028+13),fracture=noise(x*.19,y*.056);
-    const val=30+40*vein+14*thin+43*worn*flake-29*vein**7+18*(r()-.5)+10*Math.cos(a*3+b)+18*fracture;
+    const knot=noise(x*.036+8,y*.052)*noise(x*.081+(b*2),y*.043+4);
+    const val=22+knot*45+36*vein+14*thin+43*worn*flake-29*vein**7+18*(r()-.5)+10*Math.cos(a*3+b)+18*fracture;
     const i=(y*512+x)*4;im.data[i]=val*1.08;im.data[i+1]=val*.99;im.data[i+2]=val*.90;im.data[i+3]=255;
   }
   ctx.putImageData(im,0,0);
@@ -55,4 +56,15 @@ export function slateMap(){
     const i=(y*384+x)*4;im.data[i]=v*.91;im.data[i+1]=v*.97;im.data[i+2]=v*1.015;im.data[i+3]=255;
   }
   ctx.putImageData(im,0,0);return canvas.transferToImageBitmap();
+}
+export function barkNormal(image:ImageBitmap){
+  const {canvas,ctx}=surface(image.width,image.height);ctx.drawImage(image,0,0);
+  const input=ctx.getImageData(0,0,image.width,image.height).data,out=ctx.createImageData(image.width,image.height);
+  const height=(x:number,y:number)=>input[((y+image.height)%image.height*image.width+(x+image.width)%image.width)*4]/255;
+  for(let y=0;y<image.height;y++)for(let x=0;x<image.width;x++){
+    const nx=(height(x-1,y)-height(x+1,y))*2.1,ny=(height(x,y-1)-height(x,y+1))*.96;
+    const l=Math.hypot(nx,ny,1),i=(y*image.width+x)*4;
+    out.data.set([(nx/l*.5+.5)*255,(ny/l*.5+.5)*255,(1/l*.5+.5)*255,255],i);
+  }
+  ctx.putImageData(out,0,0);return canvas.transferToImageBitmap();
 }
