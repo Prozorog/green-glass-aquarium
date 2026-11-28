@@ -3,8 +3,8 @@ import {vec,TAU} from './shared';
 import {waterSwitch,waveSample,waveTexture} from './waves';
 import {night,evening} from './lighting';
 import {algae,glassPatina,patinaNoise} from './algae';
-
-export const roomBounds=new T.Box3(vec(-330,-70.5,-182.5),vec(330,229.7,570));
+import {grainMaterial} from './room-materials';
+import {consolidateRoom,furnish,rounded,windowFrame} from './room-layout';
 
 function box(parent:T.Object3D,size:number[],position:number[],material:T.Material){
   const m=new T.Mesh(new T.BoxGeometry(size[0],size[1],size[2]),material);
@@ -13,17 +13,6 @@ function box(parent:T.Object3D,size:number[],position:number[],material:T.Materi
 function pipe(parent:T.Object3D,points:number[][],radius:number,material:T.Material) {
   const curve=new T.CatmullRomCurve3(points.map(p=>vec(p[0],p[1],p[2])));
   const m=new T.Mesh(new T.TubeGeometry(curve,Math.max(10,points.length*5),radius,10,false),material);parent.add(m);return m;
-}
-function grainMaterial(base:T.ColorRepresentation,floor=false){
-  const mat=new T.MeshStandardMaterial({color:base,roughness:.52,metalness:.05});
-  mat.onBeforeCompile=s=>{
-    s.vertexShader='varying vec3 localGrain;\n'+s.vertexShader;
-    s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nlocalGrain=position;');
-    s.fragmentShader='varying vec3 localGrain;\n'+s.fragmentShader;
-    const coords=floor?'localGrain.x*.7+localGrain.z*.07':'localGrain.x+localGrain.z*.6';
-    s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nfloat gx='+coords+';float gy=localGrain.'+(floor?'z':'y')+';float w=gx*.91+.28*sin(gy*.13+gx*.41)+.11*sin(gy*.4+gx*.7);float g=sin(w*5.+2.*sin(w*2.4))*.09+sin(w*18.+sin(gy*.16))*.048+sin(w*.73)*.13;diffuseColor.rgb*=.87+g;');
-  };
-  mat.customProgramCacheKey=()=>floor?'oak':'walnut';return mat;
 }
 export function housing(scene:T.Scene){
   const group=new T.Group();scene.add(group);
@@ -34,15 +23,24 @@ export function housing(scene:T.Scene){
       'float shaded=exp(-pow(abs(w.x+1.)/97.,4.)-pow(abs(w.y-14.)/66.,4.))*(1.-smoothstep(-182.,-35.,w.z));',
       'float glow=exp(-dot((w-vec3(-7.,106.,-14.))/vec3(94.,108.,173.),(w-vec3(-7.,106.,-14.))/vec3(94.,108.,173.)));',
       'vec3 col=vec3(.190,.183,.166)+spot*.053-shaded*.086+glow*vec3(.041,.049,.050);',
+      'vec3 stroke=sin(w*vec3(.16,.059,.23)+sin(w.zxy*.29)*1.5);col*=1.+.011*stroke.x*stroke.y+.006*stroke.z*stroke.y;',
+      'float corners=exp(-(330.-abs(w.x))*.064)+exp(-(w.y+70.5)*.081)+exp(-(230.-w.y)*.068);col*=1.-.105*min(1.,corners);',
       'vec2 ceilingPatch=vec2(w.x*.37,(w.z+5.)*.21);float spill=exp(-dot(ceilingPatch/vec2(35.,19.),ceilingPatch/vec2(35.,19.)));',
       'if(waterEnabled>.5&&spill>.025&&w.y>121.){vec4 ripple=wavesAt(ceilingPatch);float light=wavesAt(ceilingPatch-ripple.yz*3.6).a;col+=vec3(.040,.047,.035)*spill*light*smoothstep(121.,228.,w.y);}',
       'if(waterEnabled>.5&&w.z<-180.&&abs(w.x)<112.&&w.y<80.){vec2 wallPatch=vec2(w.x*.43,17.-w.y*.43);vec4 ripple=wavesAt(wallPatch);float light=wavesAt(wallPatch-ripple.yz*2.9).a;float spill=exp(-pow(w.x/67.,2.)-pow((w.y-7.)/36.,2.));col+=vec3(.016,.021,.014)*light*spill;}',
       'col=mix(col,col*vec3(1.07,.80,.64),evening);col=mix(col,col*vec3(.08,.13,.24)+vec3(.007,.012,.024),night);gl_FragColor=vec4(col,1.);',
       '#include <tonemapping_fragment>','#include <colorspace_fragment>','}'].join('\n')});
   box(group,[661,301,.5],[0,79.5,-182.75],wallMat);
-  for(const x of [-330.25,330.25])box(group,[.5,301,752],[x,79.5,193.4],wallMat);
+  box(group,[661,301,.5],[0,79.5,570.25],wallMat);
+  box(group,[.5,301,752],[330.25,79.5,193.4],wallMat);
+  const {bottom,top,near,far}=windowFrame;
+  for(const [a,b] of [[-182.5,far],[near,570]])
+    box(group,[.5,301,b-a],[-330.25,79.5,(a+b)*.5],wallMat);
+  for(const [a,b] of [[-70.5,bottom],[top,230]])
+    box(group,[.5,b-a,near-far],[-330.25,(a+b)*.5,(near+far)*.5],wallMat);
   box(group,[661,.6,752],[0,230,193.4],wallMat);
   const floor=box(group,[661,1,752],[0,-71,193.4],grainMaterial(0xac936e,true));floor.receiveShadow=true;
+  const room=furnish(group);consolidateRoom(room.staticRoom);consolidateRoom(room.tankTools);
   const contactMat=new T.ShaderMaterial({uniforms:{night},transparent:true,depthWrite:false,
     vertexShader:'varying vec2 p;void main(){p=(uv-.5)*2.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader:'uniform float night;varying vec2 p;void main(){vec2 d=max(abs(p)-vec2(.64,.48),vec2(0.));float s=exp(-dot(d,d)*29.);float fade=(1.-smoothstep(.89,1.,abs(p.x)))*(1.-smoothstep(.89,1.,abs(p.y)));gl_FragColor=vec4(.007,.006,.004,s*.44*fade*(1.-.38*night));}'});
@@ -50,6 +48,8 @@ export function housing(scene:T.Scene){
   const walnut=grainMaterial(0x42382e), edge=grainMaterial(0x382f27);
   box(group,[89.8,69.7,44.7],[0,-35.35,-.1],edge);
   const lid=box(group,[91.3,1.35,46.1],[0,-.77,0],walnut);lid.receiveShadow=true;
+  const ledge=new T.Mesh(rounded(13,1.23,6.85,.56),walnut);
+  ledge.position.set(38,-.76,-24.3);group.add(ledge);
   for(const x of [-22.4,22.4])box(group,[44.53,67.55,.76],[x,-35.55,22.39],walnut);
   box(group,[87.8,65.6,.44],[0,-35.12,-22.53],walnut);
   box(group,[89.4,.22,44.7],[0,-.04,0],new T.MeshStandardMaterial({color:0x22241e,roughness:.88}));
@@ -106,6 +106,6 @@ export function housing(scene:T.Scene){
   for(const x of [64,66])box(group,[1.6,1.7,.52],[x,-54,-181.9],black);
   const white=new T.Color(2.6,2.72,2.62),amber=new T.Color(2.1,1.18,.59),moon=new T.Color(.045,.115,.40);
   const cleanPipe=tubing.color.clone(),stainedPipe=new T.Color(0x799956),cleanHose=hose.color.clone(),stainedHose=new T.Color(0x515936);
-  return {group,illuminate:(n:number,e:number)=>{emitter.color.copy(white).lerp(amber,e).lerp(moon,n);waterline.opacity=.53-.39*n;meniscus.opacity=waterSwitch.value*waterline.opacity;},
+  return {group,room,wallMat,floor,illuminate:(n:number,e:number)=>{emitter.color.copy(white).lerp(amber,e).lerp(moon,n);waterline.opacity=.53-.39*n;meniscus.opacity=waterSwitch.value*waterline.opacity;},
     algae:(amount:number)=>{tubing.color.copy(cleanPipe).lerp(stainedPipe,amount*.59);hose.color.copy(cleanHose).lerp(stainedHose,amount*.59);}};
 }

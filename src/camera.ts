@@ -2,7 +2,7 @@ import * as T from 'three';
 import {AquariumLife,Creature} from './life';
 import {species} from './animals/catalog';
 import {clamp,floorY,mix,vec} from './shared';
-import {roomBounds} from './housing';
+import {roomBounds,roomFurniture} from './room-layout';
 export type View='Tank'|'Follow'|'Swim in';
 const tour=new T.CatmullRomCurve3([vec(-4,22,15),vec(-15,18,12),vec(-12,10.9,15),vec(0,10.6,15),vec(12,14.5,14),vec(17,22,8),vec(7,27,3),vec(-5,24,4)],true,'centripetal');
 const sweepInside=[
@@ -23,7 +23,8 @@ function direction(yaw:number,pitch:number,out:T.Vector3){
 }
 function orbitLimit(pivot:T.Vector3,dir:T.Vector3,wanted:number){
   ray.set(pivot,dir);const near=ray.intersectBox(fittedBox,test)?.distanceTo(pivot)??0;
-  const far=ray.intersectBox(roomBounds,test)?.distanceTo(pivot)??wanted;
+  let far=ray.intersectBox(roomBounds,test)?.distanceTo(pivot)??wanted;
+  for(const box of roomFurniture)if(ray.intersectBox(box,test))far=Math.min(far,test.distanceTo(pivot));
   return clamp(wanted,near+1,far-5);
 }
 export class Cameras{
