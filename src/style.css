@@ -10,7 +10,32 @@
 @media(min-width:1500px){.dock{gap:4px;padding:7px}.dock button{min-width:70px;height:55px}.bottom{bottom:21px}}
 @media(max-width:700px){.app-header{top:16px;left:15px;right:15px}.identity{gap:9px}.identity-mark{width:34px;height:34px}.identity-mark svg{width:26px}.identity h1{font-size:22px}.identity p{font-size:9px;margin-top:3px}.status{gap:6px}.live{padding:0 10px;height:29px}.round.help{width:29px;height:29px}.bottom{bottom:max(11px,env(safe-area-inset-bottom));max-width:calc(100vw - 12px)}.dock{padding:4px;gap:1px;border-radius:14px;max-width:100%}.dock button{min-width:0;width:clamp(37px,11vw,57px);height:48px;padding:3px;gap:5px;border-radius:9px}.dock button svg{width:19px;height:19px}.dock button span{font-size:9px}.dock button:last-child{min-width:65px;width:auto;padding:3px 6px}.dock .divider{margin:0 2px;height:23px}.hint{font-size:9px;margin-top:7px}.panel{bottom:89px}.panel-species,.panel-info{right:12px;max-width:calc(100vw - 24px);max-height:calc(100% - 170px)}#context{left:13px;bottom:89px}.follow-card{width:218px;padding:12px 14px}.follow-card h2{font-size:22px}.sheet-grid{grid-template-columns:repeat(2,1fr)}}
 @media(max-height:530px){.app-header{top:10px}.bottom{bottom:6px}.dock button{height:42px}.hint{margin-top:3px}.panel,.panel-species,#context{bottom:70px}.panel-species{max-height:calc(100% - 95px)}.panel-info{top:47px;max-height:calc(100% - 58px);overflow:auto}.commands>div{padding:4px}}
-@media(prefers-reduced-motion:reduce){*,*:before{animation:none!important;transition:none!important}}
+.reduce-motion *, .reduce-motion *:before{animation:none!important;transition:none!important}
 .algae-control{margin-top:13px;padding-top:13px;border-top:1px solid var(--edge);gap:6px}
 .graphics-status{margin:8px 0 0;color:var(--muted);font-size:11px;line-height:1.45}
 .graphics-status output{font-variant-numeric:tabular-nums;font-weight:650;color:var(--ink)}
+.panel[hidden],.sleep-chip[hidden]{display:none}
+.panel-time{width:348px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 126px);overflow:auto}
+.time-controls{display:grid;gap:7px}
+.time-header,.time-marks,.range-row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.time-header output{font-variant-numeric:tabular-nums;font-size:26px;letter-spacing:-.055em;font-family:var(--serif)}
+.time-header button,.segments button{border:0;background:#e4e7db;border-radius:7px;font-size:11px;padding:7px 8px;font-weight:600}
+.time-header button:hover,.segments button:hover{background:#d7ddcb}
+.time-header button[aria-pressed=true],.segments button[aria-pressed=true]{background:#45563d;color:#f5f6e9}
+.time-header [data-live]{display:flex;align-items:center;gap:5px}
+.time-header [data-live] i{width:5px;height:5px;border:1px solid currentColor;border-radius:50%}
+.time-header [data-live][aria-pressed=true] i{background:#c2d4a3}
+.time-marks{font-size:9px;color:#636d59;margin-top:-3px;margin-bottom:4px;font-variant-numeric:tabular-nums}
+.time-marks span{display:flex;align-items:center;gap:4px}
+.panel-time input,.setting input{accent-color:#546a41}
+.panel-time input[type=range]{margin:2px 0}
+.segments{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px}
+.panel-time fieldset{min-width:0;border:0;border-top:1px solid var(--edge);margin:11px 0 0;padding:7px 0 0}
+.panel-time legend{padding:0 8px 0 0;font-size:11px;font-weight:650;color:#4b5944}
+.panel-time fieldset small{display:block;margin-top:6px;font-size:10px;color:#617254}
+.panel-time fieldset small[hidden]{display:none}
+.range-row{margin-top:8px;font-size:10px;color:#59654f}
+.range-row input{flex:1}
+.setting{display:flex;align-items:center;font-size:12px;font-weight:600;gap:7px;margin:2px 0 13px}
+.sleep-chip{position:absolute;right:clamp(18px,2.6vw,50px);top:calc(clamp(17px,3.2vh,38px) + 55px);max-width:calc(100% - 32px);border:1px solid #fff9;border-radius:24px;background:#e5e9db;color:var(--ink);padding:10px 14px;font-size:12px;box-shadow:0 6px 22px #090d1045;animation:appear .35s ease-out}
+@media(max-width:700px){.dock button{width:clamp(31px,10vw,54px)}.dock button:last-child{min-width:46px}.dock button:last-child span{font-size:8px}}

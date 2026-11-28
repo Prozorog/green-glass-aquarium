@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {causticGLSL} from './water-light';
 import {waveTexture,waterSwitch,clock,night,evening} from './waves';
-import {clamp} from './shared';
+import {roomUniforms} from './room-materials';
 import {motionGLSL,motionUniforms} from './motion-shadows';
 import {algae,patinaNoise} from './algae';
 export {clock,night,evening};
@@ -37,22 +37,20 @@ export function lighting(scene:T.Scene,lite:boolean) {
   Object.assign(led.shadow.camera,{left:-57,right:57,top:38,bottom:-38,near:3,far:125});
   led.shadow.bias=-.00023;led.shadow.normalBias=.035;led.shadow.radius=2.5;
   const fill=new T.DirectionalLight(0xffe7cc,.52);fill.position.set(-35,34,55);scene.add(fill);
-  const amber=new T.Color(0xffb06e),blue=new T.Color(0x93b5f6),skyBlue=new T.Color(0xa3beed);
-  function illuminate(n:number,e:number){
+  const amber=new T.Color(0xffb06e),blue=new T.Color(0x759ff0),skyBlue=new T.Color(0xa3beed);
+  function illuminate(power:number,moon:number,dark:number,e:number){
+    const n=(1-power)*(.55+.45*dark);
     night.value=n;evening.value=e;
-    led.color.set(0xf5f9ff).lerp(amber,e*.85).lerp(blue,n);
-    led.intensity=(3.42-.80*e)*(1-.76*n);sky.intensity=(.89-.18*e)*(1-.76*n);
-    sky.color.set(0xecf0f4).lerp(skyBlue,n);
-    fill.intensity=(.69+.04*e)*(1-.83*n);
+    led.color.set(0xf5f9ff).lerp(blue,(1-power)*moon);
+    led.intensity=3.42*power+.82*moon;
+    sky.intensity=(.89-.18*e)*(1-.62*dark)*(1-.23*roomUniforms.roomCloud.value)+.29*power*dark;
+    sky.color.set(0xecf0f4).lerp(skyBlue,dark*.79+roomUniforms.roomRain.value*(1-dark)*.38);
+    fill.color.set(0xffe7cc).lerp(amber,e*.55);
+    fill.intensity=(.69+.04*e)*(1-.75*dark);
   }
   return {led,illuminate};
 }
 export function bitmapTexture(image:ImageBitmap,repeat=true){
   const t=new T.Texture(image);t.colorSpace=T.SRGBColorSpace;t.needsUpdate=true;
   t.wrapS=t.wrapT=repeat?T.RepeatWrapping:T.ClampToEdgeWrapping;t.anisotropy=4;return t;
-}
-export function modeWeights(mode:string,t:number,out:[number,number]){
-  if(mode==='Auto'){const angle=t/600*Math.PI*2;out[0]=clamp(-Math.cos(angle)*1.25,0,1);out[1]=Math.max(0,Math.sin(angle))**2;}
-  else{out[0]=mode==='Night'?1:0;out[1]=mode==='Evening'?1:0;}
-  return out;
 }

@@ -115,10 +115,10 @@ export function roomMaterial(mat:T.MeshStandardMaterial,kind:'furniture'|'floor'
     s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
       ${finish}
       vec3 roomNormal=inverseTransformDirection(normal,viewMatrix);
-      ${kind==='cabinet'?'
+      ${kind==='cabinet'?`
         outgoingLight+=diffuseColor.rgb*windowSun(roomPosition+roomNormal*.45)*vec3(1.37,.66,.27)*(.25+.75*max(0.,-dot(sunRay,roomNormal)));
         outgoingLight+=diffuseColor.rgb*lampFalloff(roomPosition)*vec3(.73,.40,.19);
-      ':`outgoingLight=roomSurface(roomPosition,roomNormal,diffuseColor.rgb,${kind==='curtain'?'1.':'0.'})+totalEmissiveRadiance;`}
+      `:`outgoingLight=roomSurface(roomPosition,roomNormal,diffuseColor.rgb,${kind==='curtain'?'1.':'0.'})+totalEmissiveRadiance;`}
       #include <opaque_fragment>`);
   };
 }

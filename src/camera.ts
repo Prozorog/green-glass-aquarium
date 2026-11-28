@@ -2,8 +2,8 @@ import * as T from 'three';
 import {AquariumLife,Creature} from './life';
 import {species} from './animals/catalog';
 import {clamp,floorY,mix,vec} from './shared';
-import {roomBounds,roomFurniture} from './room-layout';
-export type View='Tank'|'Follow'|'Swim in';
+import {roomBounds,roomFurniture,sofaEye,windowFrame} from './room-layout';
+export type View='Tank'|'Room'|'Follow'|'Swim in';
 const tour=new T.CatmullRomCurve3([vec(-4,22,15),vec(-15,18,12),vec(-12,10.9,15),vec(0,10.6,15),vec(12,14.5,14),vec(17,22,8),vec(7,27,3),vec(-5,24,4)],true,'centripetal');
 const sweepInside=[
   [vec(-33,19,11),vec(-39,23,-5)], [vec(-17,16.2,11),vec(-26,15,1)],
@@ -34,23 +34,30 @@ export class Cameras{
   private panTo=vec();private panAt=vec();private orbitDistance=265;
   private look=vec(0,22,0);private entering=0;private enteredFrom=vec();private entryAim=vec();private still:string|null=null;
   private entryYaw=0;private entryPitch=0;private entryDistance=0;private entrySide=false;
+  private roomYaw=0;private roomPitch=0;private shownRoomYaw=0;private shownRoomPitch=0;
+  reducedMotion=false;
   constructor(readonly camera:T.PerspectiveCamera,readonly life:AquariumLife,readonly capture:boolean){
     this.tank(true);
   }
-  get inside(){return this.mode!=='Tank'&&!this.entering&&this.still!=='carpet-close';}
+  get inside(){return (this.mode==='Swim in'||this.mode==='Follow')&&!this.entering&&this.still!=='carpet-close';}
   tank(snap=false){
     this.mode='Tank';this.follow=null;this.glide=false;this.entering=0;this.still=null;this.idle=0;
     if(snap)this.update(0,true);
   }
+  room(snap=false){
+    this.mode='Room';this.follow=null;this.glide=false;this.entering=0;this.still=null;this.idle=0;
+    this.roomYaw=this.shownRoomYaw=0;this.roomPitch=this.shownRoomPitch=0;
+    if(snap)this.update(0,true);
+  }
   followFish(a:Creature,snap=false){
-    const fromTank=this.mode==='Tank';
+    const fromTank=this.mode==='Tank'||this.mode==='Room';
     this.still=null;this.mode='Follow';this.follow=a;this.glide=false;this.idle=0;
     if(fromTank&&!snap)this.beginEntry();else this.entering=0;
     if(snap)this.update(0,true);
   }
   next(n:number){if(this.follow){const a=this.follow,g=this.life.groups[a.kind];this.followFish(g[(a.index+n+g.length)%g.length]);}}
   swim(snap=false){
-    const fromTank=this.mode==='Tank';this.mode='Swim in';this.follow=null;this.still=null;this.glide=false;this.lookYaw=0;this.lookPitch=-.095;this.idle=0;
+    const fromTank=this.mode==='Tank'||this.mode==='Room';this.mode='Swim in';this.follow=null;this.still=null;this.glide=false;this.lookYaw=0;this.lookPitch=-.095;this.idle=0;
     if(fromTank&&!snap)this.beginEntry();else if(snap){this.entering=0;this.camera.position.set(0,21.5,17.0);this.update(0,true);}
   }
   private beginEntry(){
@@ -66,6 +73,7 @@ export class Cameras{
   drag(dx:number,dy:number){
     this.idle=0;this.still=null;
     if(this.mode==='Tank'){this.yaw-=dx*.005;this.pitch=clamp(this.pitch+dy*.0032,minPitch,maxPitch);}
+    if(this.mode==='Room'){this.roomYaw=clamp(this.roomYaw-dx*.0024,-.44,.48);this.roomPitch=clamp(this.roomPitch-dy*.0024,-.25,.31);}
     if(this.mode==='Swim in'){this.glide=false;this.lookYaw-=dx*.004;this.lookPitch=clamp(this.lookPitch-dy*.004,-1.20,1.12);}
   }
   pan(dx:number,dy:number,height:number){
@@ -127,9 +135,27 @@ export class Cameras{
     if(this.still==='algae-close-glass'){
       c.fov=44;c.updateProjectionMatrix();c.position.set(58.6,14.0,-41.7);this.look.set(43.2,12.0,-20.3);c.lookAt(this.look);return;
     }
+    if(this.mode==='Room'){
+      let fov=49;
+      const window=this.still==='window-rain-close'||this.still==='window-night-close';
+      if(window){
+        c.position.set(-179,86,166);
+        this.look.set(windowFrame.x,76,134);fov=47;
+      }else if(this.still==='tank-glow-night'){
+        c.position.set(81,71,337);this.look.set(-34,54,6);fov=50;
+      }else{
+        this.shownRoomYaw=mix(this.shownRoomYaw,this.roomYaw,snap?1:1-Math.exp(-dt*6));
+        this.shownRoomPitch=mix(this.shownRoomPitch,this.roomPitch,snap?1:1-Math.exp(-dt*6));
+        c.position.copy(sofaEye);
+        direction(this.shownRoomYaw+.291,-this.shownRoomPitch+.065,front);
+        this.look.copy(c.position).addScaledVector(front,-365);
+      }
+      if(c.fov!==fov){c.fov=fov;c.updateProjectionMatrix();}
+      c.lookAt(this.look);this.focusDistance=c.position.distanceTo(this.look);return;
+    }
     if(this.mode==='Tank'){
       const f=snap?1:1-Math.exp(-dt*8);
-      if(this.idle>20&&!this.capture)this.yaw+=dt*.095*Math.min(1,(this.idle-20)*.3);
+      if(this.idle>20&&!this.capture&&!this.reducedMotion)this.yaw+=dt*.095*Math.min(1,(this.idle-20)*.3);
       this.orbitYaw=mix(this.orbitYaw,this.yaw,f);this.orbitPitch=mix(this.orbitPitch,this.pitch,f);this.orbitZoom=mix(this.orbitZoom,this.zoom,f);
       this.panAt.lerp(this.panTo,f);
       const halfH=Math.max(45/((this.capture?.93:.822)*c.aspect),this.capture?24.8:29.0);
@@ -150,6 +176,8 @@ export class Cameras{
     if(this.still==='rays-motes')cfov=65;
     if(this.still?.startsWith('sweep-inside-'))cfov=58;
     if(this.still==='algae-close-wood')cfov=52;
+    if(this.still==='pearling-close')cfov=58;
+    if(this.still==='fish-sleep')cfov=52;
     if(Math.abs(c.fov-cfov)>.02){c.fov=snap?cfov:T.MathUtils.damp(c.fov,cfov,8,dt);c.updateProjectionMatrix();}
     if(this.still==='carpet-close'){
       const bottom=this.life.groups[4].filter(a=>a.p.y<floorY(a.p.x,a.p.z)+3);
@@ -168,6 +196,10 @@ export class Cameras{
       if(this.still==='school-inside'){this.life.school(0,this.life.time,target);to.copy(target).add(vec(-10.4,.8,10.4));}
       else if(this.still==='surface-under'){to.set(-6.2,31.4,12.6);target.set(.2,41.4,-1.4);}
       else if(this.still==='rays-motes'){to.set(1.8,16.0,13.3);target.set(-21.,17.6,-.3);}
+      else if(this.still==='pearling-close'){to.set(-1.5,14.8,17);target.set(-13.1,14.1,1.8);}
+      else if(this.still==='fish-sleep'){
+        const a=this.life.groups[0][3];target.copy(a.p);to.copy(a.p).add(vec(4.3,1.6,7.9));
+      }
       else if(this.still==='algae-close-wood'){
         const x=29.7,z=-8.9,y=this.life.scape.surface(x,z,41)?.point.y??33;
         to.set(x-4.8,y+4.1,z+8.2);target.set(x+.45,y+.95,z);
@@ -195,7 +227,11 @@ export class Cameras{
   }
   photo(name:string){
     this.still=null;this.entering=0;
-    if(['front-wide','three-quarter','side-glass','feed-frenzy','night','algae-front'].includes(name)){
+    if(name==='room-day'||name==='room-orbit'){
+      this.orbit(name==='room-day'?-24:45,25,1.95);
+    }else if(name.startsWith('room-')||name.startsWith('window-')||name==='tank-glow-night'){
+      this.room();this.still=name;this.update(0,true);
+    }else if(['front-wide','front-golden','three-quarter','side-glass','feed-frenzy','night','algae-front'].includes(name)){
       this.yaw=name==='side-glass'?-.873:name==='three-quarter'?-.483:0;this.pitch=name==='side-glass'?.14:name==='three-quarter'?.105:.013;this.zoom=name==='three-quarter'?1.015:1;
       this.panTo.set(0,0,0);this.tank(true);
     }else if(name==='orbit-back'||name==='orbit-side'||name==='orbit-top'){

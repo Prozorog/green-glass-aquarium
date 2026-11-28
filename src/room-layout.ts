@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {rng,vec} from './shared';
+import {random,vec} from './shared';
 import {grainMaterial} from './room-materials';
 
 export const ground=-70.5;
@@ -61,7 +61,7 @@ export function consolidateRoom(group:T.Group){
   }
 }
 
-const rand=rng(7120);
+const rand=random(7120);
 const standard=(color:T.ColorRepresentation,roughness=.8)=>new T.MeshStandardMaterial({color,roughness});
 const cloth=(color:T.ColorRepresentation)=>new T.MeshPhysicalMaterial({color,roughness:.89,sheen:.65,sheenColor:new T.Color(color).lerp(new T.Color(0xcbbda4),.52),sheenRoughness:.76});
 
