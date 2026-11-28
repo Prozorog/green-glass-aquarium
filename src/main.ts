@@ -16,11 +16,10 @@ import {speciesIndex} from './animals/catalog';
 import {motionShadows} from './motion-shadows';
 import {ageingDetails,algae} from './algae';
 import {roomLight} from './room-light';
-import {ApartmentDay,readHour,TankMode} from './day';
+import {ApartmentDay,readHour,TankMode,timeLabel} from './day';
 import {pearling} from './pearling';
-import {WindowWeather,WeatherMode} from './weather';
+import {WindowWeather,WeatherMode,weatherModes} from './weather';
 import {CalmDirector} from './calm';
-import {timeLabel} from './day';
 import {gpuTimers} from './gpu-timers';
 
 const query=new URLSearchParams(location.search);
@@ -51,7 +50,11 @@ async function run(){
   const sound=new WaterSound(),fx=effects(scene,life,sound);
   const day=new ApartmentDay(capture),weather=new WindowWeather();
   if(capture)weather.set('clear');
-  let fixed=capture,elapsed=0,explicitTime=false;
+  const startHour=readHour(query.get('time')??''),startWeather=query.get('weather') as WeatherMode|null;
+  const startInRoom=query.get('view')?.toLowerCase()==='room';
+  if(startHour!==undefined)day.time(startHour,'Manual',true);
+  if(startWeather&&weatherModes.includes(startWeather))weather.set(startWeather);
+  let fixed=capture,elapsed=0,explicitTime=startHour!==undefined;
   const dayReflection=new T.Color(.145,.140,.125),nightReflection=new T.Color(.018,.030,.055);
   function illuminate(dt=0,snap=false,wallDelta=dt){
     const s=day.update(dt,snap,wallDelta);
@@ -60,7 +63,7 @@ async function run(){
     life.rhythm(s.awake,snap);resting.value=1-s.awake;pearlingPower.value=s.pearls;
     apartment.update(s,elapsed,dt,snap);
     lights.illuminate(s.tank,s.moon,s.dark,s.warm*.42);
-    house.illuminate(s.tank,s.moon,s.dark,s.lamp,day.liveHour);
+    house.illuminate(s.tank,s.moon,s.dark,day.liveHour);
     scene.environmentIntensity=.40*(1-.60*s.dark)*(.70+.30*s.tank);
     (scene.background as T.Color).copy(dayReflection).lerp(nightReflection,s.dark);
     sound.update(s.rain,s.dark,s.hour);
@@ -128,8 +131,8 @@ async function run(){
   await apartment.prepare();illuminate(0,true);if(capture)rig.photo('front-wide');
   await pipeline.prepare(camera);await calm.prepare();
   rig.room(true);draw();
-  if(capture)rig.photo('front-wide');else rig.tank(true);
-  draw();ui.frame();
+  if(startInRoom)rig.room(true);else if(capture)rig.photo('front-wide');else rig.tank(true);
+  draw();ui.sync();
   api.firstFrameMs=Math.round(performance.now());Object.assign(window,{__aq:api});
   loading.classList.add('ready');setTimeout(()=>loading.remove(),600);
   if(!capture&&day.state.tank<.07)setTimeout(ui.offerLights,550);

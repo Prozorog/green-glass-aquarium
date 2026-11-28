@@ -6,7 +6,8 @@ interface TimerExtension {TIME_ELAPSED_EXT:number;GPU_DISJOINT_EXT:number}
 interface Pending {pass:Pass;query:WebGLQuery}
 
 export function gpuTimers(renderer:WebGLRenderer){
-  const gl=renderer.getContext(),ext=gl.getExtension('EXT_disjoint_timer_query_webgl2') as TimerExtension|null;
+  const gl=renderer.getContext() as WebGL2RenderingContext;
+  const ext=gl.getExtension('EXT_disjoint_timer_query_webgl2') as TimerExtension|null;
   const pending:Pending[]=[],free:WebGLQuery[]=[];
   const times:Partial<Record<Pass,number[]>>={};
   let running=false,record=false,active:WebGLQuery|null=null,frame=0,invalid=0;

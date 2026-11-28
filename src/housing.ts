@@ -4,7 +4,8 @@ import {waterSwitch,waveSample,waveTexture} from './waves';
 import {night,evening} from './lighting';
 import {algae,glassPatina,patinaNoise} from './algae';
 import {grainMaterial,roomLightGLSL,roomMaterial,roomUniforms} from './room-materials';
-import {consolidateRoom,furnish,rounded,windowFrame} from './room-layout';
+import {consolidateRoom,furnish,rounded} from './room-layout';
+import {bay,cabinetBackZ,glslNumber,ground,room as apartment} from './apartment-plan';
 
 function box(parent:T.Object3D,size:number[],position:number[],material:T.Material){
   const m=new T.Mesh(new T.BoxGeometry(size[0],size[1],size[2]),material);
@@ -20,39 +21,51 @@ export function housing(scene:T.Scene){
     fragmentShader:[
       waveSample,roomLightGLSL,'varying vec3 w,n;uniform float night;uniform float evening;uniform float waterEnabled;void main(){',
       'vec2 daylight=(vec2(w.x+w.z*.34,w.y)-vec2(-57.,132.))/vec2(260.,152.);float spot=exp(-dot(daylight,daylight));',
-      'float shaded=exp(-pow(abs(w.x+1.)/97.,4.)-pow(abs(w.y-14.)/66.,4.))*(1.-smoothstep(-182.,-35.,w.z));',
+      `float shaded=exp(-pow(abs(w.x+1.)/97.,4.)-pow(abs(w.y-14.)/66.,4.))*(1.-smoothstep(${glslNumber(apartment.back)},-35.,w.z));`,
       'float glow=exp(-dot((w-vec3(-7.,106.,-14.))/vec3(94.,108.,173.),(w-vec3(-7.,106.,-14.))/vec3(94.,108.,173.)));',
       'vec3 col=vec3(.190,.183,.166)+spot*.053-shaded*.086+glow*vec3(.041,.049,.050);',
-      'vec3 stroke=sin(w*vec3(.16,.059,.23)+sin(w.zxy*.29)*1.5);col*=1.+.011*stroke.x*stroke.y+.006*stroke.z*stroke.y;',
-      'float corners=exp(-(330.-abs(w.x))*.064)+exp(-(w.y+70.5)*.081)+exp(-(230.-w.y)*.068);col*=1.-.105*min(1.,corners);',
+      'vec3 normal=normalize(n);vec2 plane=abs(normal.x)>.5?w.zy:abs(normal.y)>.5?w.xz:w.xy;',
+      'float longgrain=finishNoise(plane*vec2(.048,.069))-.50;float finegrain=finishNoise(plane*.314)-.50;',
+      'col*=1.+longgrain*.070+finegrain*.034*(1.-smoothstep(.23,.58,length(fwidth(plane))));',
+      `float corners=exp(-min(abs(w.x-(${glslNumber(apartment.left)})),abs(w.x-${glslNumber(apartment.right)}))*.064)+exp(-(w.y+70.5)*.081)+exp(-(${glslNumber(apartment.ceiling)}-w.y)*.068);col*=1.-.135*min(1.,corners);`,
       'vec2 ceilingPatch=vec2(w.x*.37,(w.z+5.)*.21);float spill=exp(-dot(ceilingPatch/vec2(35.,19.),ceilingPatch/vec2(35.,19.)));',
-      'vec3 normal=normalize(n);float pale=1.-smoothstep(9.8,12.7,roomHour);',
-      'float d=1./(1.+dot(w-vec3(-330.,92.,113.),w-vec3(-330.,92.,113.))*.000011);',
-      'col*=mix(.85,1.17,smoothstep(.09,.60,d))*(1.-.20*roomCloud)*mix(vec3(1.),vec3(.78,.89,1.05),pale*.65);',
-      'col=mix(col,col*vec3(1.10,.85,.72),roomWarm);col=mix(col,col*vec3(.045,.057,.112)+vec3(.006,.008,.018),roomDark);',
-      'col+=lampFalloff(w)*vec3(.215,.111,.039)+aquariumSpill(w)*vec3(.083,.112,.081)*roomDark;',
+      'float pale=1.-smoothstep(9.8,12.7,roomHour);',
+      'float d=1./(1.+dot(w-vec3(-161.,81.,-105.),w-vec3(-161.,81.,-105.))*.000033);',
+      'col*=mix(.89,1.13,smoothstep(.09,.69,d))*(1.-.19*roomCloud)*mix(vec3(1.),vec3(.78,.89,1.05),pale*.65);',
+      'col=mix(col,col*vec3(1.10,.85,.72),roomWarm);',
+      'vec3 nightPlaster=col*vec3(.094,.094,.124)+vec3(.010,.011,.020)+roomTwilight*vec3(.025,.020,.013);',
+      'nightPlaster*=1.+longgrain*.11+finegrain*.041;',
+      'col=mix(col,nightPlaster,roomDark);',
+      'col+=lampFalloff(w)*vec3(.258,.135,.057);if(roomDark>.01)col+=aquariumSpill(w)*vec3(.092,.115,.086)*roomDark;',
       'col+=windowSun(w+normal*.6)*vec3(.44,.204,.083)*(.26+.74*max(0.,-dot(sunRay,normal)));',
       'float ripplePower=tankPower+.24*moonPower;',
-      'if(waterEnabled>.5&&spill>.025&&w.y>121.){vec4 ripple=wavesAt(ceilingPatch);float light=wavesAt(ceilingPatch-ripple.yz*3.6).a;col+=vec3(.046,.055,.048)*spill*light*smoothstep(121.,228.,w.y)*ripplePower*(1.+.60*roomDark);}',
-      'if(waterEnabled>.5&&w.z<-180.&&abs(w.x)<112.&&w.y<80.){vec2 wallPatch=vec2(w.x*.43,17.-w.y*.43);vec4 ripple=wavesAt(wallPatch);float light=wavesAt(wallPatch-ripple.yz*2.9).a;float mist=exp(-pow(w.x/67.,2.)-pow((w.y-7.)/36.,2.));col+=vec3(.016,.021,.014)*light*mist*ripplePower;}',
+      'if(waterEnabled>.5&&spill>.025&&w.y>121.){vec4 ripple=wavesAt(ceilingPatch);float light=wavesAt(ceilingPatch-ripple.yz*3.6).a;col+=vec3(.046,.055,.048)*spill*light*smoothstep(121.,215.,w.y)*ripplePower*(1.+.60*roomDark);}',
+      `if(waterEnabled>.5&&w.z<${glslNumber(apartment.back+1)}&&abs(w.x)<112.&&w.y<80.){vec2 wallPatch=vec2(w.x*.43,17.-w.y*.43);vec4 ripple=wavesAt(wallPatch);float light=wavesAt(wallPatch-ripple.yz*2.9).a;float mist=exp(-pow(w.x/67.,2.)-pow((w.y-7.)/36.,2.));col+=vec3(.012,.017,.012)*light*mist*ripplePower;}`,
       'gl_FragColor=vec4(col,1.);',
       '#include <tonemapping_fragment>','#include <colorspace_fragment>','}'].join('\n')});
-  box(group,[661,301,.5],[0,79.5,-182.75],wallMat);
-  box(group,[661,301,.5],[0,79.5,570.25],wallMat);
-  box(group,[.5,301,752],[330.25,79.5,193.4],wallMat);
-  const {bottom,top,near,far}=windowFrame;
-  for(const [a,b] of [[-182.5,far],[near,570]])
-    box(group,[.5,301,b-a],[-330.25,79.5,(a+b)*.5],wallMat);
-  for(const [a,b] of [[-70.5,bottom],[top,230]])
-    box(group,[.5,b-a,near-far],[-330.25,(a+b)*.5,(near+far)*.5],wallMat);
-  box(group,[661,.6,752],[0,230,193.4],wallMat);
-  const floorMat=grainMaterial(0xac936e,true,true);roomMaterial(floorMat,'floor');
-  const floor=box(group,[661,1,752],[0,-71,193.4],floorMat);
+  const {left,right,back,front,ceiling}=apartment;
+  const width=right-left,depth=front-back,height=ceiling-ground;
+  const xc=(left+right)*.5,yc=(ground+ceiling)*.5,zc=(back+front)*.5;
+  function rear(x0:number,x1:number,y0:number,y1:number){
+    box(group,[x1-x0,y1-y0,3],[(x0+x1)*.5,(y0+y1)*.5,back-1.5],wallMat);
+  }
+  function west(z0:number,z1:number,y0:number,y1:number){
+    box(group,[3,y1-y0,z1-z0],[left-1.5,(y0+y1)*.5,(z0+z1)*.5],wallMat);
+  }
+  rear(bay.right,right,ground,ceiling);
+  west(bay.returnEnd,front,ground,ceiling);
+  for(const [y0,y1] of [[ground,bay.sill],[bay.head,ceiling]]){
+    rear(left,bay.right,y0,y1);west(back,bay.returnEnd,y0,y1);
+  }
+  box(group,[width+2,height,2],[xc,yc,front+1],wallMat);
+  box(group,[2,height,depth+2],[right+1,yc,zc],wallMat);
+  box(group,[width+3,.6,depth+3],[xc,ceiling+.30,zc],wallMat);
+  const floorMat=new T.MeshStandardMaterial({color:0x9c7353,roughness:.49});roomMaterial(floorMat,'floor');
+  box(group,[width+2,1,depth+2],[xc,ground-.5,zc],floorMat);
   const room=furnish(group);
   const furniture=new Set<T.MeshStandardMaterial>();
   room.staticRoom.traverse(o=>{if(o instanceof T.Mesh&&o.material instanceof T.MeshStandardMaterial)furniture.add(o.material);});
-  for(const mat of furniture)roomMaterial(mat,mat===room.curtain?'curtain':'furniture');
-  room.curtain.transparent=true;room.curtain.opacity=.87;room.curtain.depthWrite=false;room.curtain.forceSinglePass=true;
+  for(const mat of furniture)roomMaterial(mat,mat===room.curtain?'curtain':mat===room.shade?'lantern':mat===room.tableStone?'stone':mat===room.rug?'rug':'furniture');
   consolidateRoom(room.staticRoom);consolidateRoom(room.tankTools);
   const contactMat=new T.ShaderMaterial({uniforms:{night},transparent:true,depthWrite:false,
     vertexShader:'varying vec2 p;void main(){p=(uv-.5)*2.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
@@ -114,17 +127,16 @@ export function housing(scene:T.Scene){
   const bell=new T.Mesh(new T.LatheGeometry([new T.Vector2(.39,0),new T.Vector2(.44,.7),new T.Vector2(.68,1.55),new T.Vector2(1.05,2.2),new T.Vector2(1.18,2.35)],24),tubing);
   bell.position.set(39,37.5,-18.5);bell.rotation.z=Math.PI*.57;group.add(bell);
   for(let i=0;i<6;i++){const ring=new T.Mesh(new T.TorusGeometry(.44,.05,5,12,TAU),polished);ring.rotation.x=Math.PI/2;ring.position.set(35,25+i*.38,-18.5);group.add(ring);}
-  pipe(group,[[42.9,51.17,-2.55],[44.3,50.5,-4.1],[44.7,46,-8.7],[44.8,37,-22.8],[44.3,5,-25.1],[44.3,-48,-24.8],[48,-69.9,-31],[52,-70.1,-61],[61,-70.1,-124],[66,-67.2,-178],[66,-54,-182.2]],.14,black);
-  pipe(group,[[34,-53.3,-44.8],[35,-55,-48.2],[39,-69.9,-50],[46,-70.1,-58],[57,-70.1,-98],[64,-70.1,-159],[64,-64.3,-180],[64,-54,-182.2]],.23,black);
-  box(group,[7.2,5.4,.32],[65,-54,-182.15],silver);
-  for(const x of [64,66])box(group,[1.6,1.7,.52],[x,-54,-181.9],black);
-  const white=new T.Color(2.6,2.72,2.62),moon=new T.Color(.045,.115,.40),bulbColor=new T.Color(1.43,.82,.35);
+  pipe(group,[[42.9,51.17,-2.55],[44.3,50.5,-4.1],[44.7,46,-8.7],[44.8,37,-22.8],[44.3,5,-25.1],[44.3,-48,-24.8],[48,-69.9,-31],[46,-70.1,-61],[43,-69.7,-91],[43,-66.8,cabinetBackZ+4],[43,-54,cabinetBackZ+.8]],.14,black);
+  pipe(group,[[34,-53.3,-44.8],[35,-55,-48.2],[39,-69.9,-50],[42,-70.1,-64],[40,-70.1,-92],[40,-64.3,cabinetBackZ+2.7],[40,-54,cabinetBackZ+.8]],.23,black);
+  box(group,[7.2,5.4,.32],[41.5,-54,cabinetBackZ],silver);
+  for(const x of [40,43])box(group,[1.6,1.7,.52],[x,-54,cabinetBackZ+.3],black);
+  const white=new T.Color(2.6,2.72,2.62),moon=new T.Color(.045,.115,.40);
   const cleanPipe=tubing.color.clone(),stainedPipe=new T.Color(0x799956),cleanHose=hose.color.clone(),stainedHose=new T.Color(0x515936);
-  return {group,room,illuminate:(power:number,moonlight:number,dark:number,lamp:number,hour:number)=>{
+  return {group,room,illuminate:(power:number,moonlight:number,dark:number,hour:number)=>{
     emitter.color.copy(white).multiplyScalar(power);
     emitter.color.r+=moon.r*moonlight;emitter.color.g+=moon.g*moonlight;emitter.color.b+=moon.b*moonlight;
     waterline.opacity=.53-.39*(1-power)*dark;meniscus.opacity=waterSwitch.value*waterline.opacity;
-    room.shade.emissiveIntensity=lamp*.65;room.bulb.color.copy(bulbColor).multiplyScalar(.045+lamp);
     room.updateClock(hour);
   },
     algae:(amount:number)=>{tubing.color.copy(cleanPipe).lerp(stainedPipe,amount*.59);hose.color.copy(cleanHose).lerp(stainedHose,amount*.59);}};

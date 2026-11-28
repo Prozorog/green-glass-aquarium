@@ -66,7 +66,7 @@ export class ApartmentDay {
   private lampPower=0;
   private returningToSchedule=false;
   private wasBoosted=false;
-  readonly state:DayState={hour:13,dark:0,warm:0,rain:0,clouds:0,sun:0,ray:vec(.8,-.19,-.56).normalize(),lamp:0,tank:1,moon:0,awake:1,pearls:0};
+  readonly state:DayState={hour:13,dark:0,warm:0,twilight:0,rain:0,clouds:0,sun:0,ray:vec(.8,-.19,.56).normalize(),lamp:0,tank:1,moon:0,awake:1,pearls:0};
 
   constructor(capture:boolean){
     this.readClock();
@@ -167,8 +167,10 @@ export class ApartmentDay {
     const dark=1-ramp(up,-.14,.092),warm=ramp(west,.21,.56)*(1-ramp(up,.12,.50))*ramp(up,-.16,-.025);
     const s=this.state;
     s.hour=hour;s.dark=dark;s.warm=warm;
+    s.twilight=ramp(west,.04,.31)*(1-ramp(up,-.04,.12))*ramp(up,-.46,-.126);
     const previewRake=this.solarManual*ramp(west,.34,.74);
-    s.ray.set(Math.max(.07,west),-Math.max(.06+previewRake*.143,up),-mix(south,Math.max(south,.46),previewRake)).normalize();
+    const southerly=mix(south,Math.max(south,.37),previewRake);
+    s.ray.set(.934*west+.357*southerly,-Math.max(.06+previewRake*.124,up),.357*west-.934*southerly).normalize();
     const beams=ramp(west,.33,.72)*ramp(up,-.016,.077)*(1-ramp(up,.62,.89));
     s.sun=beams;
     const boosted=this.boosted,on=this.tankMode==='On'||boosted;

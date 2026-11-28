@@ -1,18 +1,18 @@
 import * as T from 'three';
 import {Cameras,View} from './camera';
 import type {Creature} from './life';
-import {sofaEye} from './room-layout';
+import {roomEye,roomFov,roomLook} from './apartment-plan';
 import {vec} from './shared';
 import {fullTriangle,fullVertex} from './waves';
 import type {GpuTimers} from './gpu-timers';
 
 const shots=[
-  {seconds:31,view:'Room',a:sofaEye,b:vec(25,47,379),lookA:vec(-76,2,25),lookB:vec(-52,-2,18),fov:63},
+  {seconds:31,view:'Room',a:roomEye,b:vec(9,15,344),lookA:roomLook,lookB:vec(-36,6,0),fov:roomFov},
   {seconds:32,view:'Tank',a:vec(-13,25,328),b:vec(13,27,305),lookA:vec(0,23,0),lookB:vec(1,23,0),fov:10.7},
   {seconds:29,view:'Tank',a:vec(-167,53,255),b:vec(-134,43,282),lookA:vec(1,21,0),lookB:vec(0,23,0),fov:11.1},
   {seconds:38,view:'Swim in'},
   {seconds:31,view:'Follow'},
-  {seconds:34,view:'Room',a:vec(-285,56,124),b:vec(-267,62,153),lookA:vec(12,16,10),lookB:vec(36,22,-5),fov:44}
+  {seconds:34,view:'Room',a:vec(-189,47,-41),b:vec(-186,51,-15),lookA:vec(4,19,0),lookB:vec(21,20,-6),fov:47}
 ] as const;
 
 function dissolve(renderer:T.WebGLRenderer){
