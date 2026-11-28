@@ -3,7 +3,7 @@ import * as T from 'three';
 const size=640;
 const movingDepth:{value:T.DepthTexture|null}={value:null};
 const movingClip={value:new T.Matrix4()},movingEnabled={value:0};
-export const shadowClock={value:0};
+export const shadowClock={value:-1};
 export const motionUniforms={movingDepth,movingClip,movingEnabled};
 
 export const motionGLSL=`
@@ -42,7 +42,7 @@ export function motionShadows(renderer:T.WebGLRenderer,led:T.DirectionalLight,ca
       for(const {source,mesh} of copies){mesh.count=source.count;mesh.visible=source.visible;}
       shadowClock.value=time;
       renderer.setRenderTarget(target);renderer.render(scene,camera);
-      shadowClock.value=0;movingEnabled.value=1;
+      shadowClock.value=-1;movingEnabled.value=1;
     }
   };
 }

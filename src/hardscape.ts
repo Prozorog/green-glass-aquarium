@@ -50,6 +50,9 @@ function growWood() {
     const tip=curve.getPointAt(1),normal=curve.getTangentAt(1);
     const ci=data.vertex(tip,normal,.5,.5,new T.Color(.9,.72,.56));
     for(let k=0;k<sides;k++)data.ix.push(ci,start+slices*(sides+1)+k,start+slices*(sides+1)+k+1);
+    const baseCenter=curve.getPointAt(0),baseNormal=curve.getTangentAt(0).negate();
+    const cap=data.vertex(baseCenter,baseNormal,.5,seed,.55);
+    for(let k=0;k<sides;k++)data.ix.push(cap,start+k+1,start+k);
 
   }
   limbs.forEach(([p,r,e])=>limb(p,r,e,0));return {wood:data.pack(),caps,anchors};
@@ -129,5 +132,6 @@ export function hardscape():Hardscape{
     }
   }
   skirt(-44.4,21.9,44.4,21.9,vec(0,0,1));skirt(-44.4,-21.9,-44.4,21.9,vec(-1,0,0));skirt(44.4,21.9,44.4,-21.9,vec(1,0,0));
+  skirt(44.4,-21.9,-44.4,-21.9,vec(0,0,-1));
   return {...wood,...rocks,soil:data.pack()};
 }
