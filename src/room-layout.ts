@@ -9,7 +9,7 @@ export const roomBounds=new T.Box3(vec(-330,ground,-182.5),vec(330,229.7,570));
 export const windowFrame={x:-329.9,bottom:-10.5,top:159.5,near:233,far:-7};
 export const lampPosition=vec(212,64,24);
 export const pendantPosition=vec(-33,169,343);
-export const sofaEye=vec(63,43,366);
+export const sofaEye=vec(41,43,392);
 
 // Low furniture is excluded from the tank orbit's swept eye ray.
 export const roomFurniture=[

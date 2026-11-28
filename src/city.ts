@@ -155,7 +155,7 @@ export function cityWindow(parent:T.Object3D){
       void main(){
         vec2 q=windowPoint();aperture(q);
         vec4 lens=roomRain>.01?windowWater(q):vec4(0.);
-        float distanceRatio=(cameraPosition.x-worldPoint.x)/max(8.,cameraPosition.x-${wall.toFixed(2)});
+        float distanceRatio=(cameraPosition.x-worldPoint.x)/max(8.,cameraPosition.x-(${wall.toFixed(2)}));
         vec2 uv=cityUv+lens.xy*distanceRatio*3.35/layerSize;
         vec4 base=texture2D(facades,uv,lens.w*3.1);
         if(base.a<.50)discard;
@@ -187,8 +187,8 @@ export function cityWindow(parent:T.Object3D){
   plane(4300,18,-1040,-36,material(roomLightDeclarations+windowRay+`
     void main(){
       aperture(windowPoint());
-      float train=fract(roomHour*.29+.14);
-      float x=(cityUv.x-mix(-.19,1.20,smoothstep(.12,.32,train)))*74.;
+      float train=fract(roomHour*2.7+.14);
+      float x=(cityUv.x-mix(-.19,1.20,smoothstep(.12,.17,train)))*74.;
       if(x<0.||x>5.||cityUv.y<.17||cityUv.y>.88)discard;
       float edge=fract(x),cut=smoothstep(.02,.045,edge)*(1.-smoothstep(.95,.98,edge));
       if(cut<.1)discard;
