@@ -184,7 +184,8 @@ export class AquariumLife {
   }
   render(camera:T.Camera,follow:Creature|null){
     const amounts=this.batches.map(()=>[0,0]),shadow=this.shadowDummy;
-    this.animals.forEach((a,i)=>{
+    const ordered=this.groups.flatMap((group,k)=>k===2||k===5?group.slice().sort((a,b)=>b.p.distanceToSquared(camera.position)-a.p.distanceToSquared(camera.position)):group);
+    ordered.forEach((a,i)=>{
       const s=species[a.kind],dist=a.p.distanceTo(camera.position),hi=dist<31||a===follow;
       const b=hi?this.batches[a.kind].high:this.batches[a.kind].low,idx=amounts[a.kind][hi?0:1]++;
       const yaw=Math.atan2(-a.dir.z,a.dir.x),pitch=Math.asin(clamp(a.dir.y,-.92,.92))+.045*a.bite;
