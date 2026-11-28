@@ -6,7 +6,7 @@ import {waterSwitch,waveSample,waveTexture} from './waves';
 import {night} from './lighting';
 import {algae,glassPatina} from './algae';
 import {materialRelief,roomLightGLSL,roomUniforms} from './room-materials';
-import {canister,floor,glslNumber as number,ground,mat,pendant,table,wall,wallZ} from './corner';
+import {canister,floor,glslNumber as number,ground,mat,pendant,table,tankBox,wall,wallZ} from './corner';
 
 const rounded=(w:number,h:number,d:number,r:number,segments=2)=>new RoundedBoxGeometry(w,h,d,segments,r);
 function box(parent:T.Object3D,size:number[],position:number[],material:T.Material){
@@ -167,8 +167,9 @@ export function housing(scene:T.Scene){
   group.add(new T.Mesh(new T.TubeGeometry(cord,24,.11,6,false),black));
 
   // Glass edges, waterline and coating stay as in phase 2.
-  const polished=new T.MeshPhysicalMaterial({color:0xbfcfc2,roughness:.12,metalness:.32,transparent:true,opacity:.47,depthWrite:false});
-  const waterline=new T.MeshBasicMaterial({color:0xd5d7c8,transparent:true,opacity:.53,depthWrite:false});
+  // The rims and seams write depth so the water pass knows they are in front of the surface.
+  const polished=new T.MeshPhysicalMaterial({color:0xbfcfc2,roughness:.12,metalness:.32,transparent:true,opacity:.47});
+  const waterline=new T.MeshBasicMaterial({color:0xd5d7c8,transparent:true,opacity:.53});
   for(const y of [.15,45]){
     for(const z of [-22.5,22.5])box(group,[90,.095,.28],[0,y,z],polished);
     for(const x of [-45,45])box(group,[.25,.095,45],[x,y,0],polished);
@@ -177,9 +178,14 @@ export function housing(scene:T.Scene){
     box(group,[.13,45,.20],[x,22.5,z],polished);
     box(group,[.075,44.8,.09],[x-Math.sign(x)*.7,22.5,z],waterline);
   }
-  const meniscus=waterline.clone();
-  for(const z of [-21.9,21.9])box(group,[89,.065,.08],[0,43,z],meniscus);
-  for(const x of [-44.44,44.44])box(group,[.085,.07,44],[x,43,0],meniscus);
+  // The meniscus reads as a bright line from the side and all but disappears from above.
+  const meniscus=waterline.clone(),toEye=new T.Vector3();
+  const fade=(_r:T.WebGLRenderer,_s:T.Scene,camera:T.Camera)=>{
+    toEye.setFromMatrixPosition(camera.matrixWorld).sub(tankBox.getCenter(toEye.clone())).normalize();
+    meniscus.opacity=.53*(1-T.MathUtils.smoothstep(Math.abs(toEye.y),.30,.62));
+  };
+  for(const z of [-21.9,21.9])box(group,[89,.065,.08],[0,43,z],meniscus).onBeforeRender=fade;
+  for(const x of [-44.44,44.44])box(group,[.085,.07,44],[x,43,0],meniscus).onBeforeRender=fade;
   glassPatina(group);
   // The wall, floor, table and pendant also appear in the capture seen from under the water.
   for(const mesh of [wallMesh,floorMesh,tableMesh,body])mesh.layers.enable(1);

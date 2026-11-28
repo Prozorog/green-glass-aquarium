@@ -55,12 +55,12 @@ export function optics(renderer:T.WebGLRenderer,scene:T.Scene,house:Housing,lite
   const post=new T.Scene(),cam=new T.Camera();
   const shaftTarget=lite?new T.WebGLRenderTarget(1,1,{format:T.RedFormat,type:T.HalfFloatType,depthBuffer:false}):undefined;
   const shaftScene=new T.Scene(),shaftWeight={value:0};
-  const fx=new T.ShaderMaterial({depthTest:false,depthWrite:false,defines:history?{MIRROR_HISTORY:1}:{},
+  const fx=new T.ShaderMaterial({depthTest:false,depthWrite:false,defines:history?{MIRROR_HISTORY:1,AIR_ROOM:1}:{},
     uniforms:{...panes.uniforms,worldClip:{value:new T.Matrix4()},source:{value:main.texture},motesImage:{value:motes.texture},depthMap:{value:main.depthTexture},px:{value:new T.Vector2()},focus:{value:10},dof:{value:0},crossing:{value:0},nearFar:{value:new T.Vector2(.09,1400)},inverseProjection:{value:new T.Matrix4()},cameraWorld:{value:new T.Matrix4()},eye:{value:vec()},enableVolume:{value:1},proof:{value:0},night,evening,clock,algae,waterEnabled:waterSwitch,waveMap:waveTexture,surfaceMirror:top.image,surfaceMatrix:{value:top.matrix},priorSurfaceMirror:top.priorImage,priorSurfaceMatrix:top.priorMatrix,mixSurfaceMirror:top.blend,mirrorPixel:{value:1/(lite?384:640)},shaftWeight,exposure:{value:1},...airUniforms},
     vertexShader:fullVertex,
     toneMapped:false,fragmentShader:[volumeGLSL,displayGLSL,waveSample,'uniform sampler2D source;uniform float waterEnabled;uniform float clock;',surfaceGLSL,paneGLSL,
       lite?'uniform float shaftWeight;':shaftGLSL(false),
-      'uniform float proof;uniform sampler2D depthMap,motesImage,auxiliaryImage;uniform vec2 px;uniform vec2 nearFar;uniform float focus;uniform float dof;uniform float crossing;uniform vec4 tankScreen;varying vec2 q;',
+      'uniform float proof;uniform sampler2D motesImage,auxiliaryImage;uniform vec2 px;uniform vec2 nearFar;uniform float focus;uniform float dof;uniform float crossing;uniform vec4 tankScreen;varying vec2 q;',
       lite?`float luma(vec3 c){return dot(c,vec3(.25,.66,.09));}
       vec3 antialias(vec2 uv,vec3 c){
         float a=luma(texture2D(source,uv+vec2(-px.x,px.y)).rgb), b=luma(texture2D(source,uv+px).rgb);

@@ -25,20 +25,27 @@ import {gpuTimers} from './gpu-timers';
 const query=new URLSearchParams(location.search);
 const canvas=document.querySelector<HTMLCanvasElement>('#water')!,root=document.querySelector<HTMLElement>('#interface')!;
 const capture=query.get('capture')==='1';if(capture)document.body.classList.add('capture');
-const loading=document.createElement('div');loading.className='loading';loading.textContent='Filling the aquarium';document.body.append(loading);
+// The loading veil is in index.html so the first paint is never blank; it fades once the scene is drawn.
+const loading=document.querySelector<HTMLElement>('.loading')??document.body.appendChild(Object.assign(document.createElement('div'),{className:'loading',textContent:'Filling the aquarium'}));
 function scenery(){
+  // QA captures and the plant debug view need the full plant audit; ordinary visits skip it. Dev builds skip the cache.
+  const audit=capture||query.get('debug')==='plants'||query.has('audit'),cache=!import.meta.env.DEV&&!query.has('fresh');
   return new Promise<WorldData>((resolve,reject)=>{const w=new Worker(new URL('./scenery.worker.ts',import.meta.url),{type:'module'});
-    w.onmessage=e=>{w.terminate();resolve(e.data);};w.onerror=e=>{w.terminate();reject(new Error(e.message||'Scenery worker failed'));};});
+    w.onmessage=e=>{if(e.data.world)resolve(e.data.world);if(e.data.done)w.terminate();};
+    w.onerror=e=>{w.terminate();reject(new Error(e.message||'Scenery worker failed'));};
+    w.postMessage({audit,cache});});
 }
+// Startup milestones in ms since navigation, for the load-time checks.
+const marks:Record<string,number|string>={};
 async function run(){
   if(query.get('studio')==='fish'){await fishStudio(canvas,root,query);loading.remove();return;}
-  const assets=Promise.all([scenery(),skinWorker()]);
+  const assets=Promise.all([scenery(),skinWorker().then(s=>{marks.skins=Math.round(performance.now());return s;})]);
   const {renderer,gpu,lite}=createRenderer(canvas);const scene=new T.Scene();scene.background=new T.Color(0x86867d);
   const timers=gpuTimers(renderer);
   const environment=studioEnvironment(renderer,scene),camera=new T.PerspectiveCamera(24,innerWidth/innerHeight,.095,6200);
   const lights=lighting(scene,lite),house=housing(scene);
   const corner=roomLight();
-  const [data,skins]=await assets;rootCrossing.value.fromArray(data.hard.crossing);
+  const [data,skins]=await assets;rootCrossing.value.fromArray(data.hard.crossing);marks.assets=Math.round(performance.now());Object.assign(marks,Object.fromEntries(Object.entries(data.timing??{}).map(([k,v])=>['scenery '+k,v])));
   const scape=addScape(scene,data,lite,query.get('debug')==='plants'),life=new AquariumLife(scene,data,scape,skins,lite),rig=new Cameras(camera,life,capture);
   const shadows=lite?undefined:motionShadows(renderer,lights.led,[...scape.moving,...life.batches.flatMap(({low,high})=>[low.mesh,high.mesh])]);
   const pipeline=optics(renderer,scene,house,lite,capture,timers,shadows);
@@ -108,7 +115,7 @@ async function run(){
     if(t-life.time>.000001)step(t-life.time);rig.update(0,true);draw();
   }
   const api={
-    ready:true,gpu,lite,firstFrameMs:0,
+    ready:true,gpu,lite,firstFrameMs:0,marks,
     setTime,advance:(dt:number)=>setTime(life.time+dt),resume:()=>{fixed=false;last=performance.now();},freeze:()=>{fixed=true;},
     orbit:(yaw:number,pitch:number,zoom?:number)=>{rig.orbit(yaw,pitch,zoom);ui.sync();draw();},
     plantAudit:()=>structuredClone(data.plants.audit),
@@ -126,18 +133,25 @@ async function run(){
     feed:(x=0,z=6)=>{fx.feed(x,z);draw();},tap:(x=0,y=22)=>{fx.tap(new T.Vector3(x,y,22));draw();},
     view:(name:string,id='cardinal-tetra',index=0)=>{if(name==='Tank')rig.tank(true);else if(name==='Room'||name==='Wide')rig.wide(true);else if(name==='Follow'){const g=life.groups[speciesIndex(id)];rig.followFish(g[index%g.length],true);}else{rig.swim(true);if(name==='Glide')rig.setGlide(true);}ui.sync();draw();},
     resetSamples:()=>{sampleCount=0;},samples:()=>readSamples(samples),cpuSamples:()=>readSamples(cpuSamples),
-    ...(query.has('profile')?{gpuProfile:{supported:timers.supported,start:timers.start,read:timers.read,omit:timers.omit}}:{}),
+    ...(query.has('profile')?{gpuProfile:{supported:timers.supported,start:timers.start,read:timers.read,omit:timers.omit},
+      // Profiling only: list drawable objects with their triangle counts, and hide those whose name matches a pattern.
+      parts:()=>{const out:[string,number,boolean][]=[];scene.traverse(o=>{const m=o as T.Mesh;if(!m.geometry)return;const g=m.geometry,count=(m as unknown as T.InstancedMesh).isInstancedMesh?(m as unknown as T.InstancedMesh).count:1;
+        out.push([o.name||o.type,Math.round((g.index?g.index.count:g.attributes.position.count)/3*count),o.visible]);});return out;},
+      hide:(pattern:string|null)=>{const re=pattern?new RegExp(pattern):null;scene.traverse(o=>{if(!(o as T.Mesh).geometry)return;
+        if(o.userData.aqShown===undefined)o.userData.aqShown=o.visible;o.visible=re&&re.test(o.name||o.type)?false:o.userData.aqShown;});}}:{}),
     beginAudit:()=>{audit={camera:99,fish:[99,99,99,99,99],samples:0};auditTick=0;},
     endAudit:()=>{const result=audit;audit=null;return result;},
     stats:()=>({gpu,mode:rig.mode,glide:rig.glide,lighting:day.selection,hour:day.hour,live:day.live,lapse:day.lapse,sunrise:day.sunrise,sunset:day.sunset,tankLight:day.tankMode,tankPower:day.state.tank,moon:day.state.moon,awake:day.state.awake,pearling:day.state.pearls,weather:weather.mode,rain:weather.rain,sun:day.state.sun,algae:Math.round(algae.value*100),lightBlend:[night.value,evening.value],time:life.time,elapsed,triangles:renderer.info.render.triangles,drawCalls:renderer.info.render.calls,instances:scape.counts,animals:life.animals.length,flakes:life.flakes.filter(f=>!f.gone).length,position:camera.position.toArray(),clearance:rig.inside?life.field.at(camera.position.x,camera.position.y,camera.position.z):null,fishMargins:life.animals.filter(a=>a.kind<5).map(a=>life.field.at(a.p.x,a.p.y,a.p.z)),fishPhases:life.animals.map(a=>a.phase)})
   };
   illuminate(0,true);if(capture)rig.photo('front-wide');
-  await pipeline.prepare(camera);await calm.prepare();
-  rig.wide(true);draw();
+  marks.built=Math.round(performance.now());
+  await pipeline.prepare(camera);await calm.prepare();marks.compiled=Math.round(performance.now());
+  scape.warm(()=>{const view=camera.layers.mask;camera.layers.enableAll();renderer.render(scene,camera);camera.layers.mask=view;});marks.warmed=Math.round(performance.now());
+  rig.wide(true);draw();marks.drawn=Math.round(performance.now());
   if(startWide)rig.wide(true);else if(capture)rig.photo('front-wide');else rig.tank(true);
-  draw();ui.sync();
+  draw();ui.sync();marks.redrawn=Math.round(performance.now());
   api.firstFrameMs=Math.round(performance.now());Object.assign(window,{__aq:api});
-  loading.classList.add('ready');setTimeout(()=>loading.remove(),600);
+  loading.classList.add('ready');setTimeout(()=>loading.remove(),1000);
   if(!capture&&day.state.tank<.07)setTimeout(ui.offerLights,550);
   window.addEventListener('resize',()=>{resize();draw();});
   last=performance.now();renderer.setAnimationLoop((now:number)=>{

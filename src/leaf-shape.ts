@@ -50,7 +50,9 @@ export function leafSurface(kind:LeafKind,far=false){
     }
   }
   if(!isGroundCover(kind)){
-    append(isRosette(kind)?(kind==='grass'?10:16):kind==='feather'?6:4,isRosette(kind)?(kind==='grass'?1:4):2,(u,t,out)=>profile(kind,u,t,out),
+    // Far (Lite, beyond 25 cm): feather and stem leaflets keep their outline with fewer segments.
+    const coarse=far&&(kind==='feather'||kind==='stem');
+    append(isRosette(kind)?(kind==='grass'?10:16):kind==='feather'?(coarse?3:6):(coarse?2:4),isRosette(kind)?(kind==='grass'?1:4):coarse?1:2,(u,t,out)=>profile(kind,u,t,out),
       (u,t)=>kind==='feather'?.5+(2*u-1)*leafWidth(kind,t):leafAxis(t)+(2*u-1)*leafWidth(kind,t)*1.025);
   }else{
     function small(origin:T.Vector3,angle:number,lean:number,width:number,length:number,bow:number,rows:number){

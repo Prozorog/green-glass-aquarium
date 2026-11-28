@@ -3,9 +3,9 @@ import {glslNumber,pendant} from './corner';
 import {airGLSL} from './above-water';
 
 export const surfaceGLSL=`
-${roomReflectionGLSL}
 ${airGLSL}
-uniform sampler2D surfaceMirror;
+${roomReflectionGLSL}
+uniform sampler2D surfaceMirror,depthMap;
 uniform mat4 surfaceMatrix;
 uniform float mirrorPixel,algae,tankPower,moonPower,roomDark;
 #ifdef MIRROR_HISTORY
@@ -74,7 +74,11 @@ vec3 interfaceTop(vec3 src,vec2 uv,vec3 ray,float stop,out float topHit){
       src=mix(darkMirror,darkLeaf,foliage*.83)*(.91+.09*across+.028*field.z);
     }
   }else{
-    vec3 through=texture2D(source,clamp(uv+vec2(field.y,-field.z)*.012,.001,.999)).rgb;
+    // The waves bend the view into the water, but never onto something in front of it (the glass rims and
+    // the meniscus): those would smear into wavy copies of themselves.
+    vec2 bent=clamp(uv+vec2(field.y,-field.z)*.012,.001,.999);
+    float behind=length(surfacePosition(bent,texture2D(depthMap,bent).x)-eye);
+    vec3 through=texture2D(source,behind<t+.35?uv:bent).rgb;
     src=mix(through,ceilingLight(p,bounce),f);
   }
   // A meniscus wherever something pierces the surface: the emersed root, a shrimp at the waterline.

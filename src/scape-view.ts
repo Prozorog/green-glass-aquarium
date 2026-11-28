@@ -169,10 +169,10 @@ export function addScape(scene:T.Scene,data:WorldData,lite:boolean,showFaults=fa
   const grainGeometry=new T.SphereGeometry(1,8,6),mirrorGrainGeometry=lite?new T.SphereGeometry(1,6,4):grainGeometry;
   const grainRecords=lite?tileInstances(data.plants.grains,13,11):[data.plants.grains];
   const granules=grainRecords.map(records=>{
-    const mesh=batch(grainGeometry,gMat,records);mesh.receiveShadow=true;mesh.computeBoundingBox();scene.add(mesh);return mesh;
+    const mesh=batch(grainGeometry,gMat,records);mesh.name='grains';mesh.receiveShadow=true;mesh.computeBoundingBox();scene.add(mesh);return mesh;
   });
   counts.granules=data.plants.grains.colors.length/3;
-  const stems=new T.Mesh(geometry(data.plants.stalks),wet(new T.MeshStandardMaterial({vertexColors:true,roughness:.7})));stems.castShadow=true;stems.layers.enable(airLayer);scene.add(stems);
+  const stems=new T.Mesh(geometry(data.plants.stalks),wet(new T.MeshStandardMaterial({vertexColors:true,roughness:.7})));stems.name='stalks';stems.castShadow=true;stems.layers.enable(airLayer);scene.add(stems);
   for(const key of Object.keys(data.plants.batches) as LeafKind[]){
     const tex=bitmapTexture(data.maps[key],false),mat=leafMaterial(tex,key,lite),near=geometry(leafSurface(key)),records=data.plants.batches[key];
     const depth=leafDepth(tex,key);
@@ -183,15 +183,17 @@ export function addScape(scene:T.Scene,data:WorldData,lite:boolean,showFaults=fa
       for(const tile of tileInstances(records,17,15)){
         const nearTile=near.clone(),farTile=far.clone(),age=new T.InstancedBufferAttribute(tile.age!,1);
         nearTile.setAttribute('leafAge',age);farTile.setAttribute('leafAge',age);
-        const mesh=batch(nearTile,mat,tile);mesh.receiveShadow=true;mesh.castShadow=true;mesh.customDepthMaterial=depth;mesh.computeBoundingBox();
+        const mesh=batch(nearTile,mat,tile);mesh.name=key;mesh.receiveShadow=true;mesh.castShadow=true;mesh.customDepthMaterial=depth;mesh.computeBoundingBox();
         scene.add(mesh);detail.push({mesh,near:nearTile,far:farTile,bounds:mesh.boundingBox!});
       }
       continue;
     }
     if(lite&&(key==='stem'||key==='feather')){
+      const far=geometry(leafSurface(key,true));
       for(const tile of tileInstances(records,17,15)){
-        const geo=near.clone();geo.setAttribute('leafAge',new T.InstancedBufferAttribute(tile.age!,1));
-        const mesh=batch(geo,mat,tile);mesh.receiveShadow=true;mesh.castShadow=true;mesh.customDepthMaterial=depth;scene.add(mesh);
+        const geo=near.clone(),farTile=far.clone(),age=new T.InstancedBufferAttribute(tile.age!,1);geo.setAttribute('leafAge',age);farTile.setAttribute('leafAge',age);
+        const mesh=batch(geo,mat,tile);mesh.name=key;mesh.receiveShadow=true;mesh.castShadow=true;mesh.customDepthMaterial=depth;mesh.computeBoundingBox();scene.add(mesh);
+        detail.push({mesh,near:geo,far:farTile,bounds:mesh.boundingBox!});
       }
       continue;
     }
@@ -201,7 +203,9 @@ export function addScape(scene:T.Scene,data:WorldData,lite:boolean,showFaults=fa
     scene.add(inst);
     if(key==='sword'||key==='crypt'||key==='fern')moving.push(inst);
   }
+  let forced:'near'|'far'|null=null;
   if(lite)scene.onBeforeRender=(_renderer,_scene,camera)=>{
+    if(forced){for(const mesh of granules)mesh.geometry=forced==='far'?mirrorGrainGeometry:grainGeometry;for(const tile of detail)tile.mesh.geometry=tile[forced];return;}
     const mirror=camera.userData.aquariumMirror===true;
     const projected=camera.projectionMatrix.elements[5];
     for(const mesh of granules)mesh.geometry=mirror||mesh.boundingBox!.distanceToPoint(camera.position)>projected*26?mirrorGrainGeometry:grainGeometry;
@@ -227,6 +231,8 @@ export function addScape(scene:T.Scene,data:WorldData,lite:boolean,showFaults=fa
     }
     return height;
   }
-  return {solids,counts,surface,walkHeight,visibleFrom,moving};
+  // Lite: draw every tile once in each detail so no buffer is uploaded mid-flight the first time it switches.
+  function warm(render:()=>void){if(!lite)return;for(const mode of ['far','near'] as const){forced=mode;render();}forced=null;}
+  return {solids,counts,surface,walkHeight,visibleFrom,moving,warm};
 }
 export type ScapeView=ReturnType<typeof addScape>;

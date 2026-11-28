@@ -70,7 +70,7 @@ export interface Anchor {p:P3; r:number; tag:'wood'|'moss'|'rock'|'air'}
 export interface Hardscape {wood:Surface; rock:Surface; soil:Surface; caps:Capsule[]; stones:Stone[]; anchors:Anchor[]; crossing:P3; twigs:number[][]}
 export type LeafKind='stem'|'feather'|'sword'|'crypt'|'fern'|'moss'|'carpet'|'leaf'|'airmoss'|'grass'|'airfern';
 export interface Batch { matrices:Float32Array; colors:Float32Array; age?:Float32Array }
-export interface PlantAudit {
+export interface PlantAudit {timing?:Record<string,number>;complete?:boolean;
   hardscapeIntersections:number;
   paneCrossings:number;
   detachedLeaves:number;
@@ -88,7 +88,7 @@ export interface PlantAudit {
 }
 export interface PlantSet {batches:Record<LeafKind,Batch>; stalks:Surface; grains:Batch; volumes:[number,number,number,number,number][]; audit:PlantAudit}
 export const GRID={x:61,y:31,z:31,step:1.5};
-export interface WorldData {hard:Hardscape; plants:PlantSet; field:Float32Array; maps:Record<string,ImageBitmap>}
+export interface WorldData {hard:Hardscape; plants:PlantSet; field:Float32Array; maps:Record<string,ImageBitmap>; timing?:Record<string,number>}
 export const packBatch=(m:number[],c:number[]):Batch=>({matrices:new Float32Array(m),colors:new Float32Array(c)});
 export const array3=(p:T.Vector3):P3=>[p.x,p.y,p.z];
 export function thinStem(data:MeshData,a:T.Vector3,b:T.Vector3,r:number,color:T.Color) {

@@ -67,7 +67,10 @@ export function leafPaint(kind:LeafKind){
   return {image:canvas.transferToImageBitmap(),mask:{width:canvas.width,height:canvas.height,alpha}};
 }
 
-export function plantLayout(hard:Hardscape,masks:Record<LeafKind,LeafMask>):PlantSet{
+// Placement always rejects faulty leaves; the full re-check of every placed leaf (the audit) runs only when asked.
+export function plantLayout(hard:Hardscape,masks:Record<LeafKind,LeafMask>,fullAudit=true):PlantSet{
+  const started=performance.now(),sections:Record<string,number>={};let sectionAt=started;
+  const sectionLap=(name:string)=>{const now=performance.now();sections[name]=Math.round(now-sectionAt);sectionAt=now;};
   const r=random(99117),stalks=new MeshData(),mat=new T.Matrix4(),q=new T.Quaternion(),e=new T.Euler();
   const checks=plantChecks(hard,masks),contacts=plantContacts(checks),scale=vec();
   const emptyBatch=()=>({m:[] as number[],c:[] as number[],ages:[] as number[],bases:[] as T.Vector3[],owners:[] as number[]});
@@ -104,6 +107,7 @@ export function plantLayout(hard:Hardscape,masks:Record<LeafKind,LeafMask>):Plan
     [-11,-17,8,18],[-4,-17,6,14],[6,-17.5,7,14],[16,-16,9,23],[23,-17,11,28],
     [32,-15,11,34],[38,-10,14,34],[38,-5,10,31]
   ];
+  sectionLap('start');
   for(const [cx,cz,count,height] of clusters){
     volumes.push([cx,cz,3.8,3.35,height+7]);
     const planted:T.Vector3[]=[];
@@ -158,6 +162,7 @@ export function plantLayout(hard:Hardscape,masks:Record<LeafKind,LeafMask>):Plan
     }
   }
 
+  sectionLap('clusters');
   function rosette(kind:'sword'|'crypt'|'fern',x:number,y:number,z:number,height:number,count:number){
     plant++;
     const crown=vec(x,y,z),arr:typeof broad=[],ph=r()*TAU;
@@ -200,6 +205,7 @@ export function plantLayout(hard:Hardscape,masks:Record<LeafKind,LeafMask>):Plan
     rosette('fern',x,crown.y,z,h,10);
   }
   const turn=new T.Quaternion(),at=vec(),stretch=vec(),vertical=vec(0,1,0);
+  sectionLap('rosettes');
   for(const kind of ['stem','feather'] as const){
     const initial=raws[kind],next=emptyBatch();raws[kind]=next;
     for(let i=0;i<initial.bases.length;i++){
@@ -229,6 +235,7 @@ export function plantLayout(hard:Hardscape,masks:Record<LeafKind,LeafMask>):Plan
     if(r()<gap*.9 || noise(x*.09+45,z*.15)<.29)continue;
     moss.push({p:[x,floorY(x,z)+.15,z],r:mix(1.5,4.4,r()),tag:'moss'});
   }
+  sectionLap('stem+feather');
   for(const a of moss){
     plant++;
     const [x,y,z]=a.p,rad=Math.min(4.7,a.r),n=Math.ceil(16+rad*rad*(a.tag==='moss'?7.3:19));
@@ -247,6 +254,7 @@ export function plantLayout(hard:Hardscape,masks:Record<LeafKind,LeafMask>):Plan
       }
     }
   }
+  sectionLap('moss');
   // Above the water: grass tufts and small ferns near the waterline, emersed moss cushions on the top faces
   // and the tree's open crown of small leaves along its fine twigs.
   const front=vec(0,0,-1),onRoot=(x:number,y:number,z:number)=>checks.cast(vec(x,y,z+9),front,14);
@@ -273,6 +281,7 @@ export function plantLayout(hard:Hardscape,masks:Record<LeafKind,LeafMask>):Plan
     const y=checks.support(x,z,80,25,true);if(y===undefined)continue;
     tuft('grass',vec(x,y+.05,z),vec(0,1,0),count,height);
   }
+  sectionLap('air tufts');
   for(const a of hard.anchors){
     if(a.tag!=='air')continue;
     plant++;
@@ -288,6 +297,7 @@ export function plantLayout(hard:Hardscape,masks:Record<LeafKind,LeafMask>):Plan
       for(let trial=0;trial<3;trial++)if(place('airmoss',node,turn+trial*1.98,(.05+rr*.62+r()*.22)/(1+trial),roll,w,h,col,.62+.36*dome+.12*r()))break;
     }
   }
+  sectionLap('airmoss');
   // Leaves sit in loose alternate pairs along each twig, tilted up and out toward the light.
   const tilt=new T.Quaternion(),outward=vec();
   for(const [sx,sy,sz,size,tx,ty,tz] of hard.twigs){
@@ -305,6 +315,7 @@ export function plantLayout(hard:Hardscape,masks:Record<LeafKind,LeafMask>):Plan
       }
     }
   }
+  sectionLap('tree');
   // Each runner carries opposite pairs of coin-shaped leaves on short petioles.
   plant++;
   for(let i=0;i<10550;i++){
@@ -323,6 +334,7 @@ export function plantLayout(hard:Hardscape,masks:Record<LeafKind,LeafMask>):Plan
     const len=sandy?mix(.05,.09,r()):mix(.105,.197,r());q.setFromEuler(e.set(r()*2,r()*4,r()*2));mat.compose(vec(x,y,z),q,vec(len,len*mix(.64,.99,r()),len*mix(.71,1.01,r())));
     gm.push(...mat.elements);const c=sandy?shade(0x9c8a6c,0xd8c9a8,r()):r()<.1?shade(0x3a2c21,0x5c4a3a,r()):shade(0x1d1610,0x3b2e22,r());gc.push(c.r,c.g,c.b);
   }
+  sectionLap('carpet');
   // A few small pebbles along the sand path, and larger ones pressed against the front glass.
   for(let i=0,placed=0;i<400&&placed<46;i++){
     const z=mix(-6,21.2,r()),x=mix(-9,4,r()),w=sandPath(x,z);
@@ -336,10 +348,12 @@ export function plantLayout(hard:Hardscape,masks:Record<LeafKind,LeafMask>):Plan
     q.setFromEuler(e.set(r(),r()*TAU,r()));mat.compose(vec(x,y,21.9-size*.82),q,vec(size*mix(1,1.4,r()),size*mix(.7,.95,r()),size));
     gm.push(...mat.elements);const c=shade(0x3c342c,0x8a7d6c,r());gc.push(c.r,c.g,c.b);
   }
+  sectionLap('pebbles');const placed=performance.now();
   const batches={} as Record<LeafKind,Batch>,offenders=new Map<LeafKind,Set<number>>();
   function flag(kind:LeafKind,index:number){if(!offenders.has(kind))offenders.set(kind,new Set());offenders.get(kind)!.add(index);}
   for(const kind of leafKinds){
     const b=raws[kind],batch=packBatch(b.m,b.c);batches[kind]=batch;batch.age=new Float32Array(b.ages);
+    if(!fullAudit)continue;
     const count=kind==='moss'||kind==='airmoss'?3:kind==='carpet'?6:1;
     for(let i=0;i<b.bases.length;i++){
       mat.fromArray(batch.matrices,i*16);const faults=checks.inspect(kind,mat,b.bases[i],false);
@@ -349,6 +363,7 @@ export function plantLayout(hard:Hardscape,masks:Record<LeafKind,LeafMask>):Plan
       if(faults)flag(kind,i);audit.leaves+=count;
     }
   }
+  if(fullAudit){
   for(const {kind,first,leaves} of crowns){
     const crossed=new Set<number>();audit.rosetteLeaves+=leaves.length;
     for(let i=0;i<leaves.length;i++)for(let j=0;j<i;j++)if(overlap(leaves[i],leaves[j])){crossed.add(i);crossed.add(j);}
@@ -359,6 +374,9 @@ export function plantLayout(hard:Hardscape,masks:Record<LeafKind,LeafMask>):Plan
   const crossings=contacts.audit(flag);
   audit.crossPlantLeaves=crossings.leaves;audit.crossPlantOverlap=crossings.count;audit.crossPlantPairs=crossings.pairs;
   audit.crossPlantOverlapPct=crossings.leaves?100*crossings.count/crossings.leaves:0;
+  }
+  audit.complete=fullAudit;
   for(const [kind,indices] of offenders)audit.offenders[kind]=[...indices];
+  audit.timing={place:Math.round(placed-started),audit:Math.round(performance.now()-placed),...sections};
   return {batches,stalks:stalks.pack(),grains:packBatch(gm,gc),volumes,audit};
 }

@@ -72,9 +72,14 @@ envTexture.wrapS=T.RepeatWrapping;envTexture.minFilter=T.LinearFilter;envTexture
 export const roomReflectionUniforms={
   roomEnv:{value:envTexture},roomEnvRow:{value:0},roomEnvBlend:{value:1},roomReflectivity:{value:.11}
 };
+// With mirror history (Lite) the post pass is at the 16-sampler limit, so the room comes from the air capture,
+// which already holds the lit wall, the pendant and the table. It needs airGLSL declared first.
 export const roomReflectionGLSL=`
-uniform sampler2D roomEnv;
 uniform float roomEnvRow,roomEnvBlend,roomReflectivity;
+#ifdef AIR_ROOM
+vec3 roomEnvironment(vec3 direction){return airReady>.5?textureCube(airCube,direction).rgb:vec3(.11,.12,.105);}
+#else
+uniform sampler2D roomEnv;
 vec3 roomEnvironment(vec3 direction){
   vec2 uv=vec2(atan(direction.z,direction.x)*.159154943+.5,asin(clamp(direction.y,-1.,1.))*.318309886+.5);
   uv.y=clamp(uv.y,.0105,.9895)*.5;
@@ -82,6 +87,7 @@ vec3 roomEnvironment(vec3 direction){
   if(roomEnvBlend>.998)return newer;
   return mix(texture2D(roomEnv,uv+vec2(0.,.5-roomEnvRow)).rgb,newer,roomEnvBlend);
 }
+#endif
 `;
 
 // The glass reflects the lit wall, the pendant strip and the daylight from the left.
