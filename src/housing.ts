@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {vec,TAU} from './shared';
+import {waterSwitch} from './waves';
 import {night,evening} from './lighting';
 
 function box(parent:T.Object3D,size:number[],position:number[],material:T.Material){
@@ -60,8 +61,9 @@ export function housing(scene:T.Scene){
     box(group,[.13,45,.20],[x,22.5,z],polished);
     box(group,[.075,44.8,.09],[x-Math.sign(x)*.7,22.5,z],waterline);
   }
-  box(group,[89,.065,.08],[0,43,21.9],waterline);
-  for(const x of [-44.44,44.44])box(group,[.085,.07,44],[x,43,0],waterline);
+  const meniscus=waterline.clone();
+  box(group,[89,.065,.08],[0,43,21.9],meniscus);
+  for(const x of [-44.44,44.44])box(group,[.085,.07,44],[x,43,0],meniscus);
   const tubing=new T.MeshPhysicalMaterial({color:0xc4cfc1,roughness:.13,metalness:.21,transparent:true,opacity:.30,depthWrite:false});
   const hose=new T.MeshStandardMaterial({color:0x304238,roughness:.5});
   for(const [x,h] of [[35,25],[39,37]]){
@@ -72,5 +74,5 @@ export function housing(scene:T.Scene){
   bell.position.set(39,37.5,-18.5);bell.rotation.z=Math.PI*.57;group.add(bell);
   for(let i=0;i<6;i++){const ring=new T.Mesh(new T.TorusGeometry(.44,.05,5,12,TAU),polished);ring.rotation.x=Math.PI/2;ring.position.set(35,25+i*.38,-18.5);group.add(ring);}
   const white=new T.Color(2.6,2.72,2.62),amber=new T.Color(2.1,1.18,.59),moon=new T.Color(.045,.115,.40);
-  return {group,illuminate:(n:number,e:number)=>{emitter.color.copy(white).lerp(amber,e).lerp(moon,n);waterline.opacity=.53-.39*n;}};
+  return {group,illuminate:(n:number,e:number)=>{emitter.color.copy(white).lerp(amber,e).lerp(moon,n);waterline.opacity=.53-.39*n;meniscus.opacity=waterSwitch.value*waterline.opacity;}};
 }
