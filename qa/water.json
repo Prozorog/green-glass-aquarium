@@ -1,0 +1,44 @@
+{
+  "task": "water",
+  "errors": [],
+  "failed": [],
+  "warnings": [
+    "THREE.WebGLProgram: Program Info Log: (210,91-147): warning X4122: sum of 0.996094 and -2.98545e-017 cannot be represented accurately in double precision\n(209,41-69): warning X4122: sum of 1 and -1.49272e-017 cannot be represented accurately in double precision\n(210,92-120): warning X4122: sum of 1 and -1.49272e-017 cannot be represented accurately in double precision\n(209,41-69): warning X4122: sum of 1 and -1.66644e-018 cannot be represented accurately in double precision\n(210,92-120): warning X4122: sum of 1 and -1.66644e-018 cannot be represented accurately in double precision"
+  ],
+  "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Laptop GPU (0x00002860) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "firstFrameMs": 4306,
+  "nonFinite": {
+    "surface-under": 0,
+    "rays-motes": 0,
+    "water-on": 0,
+    "follow": 0
+  },
+  "samePose": true,
+  "proof": [
+    {
+      "range": "0–10",
+      "pixels": 1271,
+      "meanDeltaE76": 1.0132983322525786
+    },
+    {
+      "range": "10–20",
+      "pixels": 127781,
+      "meanDeltaE76": 2.1625808036166405
+    },
+    {
+      "range": "20–35",
+      "pixels": 513440,
+      "meanDeltaE76": 6.552854177194814
+    },
+    {
+      "range": ">35",
+      "pixels": 1431108,
+      "meanDeltaE76": 7.474532691146975
+    }
+  ],
+  "grazingCamera": [
+    34.319999999999894,
+    21.5,
+    17
+  ]
+}

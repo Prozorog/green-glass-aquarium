@@ -1,5 +1,5 @@
 import { chromium } from 'playwright-core';
-import { mkdir,writeFile } from 'node:fs/promises';
+import { copyFile,mkdir,writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 const [task='wide',address='http://127.0.0.1:4100']=process.argv.slice(2);
@@ -48,13 +48,24 @@ async function run(){
     for(const id of ids){await view('Follow',id);await shot('qa/.work/follow-'+id+'.png');}
   }else if(task==='water'){
     await open('?capture=1');out.nonFinite={};
-    for(const [name,t] of [['surface-under',3.2],['side-glass',2],['rays-motes',4.8],['water-off',4],['water-on',4]]){
+    for(const [name,t] of [['surface-under',3.2],['side-glass',2],['rays-motes',4.8]]){
       await at(0);await photo(name);await at(t);await shot('stills/'+name+'.png');
       if(['surface-under','rays-motes','water-on'].includes(name))out.nonFinite[name]=await page.evaluate(()=>window.__aq.nonFinitePixels());
     }
+    await at(0);await photo('school-inside');await at(4);
+    await photo('water-off');const dry=await stats();await shot('stills/water-off.png');
+    await photo('water-on');const wet=await stats();await shot('stills/water-on.png');
+    out.samePose=dry.time===wet.time&&JSON.stringify(dry.position)===JSON.stringify(wet.position)&&JSON.stringify(dry.fishPhases)===JSON.stringify(wet.fishPhases);
+    if(!out.samePose)throw Error('Water comparison moved between exposures');
+    await copyFile('stills/water-on.png','stills/school-inside.png');
+    out.nonFinite['water-on']=await page.evaluate(()=>window.__aq.nonFinitePixels());
     out.proof=await page.evaluate(()=>window.__aq.waterProof());
     await view('Follow','harlequin-rasbora');await at(6);await shot('qa/.work/p11-follow-inside.png');
-    out.nonFinite.follow=await page.evaluate(()=>window.__aq.nonFinitePixels());console.log(JSON.stringify({proof:out.proof,nonFinite:out.nonFinite}));
+    out.nonFinite.follow=await page.evaluate(()=>window.__aq.nonFinitePixels());
+    await at(0);await view('Swim in');await page.keyboard.down('d');await at(6.6);await page.keyboard.up('d');
+    await page.mouse.move(930,540);await page.mouse.down();await page.mouse.move(1005,535,{steps:5});await page.mouse.up();
+    await at(6.7);await shot('qa/.work/p11-pane-inside.png');out.grazingCamera=(await stats()).position;
+    console.log(JSON.stringify({proof:out.proof,nonFinite:out.nonFinite}));
   }else if(task==='sheets'){
     await page.setViewportSize({width:1200,height:800});await open('?studio=fish&sheet=1',true);
     for(const id of ids)await page.locator('[data-species="'+id+'"]').screenshot({path:'qa/fish/'+id+'.png'});

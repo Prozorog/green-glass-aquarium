@@ -91,5 +91,42 @@ def full():
     thumb(ui,1100).save(work/"ui-preview.jpg",quality=93)
     montage([(f.stem,thumb(rgb(f),350)) for f in sorted((qa/"crops").glob("*.png"))],3).save(work/"crops-preview.jpg",quality=92)
 
+def water_preview():
+    names = ["front-wide", "side-glass", "surface-under", "rays-motes", "water-off", "water-on", "carpet-close", "moss-shrimp"]
+    montage([(n,thumb(rgb(stills/(n+".png")),410)) for n in names if (stills/(n+".png")).exists()],2).save(work/"p11-preview.jpg",quality=92)
+
+def comparison():
+    names = ["front-wide","school-inside","carpet-close","moss-shrimp"]
+    pairs = []
+    for name in names:
+        pairs.append(("Phase 1  /  "+name,thumb(rgb(qa/"p1-stills"/(name+".png")),800)))
+        pairs.append(("Phase 1.1  /  "+name,thumb(rgb(stills/(name+".png")),800)))
+    montage(pairs,2).save(qa/"before-after.png",compress_level=5)
+
+def water_crops():
+    def single(name,source,box):
+        rgb(stills/(source+".png")).crop(box).save(qa/"crops"/("p11-"+name+".png"))
+    def panels(name,frames,cols=2):
+        montage([(label,rgb(path).crop(box)) for label,path,box in frames],cols).save(qa/"crops"/("p11-"+name+".png"))
+    single("01-water-depth","rays-motes",(400,190,1500,920))
+    single("02-snell-window","surface-under",(340,110,1600,830))
+    single("03-waterline","front-wide",(140,129,1770,284))
+    panels("04-side-glass",[("Outside corner",stills/"side-glass.png",(120,290,930,810)),("Inside grazing angle",work/"p11-pane-inside.png",(1050,240,1860,760))])
+    panels("05-clear-water",[("All water effects off",stills/"water-off.png",(560,280,1340,840)),("All water effects on",stills/"water-on.png",(560,280,1340,840))])
+    single("06-living-plants","front-wide",(175,260,790,790))
+    panels("07-moss",[("Wood",stills/"moss-shrimp.png",(470,515,1210,1020)),("Slate and carpet",stills/"carpet-close.png",(865,160,1605,665))])
+    single("08-driftwood","front-wide",(320,394,1580,843))
+    boxes = [("Cardinal","cardinal-tetra"),("Harlequin","harlequin-rasbora"),("Glass catfish","glass-catfish"),("Honey gourami","honey-gourami"),("Corydoras","corydoras"),("Amano","amano-shrimp")]
+    panels("09-fish",[(label,qa/"fish"/(slug+".png"),(28,137,403,309)) for label,slug in boxes],2)
+    panels("10-four-inside-frames",[("School",stills/"water-on.png",(740,340,1390,785)),("Under surface",stills/"surface-under.png",(640,375,1290,820)),("Motes",stills/"rays-motes.png",(520,240,1170,685)),("Follow",work/"p11-follow-inside.png",(640,320,1290,765))])
+    montage([(p.stem,thumb(rgb(p),270)) for p in sorted((qa/"crops").glob("p11-*.png"))],3).save(work/"p11-crops.jpg",quality=93)
+    montage([(n,thumb(rgb(qa/"fish"/(n+".png")),465)) for n in ids],2).save(work/"p11-species.jpg",quality=92)
+
 if sys.argv[-1]=="wide": wide()
+elif sys.argv[-1]=="preview": water_preview()
+elif sys.argv[-1]=="p11":
+    full()
+    comparison()
+    water_crops()
+    water_preview()
 else: full()
