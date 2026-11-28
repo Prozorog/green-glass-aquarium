@@ -36,8 +36,15 @@ function filament(d:AnimalMesh,list:T.Vector3[],width:number,col:number,part:num
 function membrane(d:AnimalMesh,root:(s:number)=>T.Vector3,tip:(s:number)=>T.Vector3,part:number,tint:number,hi:boolean,arch=.012){
   const rows=hi?5:3,cols=hi?20:10,first=d.p.length/3,color=tone(tint);d.part=part;
   const point=(u:number,v:number)=>{const p=root(u).lerp(tip(u),v);p.z+=Math.sin(u*Math.PI)*Math.sin(v*Math.PI)*arch;return p;};
+  function tangentNormal(u:number,v:number){
+    const x=clamp(u,.012,.988),y=clamp(v,.012,.988);
+    return point(x+.002,y).sub(point(x-.002,y)).cross(point(x,y+.002).sub(point(x,y-.002)));
+  }
+  const reference=tangentNormal(.48,.50).normalize();if(reference.lengthSq()<.1)reference.set(0,0,1);
   for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
-    const u=i/cols,v=j/rows,p=point(u,v),n=point(u+.001,v).sub(p).cross(point(u,v+.001).sub(p)).normalize();
+    const u=i/cols,v=j/rows,p=point(u,v),n=tangentNormal(u,v);
+    if(n.lengthSq()<1e-19)n.copy(reference);else n.normalize();
+    if(n.dot(reference)<0)n.negate();
     d.vertex(p,n,u,v,color);
     if(i&&j){const k=first+j*(cols+1)+i;d.quad(k-cols-2,k-cols-1,k,k-1);}
   }

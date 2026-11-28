@@ -1,0 +1,73 @@
+{
+  "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Laptop GPU (0x00002860) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "rows": [
+    {
+      "label": "original",
+      "nonfinite": 383
+    },
+    {
+      "label": "without bubbles",
+      "nonfinite": 383
+    },
+    {
+      "label": "without fish",
+      "nonfinite": 0
+    },
+    {
+      "label": "without water",
+      "nonfinite": 383
+    },
+    {
+      "label": "only cardinal-tetra",
+      "nonfinite": 236
+    },
+    {
+      "label": "only harlequin-rasbora",
+      "nonfinite": 0
+    },
+    {
+      "label": "only glass-catfish",
+      "nonfinite": 110
+    },
+    {
+      "label": "only honey-gourami",
+      "nonfinite": 34
+    },
+    {
+      "label": "only corydoras",
+      "nonfinite": 0
+    },
+    {
+      "label": "only amano-shrimp",
+      "nonfinite": 7
+    },
+    {
+      "label": "skin",
+      "nonfinite": 0
+    },
+    {
+      "label": "fins",
+      "nonfinite": 1210
+    },
+    {
+      "label": "iris and pupils",
+      "nonfinite": 0
+    },
+    {
+      "label": "cornea and highlight",
+      "nonfinite": 0
+    },
+    {
+      "label": "internal skeleton and filaments",
+      "nonfinite": 0
+    },
+    {
+      "label": "without iridescence",
+      "nonfinite": 383
+    },
+    {
+      "label": "without clearcoat",
+      "nonfinite": 383
+    }
+  ]
+}
