@@ -1,14 +1,32 @@
 import * as T from 'three';
 import {AquariumLife,Creature} from './life';
 import {species} from './animals/catalog';
-import {clamp,floorY,vec} from './shared';
+import {clamp,floorY,mix,vec} from './shared';
+import {roomBounds} from './housing';
 export type View='Tank'|'Follow'|'Swim in';
 const tour=new T.CatmullRomCurve3([vec(-4,22,15),vec(-15,18,12),vec(-12,10.9,15),vec(0,10.6,15),vec(12,14.5,14),vec(17,22,8),vec(7,27,3),vec(-5,24,4)],true,'centripetal');
-const v=vec(),to=vec(),focus=vec(),test=vec(),target=vec(),side=vec(),front=vec(),move=vec();
+const v=vec(),to=vec(),focus=vec(),test=vec(),target=vec(),side=vec(),front=vec(),move=vec(),delta=vec();
+const candidate=vec(),chosen=vec(),head=vec();
+const sides=[1,-1],fishLift=[.15,.45],shrimpLift=[.18,.52,.86];
+const minPitch=T.MathUtils.degToRad(-6),maxPitch=T.MathUtils.degToRad(80),baseFov=10.4;
+const halfLens=Math.tan(T.MathUtils.degToRad(baseFov*.5));
+const fittedBox=new T.Box3(vec(-46.5,-71,-24),vec(46.5,52.4,24));
+const ray=new T.Ray();
+function direction(yaw:number,pitch:number,out:T.Vector3){
+  const horizontal=Math.cos(pitch);return out.set(Math.sin(yaw)*horizontal,Math.sin(pitch),Math.cos(yaw)*horizontal);
+}
+function orbitLimit(pivot:T.Vector3,dir:T.Vector3,wanted:number){
+  ray.set(pivot,dir);const near=ray.intersectBox(fittedBox,test)?.distanceTo(pivot)??0;
+  const far=ray.intersectBox(roomBounds,test)?.distanceTo(pivot)??wanted;
+  return clamp(wanted,near+1,far-5);
+}
 export class Cameras{
   mode:View='Tank';follow:Creature|null=null;glide=false;glideTime=0;speed=5.2;keys=new Set<string>();touchMove=0;
   yaw=-.045;pitch=.030;zoom=1;lookYaw=0;lookPitch=-.04;idle=0;focusDistance=25;ripple=0;
+  private orbitYaw=this.yaw;private orbitPitch=this.pitch;private orbitZoom=this.zoom;
+  private panTo=vec();private panAt=vec();private orbitDistance=265;
   private look=vec(0,22,0);private entering=0;private enteredFrom=vec();private entryAim=vec();private still:string|null=null;
+  private entryYaw=0;private entryPitch=0;private entryDistance=0;private entrySide=false;
   constructor(readonly camera:T.PerspectiveCamera,readonly life:AquariumLife,readonly capture:boolean){
     this.tank(true);
   }
@@ -28,16 +46,35 @@ export class Cameras{
     const fromTank=this.mode==='Tank';this.mode='Swim in';this.follow=null;this.still=null;this.glide=false;this.lookYaw=0;this.lookPitch=-.095;this.idle=0;
     if(fromTank&&!snap)this.beginEntry();else if(snap){this.entering=0;this.camera.position.set(0,21.5,17.0);this.update(0,true);}
   }
-  private beginEntry(){this.entering=1;this.enteredFrom.copy(this.camera.position);this.entryAim.set(clamp(this.camera.position.x*.12,-12,12),22,17.2);this.ripple=0;}
+  private beginEntry(){
+    this.entering=1;this.enteredFrom.copy(this.camera.position);this.ripple=0;
+    this.entryAim.set(clamp(this.camera.position.x*.10,-9,9),22,17.2);
+    this.entryYaw=Math.atan2(this.enteredFrom.x,this.enteredFrom.z);
+    this.entryPitch=Math.atan2(this.enteredFrom.y-22,Math.hypot(this.enteredFrom.x,this.enteredFrom.z));
+    this.entryDistance=this.enteredFrom.distanceTo(target.set(0,22,0));
+    this.entrySide=Math.abs(this.entryYaw)>.29||Math.abs(this.entryPitch)>.20;
+    if(this.entrySide)this.entryAim.x=0;
+  }
   setGlide(on:boolean){if(this.mode!=='Swim in')this.swim();this.still=null;this.glide=on;if(on)this.glideTime=0;}
   drag(dx:number,dy:number){
     this.idle=0;this.still=null;
-    if(this.mode==='Tank'){this.yaw=clamp(this.yaw-dx*.005,-1.39,1.39);this.pitch=clamp(this.pitch+dy*.0032,-.035,.43);}
+    if(this.mode==='Tank'){this.yaw-=dx*.005;this.pitch=clamp(this.pitch+dy*.0032,minPitch,maxPitch);}
     if(this.mode==='Swim in'){this.glide=false;this.lookYaw-=dx*.004;this.lookPitch=clamp(this.lookPitch-dy*.004,-1.20,1.12);}
+  }
+  pan(dx:number,dy:number,height:number){
+    if(this.mode!=='Tank')return;
+    this.idle=0;const scale=2*this.orbitDistance*Math.tan(T.MathUtils.degToRad(this.camera.fov*.5))/height;
+    this.panTo.x=clamp(this.panTo.x-dx*scale*Math.cos(this.orbitYaw),-13,13);
+    this.panTo.z=clamp(this.panTo.z+dx*scale*Math.sin(this.orbitYaw),-8,8);
+    this.panTo.y=clamp(this.panTo.y+dy*scale,-10,10);
+  }
+  orbit(yaw:number,pitch:number,zoom=1){
+    this.yaw=T.MathUtils.degToRad(yaw);this.pitch=clamp(T.MathUtils.degToRad(pitch),minPitch,maxPitch);
+    this.zoom=clamp(zoom,.006,1.95);this.panTo.set(0,0,0);this.tank(true);
   }
   wheel(d:number){
     this.idle=0;this.still=null;
-    if(this.mode==='Tank')this.zoom=clamp(this.zoom*Math.exp(d*.00088),.006,1.29);
+    if(this.mode==='Tank')this.zoom=clamp(this.zoom*Math.exp(d*.00088),.006,1.95);
     if(this.mode==='Swim in')this.speed=clamp(this.speed*Math.exp(-d*.0013),1.2,14);
   }
   private safeMove(end:T.Vector3,snap=false){
@@ -46,7 +83,7 @@ export class Cameras{
     if(snap||Math.abs(c.z)>22||c.y>43){c.copy(end);return;}
     const len=c.distanceTo(end),steps=Math.ceil(len/.65);
     if(!steps)return;
-    const delta=end.clone().sub(c).multiplyScalar(1/steps);
+    delta.copy(end).sub(c).multiplyScalar(1/steps);
     for(let i=0;i<steps;i++){test.copy(c).add(delta);field.safe(test,2.18);if(field.at(test.x,test.y,test.z)>=2.00)c.copy(test);}
   }
   private followTarget(a:Creature){
@@ -54,13 +91,12 @@ export class Cameras{
     target.copy(a.p).addScaledVector(a.dir,len*.035);
     side.set(-a.dir.z,0,a.dir.x).normalize();if(side.z<0)side.negate();
     if(Math.abs(a.dir.x)<.06)side.set(1,0,0);
-    let best=-1e6;const chosen=vec();
-    for(const sign of [1,-1])for(const lift of (a.kind===5?[.18,.52,.86]:[.15,.45])){
-      const p=a.p.clone().addScaledVector(side,dist*sign).addScaledVector(a.dir,dist*(lift>.50?.24:-.21));p.y+=dist*lift;
+    let best=-1e6;head.copy(a.p).addScaledVector(a.dir,len*.38);
+    for(const sign of sides)for(const lift of (a.kind===5?shrimpLift:fishLift)){
+      const p=candidate.copy(a.p).addScaledVector(side,dist*sign).addScaledVector(a.dir,dist*(lift>.50?.24:-.21));p.y+=dist*lift;
       this.life.field.safe(p,2.25);
       let clear=9;
       for(let i=2;i<=7;i++){v.lerpVectors(a.p,p,i/7);clear=Math.min(clear,this.life.field.at(v.x,v.y,v.z));}
-      const head=a.p.clone().addScaledVector(a.dir,len*.38);
       const blocked=(!this.life.scape.visibleFrom(p,head)?13:0)+(!this.life.scape.visibleFrom(p,a.p)?9:0);
       const score=Math.min(clear,2.4)*2+(sign===1?2.15:0)-(lift-.15)*1.2-Math.abs(p.distanceTo(a.p)-dist)*.19-p.distanceTo(this.camera.position)*.04-blocked;
       if(score>best){best=score;chosen.copy(p);}
@@ -70,13 +106,33 @@ export class Cameras{
   update(dt:number,snap=false){
     const c=this.camera;this.idle+=dt;this.ripple=Math.max(0,this.ripple-dt*1.7);
     if(this.entering){
-      const prev=this.entering;this.entering=Math.max(0,this.entering-dt/.98);
+      const prev=this.entering;this.entering=Math.max(0,this.entering-dt/(this.entrySide?1.75:.98));
       const t=1-this.entering,sm=t*t*(3-2*t);
-      c.position.lerpVectors(this.enteredFrom,this.entryAim,sm);
-      if(prev>.19&&this.entering<=.19)this.ripple=1;
-      this.look.lerp(vec(this.entryAim.x,21,-4),1-Math.exp(-dt*7));c.lookAt(this.look);return;
+      if(!this.entrySide)c.position.lerpVectors(this.enteredFrom,this.entryAim,sm);
+      else if(t<.72){
+        const f=t/.72,damp=f*f*(3-2*f);target.set(0,22,0);
+        direction(this.entryYaw*(1-damp),this.entryPitch*(1-damp),front);
+        c.position.copy(target).addScaledVector(front,orbitLimit(target,front,mix(this.entryDistance,29,damp)));
+      }else c.position.lerpVectors(to.set(0,22,29),this.entryAim,(t-.72)/.28);
+      const edge=this.entrySide?.13:.19;if(prev>edge&&this.entering<=edge)this.ripple=1;
+      this.look.lerp(target.set(this.entryAim.x,21,-4),1-Math.exp(-dt*7));c.lookAt(this.look);return;
     }
-    let cfov=this.mode==='Tank'?10.4:this.mode==='Follow'?38:61;
+    if(this.mode==='Tank'){
+      const f=snap?1:1-Math.exp(-dt*8);
+      if(this.idle>20&&!this.capture)this.yaw+=dt*.095*Math.min(1,(this.idle-20)*.3);
+      this.orbitYaw=mix(this.orbitYaw,this.yaw,f);this.orbitPitch=mix(this.orbitPitch,this.pitch,f);this.orbitZoom=mix(this.orbitZoom,this.zoom,f);
+      this.panAt.lerp(this.panTo,f);
+      const halfH=Math.max(45/((this.capture?.93:.822)*c.aspect),this.capture?24.8:29.0);
+      const wanted=22.5+halfH/halfLens*this.orbitZoom;
+      target.set(0,this.capture?23.5:24.5,0).add(this.panAt);
+      direction(this.orbitYaw,this.orbitPitch,front);
+      const distance=orbitLimit(target,front,wanted);
+      const fov=T.MathUtils.radToDeg(2*Math.atan(halfLens*Math.max(1,wanted/distance)));
+      if(Math.abs(c.fov-fov)>.0001){c.fov=fov;c.updateProjectionMatrix();}
+      c.position.copy(target).addScaledVector(front,distance);this.look.copy(target);c.lookAt(target);
+      this.orbitDistance=this.focusDistance=distance;return;
+    }
+    let cfov=this.mode==='Follow'?38:61;
     if(this.still==='carpet-close')cfov=33;
     if(this.still==='school-inside')cfov=56;
     if(this.still==='surface-under')cfov=77;
@@ -89,16 +145,6 @@ export class Cameras{
       target.lerpVectors(a.p,b.p,.42);target.z-=.5;
       c.position.set(target.x+2.8,target.y+7.0,36.0);this.look.copy(target);c.lookAt(target);
       this.focusDistance=c.position.distanceTo(target);return;
-    }
-    if(this.mode==='Tank'){
-      const extra=this.idle>20&&!this.capture?Math.sin((this.idle-20)*.049)*.075:0;
-      const halfH=Math.max(45/((this.capture?.93:.822)*c.aspect),this.capture?24.8:29.0);
-      const phi=this.yaw+extra,edge=Math.min(45/Math.max(.0001,Math.abs(Math.sin(phi))),22.5/Math.max(.0001,Math.abs(Math.cos(phi))));
-      const d=Math.max((edge+1.1)/Math.cos(this.pitch),22.5+(halfH/Math.tan(T.MathUtils.degToRad(c.fov*.5)))*this.zoom);
-      const y=this.capture?23.5:24.5;
-      target.set(0,y,0);to.set(Math.sin(this.yaw+extra)*Math.cos(this.pitch)*d,y+Math.sin(this.pitch)*d,Math.cos(this.yaw+extra)*Math.cos(this.pitch)*d);
-      if(snap)c.position.copy(to);else c.position.lerp(to,1-Math.exp(-dt*7));
-      this.focusDistance=d;this.look.lerp(target,snap?1:1-Math.exp(-dt*6));c.lookAt(this.look);return;
     }
     if(this.mode==='Follow'&&this.follow){
       const pos=this.followTarget(this.follow);
@@ -114,8 +160,8 @@ export class Cameras{
     }
     if(this.glide){
       this.glideTime+=dt;const u=(this.glideTime/74)%1;
-      to.copy(tour.getPointAt(u));if(!snap)to.lerpVectors(c.position,to,1-Math.exp(-dt*1.8));
-      this.safeMove(to,snap);target.copy(tour.getPointAt((u+.10)%1));
+      tour.getPointAt(u,to);if(!snap)to.lerpVectors(c.position,to,1-Math.exp(-dt*1.8));
+      this.safeMove(to,snap);tour.getPointAt((u+.10)%1,target);
       focus.set(Math.sin(u*Math.PI*2-.8)*15,15+7*Math.sin(u*Math.PI*2+1.7),.8);
       if(u>.56&&u<.87){this.life.school(0,this.life.time,v);focus.lerp(v,Math.sin((u-.56)/.31*Math.PI)*.75);}
       target.lerp(focus,.61);this.look.lerp(target,snap?1:1-Math.exp(-dt*1.75));c.lookAt(this.look);this.focusDistance=c.position.distanceTo(target);
@@ -131,7 +177,10 @@ export class Cameras{
   photo(name:string){
     this.still=null;this.entering=0;
     if(['front-wide','three-quarter','side-glass','feed-frenzy','night'].includes(name)){
-      this.yaw=name==='side-glass'?-.873:name==='three-quarter'?-.483:0;this.pitch=name==='side-glass'?.14:name==='three-quarter'?.105:.013;this.zoom=name==='three-quarter'?1.015:1;this.tank(true);
+      this.yaw=name==='side-glass'?-.873:name==='three-quarter'?-.483:0;this.pitch=name==='side-glass'?.14:name==='three-quarter'?.105:.013;this.zoom=name==='three-quarter'?1.015:1;
+      this.panTo.set(0,0,0);this.tank(true);
+    }else if(name==='orbit-back'||name==='orbit-side'||name==='orbit-top'){
+      this.orbit(name==='orbit-back'?180:name==='orbit-side'?90:22,name==='orbit-top'?70:15);
     }else if(name==='follow-rasbora'||name==='moss-shrimp')this.followFish(this.life.groups[name==='moss-shrimp'?5:1][0],true);
     else if(name==='glide'){this.swim(true);this.setGlide(true);this.update(0,true);}
     else{this.swim(true);this.still=name;this.update(0,true);}
