@@ -2,6 +2,7 @@ import * as T from 'three';
 import {random,vec} from './shared';
 import {windowFrame} from './room-layout';
 import {roomUniforms,roomLightDeclarations} from './room-materials';
+import {wetGlassGLSL} from './weather';
 
 const {x:wall,bottom,top,far,near}=windowFrame;
 const planeVertex=`
@@ -122,13 +123,14 @@ export function cityWindow(parent:T.Object3D){
   function material(fragmentShader:string,uniforms:Record<string,T.IUniform>={},transparent=false){
     return new T.ShaderMaterial({uniforms:{...roomUniforms,...uniforms},vertexShader:planeVertex,fragmentShader,side:T.DoubleSide,transparent,depthWrite:!transparent});
   }
-  plane(9600,5120,-3250,560,material(roomLightDeclarations+windowRay+`
+  plane(9600,5120,-3250,560,material(roomLightDeclarations+windowRay+wetGlassGLSL+`
     float puff(vec2 p){
       return sin(p.x+sin(p.y*.85)*.85)*.48+sin(p.y*1.62-p.x*.38)*.32+sin(p.x*2.78+p.y*.60)*.20;
     }
     void main(){
       vec2 q=windowPoint();aperture(q);
-      vec3 view=normalize(worldPoint-cameraPosition),col=skyColor(view);
+      vec2 shift=roomRain>.01?windowWater(q).xy:vec2(0.);
+      vec3 view=normalize(worldPoint-cameraPosition+vec3(0.,shift.y,shift.x)*5.),col=skyColor(view);
       vec2 p=vec2(view.z*11.+roomSeconds*.009,view.y*16.);
       float cloud=smoothstep(.19,.68,puff(p)+puff(p*1.68-2.)*.23)*smoothstep(-.10,.23,view.y);
       vec3 cloudColor=mix(vec3(.89,.91,.94),vec3(.77,.34,.23),roomWarm);
@@ -145,13 +147,17 @@ export function cityWindow(parent:T.Object3D){
     [2,-2060,5650,1700,-10],[1,-1230,3860,1165,66],[0,-685,2440,825,88]
   ]){
     const {facades,windows}=buildings(level);
-    const layer=plane(w,h,x,y,material(roomLightDeclarations+windowRay+`
+    const layer=plane(w,h,x,y,material(roomLightDeclarations+windowRay+wetGlassGLSL+`
       uniform sampler2D facades,windows;
       uniform float distanceHaze;
+      uniform vec2 layerSize;
       float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
       void main(){
         vec2 q=windowPoint();aperture(q);
-        vec4 base=texture2D(facades,cityUv);
+        vec4 lens=roomRain>.01?windowWater(q):vec4(0.);
+        float distanceRatio=(cameraPosition.x-worldPoint.x)/max(8.,cameraPosition.x-${wall.toFixed(2)});
+        vec2 uv=cityUv+lens.xy*distanceRatio*3.35/layerSize;
+        vec4 base=texture2D(facades,uv,lens.w*3.1);
         if(base.a<.50)discard;
         vec3 direction=normalize(worldPoint-cameraPosition);
         vec3 tint=mix(vec3(.97,.98,1.06),vec3(1.12,.82,.70),roomWarm);
@@ -160,8 +166,14 @@ export function cityWindow(parent:T.Object3D){
         vec3 haze=skyColor(direction)*vec3(.75,.80,.92);
         col=mix(col,haze,distanceHaze+roomRain*.48);
         if(roomDark>.03){
-          vec4 lit=texture2D(windows,cityUv);
-          float phase=hash(floor(cityUv*vec2(176.,128.)));
+          vec4 lit=texture2D(windows,uv);
+          if(roomRain>.01){
+            float radius=.00085+.0016*lens.w;
+            vec4 bloom=textureLod(windows,uv+vec2(radius,0.),1.65)+textureLod(windows,uv-vec2(radius,0.),1.65)+
+              textureLod(windows,uv+vec2(0.,radius*2.2),1.65)+textureLod(windows,uv-vec2(0.,radius*2.2),1.65);
+            lit=mix(lit,bloom*.28,roomRain*.65);
+          }
+          float phase=hash(floor(uv*vec2(176.,128.)));
           float toggle=mix(1.,smoothstep(-.19,.19,sin(roomHour*1.67+phase*63.)),step(.82,phase));
           float aviation=step(.91,lit.a);
           float lamp=lit.a*mix(toggle,.08+.92*pow(.5+.5*sin(roomSeconds*2.7+phase*12.),4.),aviation);
@@ -169,7 +181,7 @@ export function cityWindow(parent:T.Object3D){
         }
         gl_FragColor=vec4(col,1.);
       }
-    `,{facades:{value:facades},windows:{value:windows},distanceHaze:{value:[.045,.15,.27][level]}}));
+    `,{facades:{value:facades},windows:{value:windows},layerSize:{value:new T.Vector2(w,h)},distanceHaze:{value:[.045,.15,.27][level]}}));
     layer.name=['near rooftops','apartment facades','distant towers'][level];
   }
   plane(4300,18,-1040,-36,material(roomLightDeclarations+windowRay+`
@@ -186,10 +198,23 @@ export function cityWindow(parent:T.Object3D){
       gl_FragColor=vec4(col,1.);
     }
   `));
+  const pane=plane(near-far,top-bottom,wall+.22,(top+bottom)*.5,material(roomLightDeclarations+windowRay+wetGlassGLSL+`
+    void main(){
+      vec2 p=worldPoint.zy;
+      vec4 lens=windowWater(p);
+      if(lens.z<.009)discard;
+      vec3 d=normalize(cameraPosition-worldPoint);
+      float grazing=pow(1.-abs(d.x),2.);
+      vec3 reflection=mix(vec3(.46,.58,.69),vec3(.22,.28,.45),roomDark);
+      gl_FragColor=vec4(reflection,lens.z*(.63+.45*grazing));
+    }`,{},true));
+  pane.position.z=(near+far)*.5;
+  pane.name='rain on window glass';
+  pane.renderOrder=-1;
   const windowBox=new T.Box3(vec(wall-2,bottom,far),vec(wall+6,top,near));
   const frustum=new T.Frustum(),viewMatrix=new T.Matrix4();
   return {group,visible(camera:T.PerspectiveCamera){
     frustum.setFromProjectionMatrix(viewMatrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
-    group.visible=frustum.intersectsBox(windowBox);
+    group.visible=frustum.intersectsBox(windowBox);pane.visible=roomUniforms.roomRain.value>.003;
   }};
 }

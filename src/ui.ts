@@ -3,6 +3,7 @@ import {Cameras} from './camera';
 import {WaterSound} from './interactions';
 import {species} from './animals/catalog';
 import {ApartmentDay,lampModes,presets,tankModes,timeLabel,LampMode,TankMode} from './day';
+import {WindowWeather,WeatherMode,weatherModes} from './weather';
 const strokes:Record<string,string>={
   Room:'<path d="M4 17.5V7l8-3 8 3v10.5M3 18h18M8 18v-5h8v5M6 13v3m12-3v3"/><path d="M9 8h6"/>',
   Time:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.1 1.8"/>',
@@ -24,7 +25,7 @@ const strokes:Record<string,string>={
   orbit:'<path d="M19 9c2.8 1.8 2.2 4.3-1.7 6.1-4.6 2.1-11.3 2-14.2-.3-2.1-1.7-.9-4 2.6-5.6M16 7l3.7 1.6-1 3.6"/><circle cx="11" cy="11.5" r="2"/>'
 };
 export const icon=(key:string,size=21)=>'<svg aria-hidden="true" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">'+(strokes[key]||strokes.Light)+'</svg>';
-export function interfaceUI(root:HTMLElement,rig:Cameras,life:AquariumLife,sound:WaterSound,day:ApartmentDay,gpu:string,getAlgae:()=>number,setAlgae:(value:number)=>void){
+export function interfaceUI(root:HTMLElement,rig:Cameras,life:AquariumLife,sound:WaterSound,day:ApartmentDay,weather:WindowWeather,gpu:string,getAlgae:()=>number,setAlgae:(value:number)=>void){
   let panel='',armed=false,thumbs:string[]=[],chosen=0,lastFollow='';
   let fps=0,fpsOutput:HTMLOutputElement|null=null;
   const actions=['Tank','Room','Follow','Swim in','Feed','Time','Sound','Species'];
@@ -45,6 +46,7 @@ export function interfaceUI(root:HTMLElement,rig:Cameras,life:AquariumLife,sound
       html+='<div class="time-controls"><div class="time-header"><button data-live aria-pressed="'+day.live+'"><i></i>Live</button><output data-time-readout for="day-time">'+timeLabel(day.displayHour)+'</output><button data-lapse aria-pressed="'+day.lapse+'">'+(day.lapse?'End day-lapse':'Day-lapse')+'</button></div>';
       html+='<input id="day-time" aria-label="Time of day" type="range" min="0" max="1439" value="'+Math.floor(day.displayHour*60)+'"><div class="time-marks" aria-hidden="true"><span>'+icon('Night',12)+'00:00</span><span>'+icon('Light',12)+'12:00</span><span>24:00'+icon('Night',12)+'</span></div>';
       html+=segmented('light',Object.keys(presets),day.selection)+'</div>';
+      html+='<fieldset><legend>Weather</legend>'+segmented('weather',weatherModes.map(s=>s[0].toUpperCase()+s.slice(1)),weather.mode[0].toUpperCase()+weather.mode.slice(1))+'</fieldset>';
       html+='<fieldset><legend>Tank light</legend>'+segmented('tank-light',tankModes,day.tankMode)+'<small data-boost'+(day.boosted?'':' hidden')+'>Lights on for an hour</small></fieldset>';
       html+='<fieldset><legend>Floor lamp</legend>'+segmented('lamp',lampModes,day.lampMode)+'<div class="range-row"><label for="lamp-level">Brightness</label><input id="lamp-level" type="range" min="0" max="100" value="'+Math.round(day.lampLevel*100)+'"></div></fieldset>';
       html+='<div class="audio-controls algae-control"><label for="algae">Algae <output for="algae">'+getAlgae()+'%</output></label><input id="algae" type="range" min="0" max="100" value="'+getAlgae()+'"></div>';
@@ -113,6 +115,7 @@ export function interfaceUI(root:HTMLElement,rig:Cameras,life:AquariumLife,sound
     if(el.hasAttribute('data-light')){day.choose(el.dataset.light!);frame();return;}
     if(el.hasAttribute('data-live')){day.setLive(!day.live);frame();return;}
     if(el.hasAttribute('data-lapse')){day.dayLapse();frame();return;}
+    if(el.hasAttribute('data-weather')){weather.set(el.dataset.weather!.toLowerCase() as WeatherMode);renderPanel();return;}
     if(el.hasAttribute('data-tank-light')){day.tank(el.dataset.tankLight as TankMode);renderPanel();return;}
     if(el.hasAttribute('data-lamp')){day.lampMode=el.dataset.lamp as LampMode;renderPanel();return;}
     if(el.hasAttribute('data-mute')){sound.level(sound.volume,!sound.muted);renderPanel();sync();return;}
