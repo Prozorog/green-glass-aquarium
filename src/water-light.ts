@@ -10,7 +10,7 @@ float waterLight(vec3 p,float time){
   vec2 uv=waveUV(at-lens.yz*depth*.155);
   vec2 spread=vec2(.0019,.0030)*depth/39.;
   float line=texture2D(waveMap,uv+spread).a*.60+texture2D(waveMap,uv-spread).a*.40;
-  return mix(.37,.28,smoothstep(24.,70.,distance(cameraPosition,p)))*smoothstep(.22,.91,line);
+  return mix(.44,.43,smoothstep(24.,70.,distance(cameraPosition,p)))*smoothstep(.29,.91,line);
 }
 float depthLight(float y){return mix(.60,1.,clamp((y-4.)/39.,0.,1.));}
 `;

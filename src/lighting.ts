@@ -24,7 +24,7 @@ export function wet<TM extends T.MeshStandardMaterial>(mat:TM,patina?:'wood'|'ro
         'if(algae>.001){vec2 grain=aqWorld.xz*.34+vec2(aqWorld.y*.24,-aqWorld.y*.33);float mottling=smoothstep(.40,.79,patinaNoise(grain)*.75+.25*patinaNoise(grain*4.1));'+color+'}');
     }
     shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',
-      'if(aqUp>.02&&aqWorld.y+.127*aqWorld.z>6.01)outgoingLight+=(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse*.48)*waterLight(aqWorld,aqClock)*smoothstep(.02,.78,aqUp)*(1.-aqNight);outgoingLight+=reflectedLight.directDiffuse*(movingShade(aqWorld)-1.);outgoingLight*=mix(1.,depthLight(aqWorld.y),waterEnabled);\n#include <opaque_fragment>');
+      'if(aqUp>.02&&aqWorld.y+.127*aqWorld.z>6.01)outgoingLight+=(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse*.76)*waterLight(aqWorld,aqClock)*smoothstep(.02,.72,aqUp)*(1.-aqNight);outgoingLight+=reflectedLight.directDiffuse*(movingShade(aqWorld)-1.);outgoingLight*=mix(1.,depthLight(aqWorld.y),waterEnabled);\n#include <opaque_fragment>');
   };
   if(patina)mat.customProgramCacheKey=()=>patina+'-wet-patina';
   return mat;

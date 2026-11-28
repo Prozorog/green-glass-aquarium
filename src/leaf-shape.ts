@@ -7,7 +7,11 @@ export const isGroundCover=(kind:LeafKind)=>kind==='moss'||kind==='carpet';
 export function leafWidth(kind:LeafKind,t:number){
   const sine=Math.max(0,Math.sin(Math.PI*t));
   if(kind==='carpet')return sine**.58*57/128*(1.17-.31*t);
-  if(kind==='feather'||kind==='moss')return .48*Math.min(1,t*8);
+  if(kind==='feather'){
+    const v=clamp((t-.055)/.94,0,1);
+    return Math.max(.035,(.13+.35*Math.sin((.065+v*.935)*Math.PI))*(1-.35*v)+.026);
+  }
+  if(kind==='moss')return .48*Math.min(1,t*8);
   const width=kind==='crypt'?sine**.75*52/128*(1+.095*Math.sin(t*43)):
     sine**(kind==='fern'?.76:.80)*54/128*(.82+.31*t);
   return isRosette(kind)?width*(.16+.84*T.MathUtils.smoothstep(t,.07,.22)):width;
@@ -39,7 +43,7 @@ export function leafSurface(kind:LeafKind,far=false){
     }
   }
   if(!isGroundCover(kind)){
-    append(isRosette(kind)?16:4,isRosette(kind)?4:2,(u,t,out)=>profile(kind,u,t,out),
+    append(isRosette(kind)?16:kind==='feather'?6:4,isRosette(kind)?4:2,(u,t,out)=>profile(kind,u,t,out),
       (u,t)=>kind==='feather'?.5+(2*u-1)*leafWidth(kind,t):leafAxis(t)+(2*u-1)*leafWidth(kind,t)*1.025);
   }else{
     function small(origin:T.Vector3,angle:number,lean:number,width:number,length:number,bow:number,rows:number){

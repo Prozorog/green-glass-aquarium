@@ -12,6 +12,7 @@ import {vec} from './shared';
 import {motionShadows} from './motion-shadows';
 import {algae} from './algae';
 import {roomReflectionUniforms} from './room-light';
+import {roomUniforms} from './room-materials';
 import type {GpuTimers} from './gpu-timers';
 export type Housing=ReturnType<typeof housing>;
 export function createRenderer(canvas:HTMLCanvasElement,studio=false){
@@ -21,7 +22,9 @@ export function createRenderer(canvas:HTMLCanvasElement,studio=false){
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
   renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.96;renderer.outputColorSpace=T.SRGBColorSpace;
   renderer.info.autoReset=false;
-  return {renderer,gpu,lite:/iris|intel.*graphics|swiftshader/i.test(gpu)};
+  const lite=/iris|intel.*graphics|swiftshader/i.test(gpu);
+  if(lite)renderer.setOpaqueSort((a,b)=>a.groupOrder-b.groupOrder||a.renderOrder-b.renderOrder||a.z-b.z||a.material.id-b.material.id);
+  return {renderer,gpu,lite};
 }
 export function studioEnvironment(renderer:T.WebGLRenderer,scene:T.Scene){
   const w=192,h=96,pixels=new Uint16Array(w*h*4);
@@ -44,6 +47,9 @@ export function optics(renderer:T.WebGLRenderer,scene:T.Scene,house:Housing,lite
   const top=tankMirror(renderer,scene,vec(0,1,0),vec(0,43,0),lite?384:640,history);
   const panes=paneMirrors(renderer,scene,lite?320:704,history),visible:ReturnType<typeof tankMirror>[]=[];
   const surfaceBounds=new T.Box3(vec(-44.5,42.6,-22),vec(44.5,43.4,22));
+  const tankCorners:T.Vector4[]=[];
+  for(const x of [-45.7,45.7])for(const y of [0,52])for(const z of [-22.8,22.8])tankCorners.push(new T.Vector4(x,y,z,1));
+  const point=new T.Vector4(),tankScreen={value:new T.Vector4(0,0,1,1)};
   const frustum=new T.Frustum(),clipMatrix=new T.Matrix4();
   const post=new T.Scene(),cam=new T.Camera();
   const shaftTarget=lite?new T.WebGLRenderTarget(1,1,{format:T.RedFormat,type:T.HalfFloatType,depthBuffer:false}):undefined;
@@ -53,7 +59,7 @@ export function optics(renderer:T.WebGLRenderer,scene:T.Scene,house:Housing,lite
     vertexShader:fullVertex,
     toneMapped:false,fragmentShader:[volumeGLSL,displayGLSL,waveSample,'uniform sampler2D source;uniform float waterEnabled;uniform float clock;',surfaceGLSL,paneGLSL,
       lite?'uniform sampler2D shaftImage;uniform float shaftWeight;':shaftGLSL(false),
-      'uniform float proof;uniform sampler2D depthMap,motesImage;uniform vec2 px;uniform vec2 nearFar;uniform float focus;uniform float dof;uniform float crossing;varying vec2 q;',
+      'uniform float proof;uniform sampler2D depthMap,motesImage;uniform vec2 px;uniform vec2 nearFar;uniform float focus;uniform float dof;uniform float crossing;uniform vec4 tankScreen;varying vec2 q;',
       lite?`float luma(vec3 c){return dot(c,vec3(.25,.66,.09));}
       vec3 antialias(vec2 uv,vec3 c){
         float a=luma(texture2D(source,uv+vec2(-px.x,px.y)).rgb), b=luma(texture2D(source,uv+px).rgb);
@@ -64,7 +70,9 @@ export function optics(renderer:T.WebGLRenderer,scene:T.Scene,house:Housing,lite
         edge=clamp(edge/(min(abs(edge.x),abs(edge.y))+max(.01,(a+b+d+e)*.04)),vec2(-3.),vec2(3.))*px;
         return mix(c,(texture2D(source,uv-edge*.27).rgb+texture2D(source,uv+edge*.27).rgb)*.5,.72);
       }`:'',
-      'void main(){vec2 delta=q-.5;float dist=length(delta);vec2 uv=q+normalize(delta+vec2(.00001))*sin(dist*50.-(1.-crossing)*19.)*.007*crossing;',
+      'void main(){vec2 uv=q;if(crossing>.001){vec2 delta=q-.5;float dist=length(delta);uv+=normalize(delta+vec2(.00001))*sin(dist*50.-(1.-crossing)*19.)*.007*crossing;}',
+      'if(proof<.5&&dof<.01&&(any(lessThan(uv,tankScreen.xy))||any(greaterThan(uv,tankScreen.zw)))){vec3 dry=texture2D(source,uv).rgb;'+
+        (lite?'dry=antialias(uv,dry);':'')+'gl_FragColor=vec4(displayRGB(dry),1.);return;}',
       'vec3 c=texture2D(source,uv).rgb;float dep=texture2D(depthMap,uv).x;',
       'float z=nearFar.x*nearFar.y/(nearFar.y-dep*(nearFar.y-nearFar.x));float coc=clamp(abs(z-focus)/max(1.,z)*2.3,0.,2.1)*dof;',
       lite?'if(coc>.18){vec2 r=px*coc*vec2(.89,.54);c=(c*2.+texture2D(source,uv+r).rgb+texture2D(source,uv-r).rgb)*.25;}else c=antialias(uv,c);':
@@ -78,11 +86,12 @@ export function optics(renderer:T.WebGLRenderer,scene:T.Scene,house:Housing,lite
           +texture2D(source,uv+vec2(pixel.x,-pixel.y)).rgb+texture2D(source,uv+vec2(-pixel.x,pixel.y)).rgb;
         c=mix(c,resolved*.25,.57*smoothstep(112.,210.,z));
       }`,
-      'float topHit=-1.;if(waterEnabled>.5){c=interfaceTop(c,uv,ray,length(p-eye),topHit);float stop=topHit>0.?topHit:length(p-eye);if(path>.005){c=paneAt(c,uv,ray,seg.y,stop,false);c=paneAt(c,uv,ray,seg.x,stop,true);}if(topHit>0.){halo=vec3(0.);seg=waterBox(eye,ray,topHit);path=seg.y-seg.x;}}',
+      'float topHit=-1.;if(waterEnabled>.5){c=interfaceTop(c,uv,ray,length(p-eye),topHit);float stop=topHit>0.?topHit:length(p-eye);if(path>.005){c=paneAt(c,uv,ray,seg.x,stop,true);c=paneAt(c,uv,ray,seg.y,stop,false);}if(topHit>0.){halo=vec3(0.);seg=waterBox(eye,ray,topHit);path=seg.y-seg.x;}}',
       'if(enableVolume>.5&&waterEnabled>.5&&path>.001)c=waterVolume(c,eye+ray*(seg.x+seg.y)*.5,path);',
       'if(waterEnabled>.5){c+=texture2D(motesImage,uv).rgb;'+(lite?'if(shaftWeight>.5)c+=vec3(.91,1.,.79)*texture2D(shaftImage,uv).r;':'c+=vec3(.91,1.,.79)*shafts(ray,seg);')+'}float bin=path<=10.?1.:path<=20.?2.:path<=35.?3.:4.;',
       'gl_FragColor=vec4(displayRGB(c+halo*.047),proof>.5?bin/255.:1.);}'].join('\n')});
-  Object.assign(fx.uniforms,roomReflectionUniforms);
+  const {tankPower,moonPower,roomDark}=roomUniforms;
+  Object.assign(fx.uniforms,roomReflectionUniforms,{tankPower,moonPower,roomDark,tankScreen});
   post.add(fullTriangle(fx));
   if(shaftTarget){
     const {waveMap,depthMap,eye,cameraWorld,inverseProjection,clock,night,evening,enableVolume}=fx.uniforms;
@@ -127,7 +136,19 @@ export function optics(renderer:T.WebGLRenderer,scene:T.Scene,house:Housing,lite
       timers.end();
     }
     timers.run('suspended particles',()=>motes.draw(camera,focus,inside));
-    fx.uniforms.worldClip.value.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);fx.uniforms.inverseProjection.value.copy(camera.projectionMatrixInverse);fx.uniforms.cameraWorld.value.copy(camera.matrixWorld);fx.uniforms.eye.value.copy(camera.position);
+    const matrix=fx.uniforms.worldClip.value.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+    const rect=tankScreen.value;rect.set(0,0,1,1);
+    if(!inside){
+      rect.set(1,1,0,0);
+      for(const corner of tankCorners){
+        point.copy(corner).applyMatrix4(matrix);
+        if(point.w<.005){rect.set(0,0,1,1);break;}
+        const x=point.x/point.w*.5+.5,y=point.y/point.w*.5+.5;
+        rect.x=Math.min(rect.x,x-.009);rect.y=Math.min(rect.y,y-.013);
+        rect.z=Math.max(rect.z,x+.009);rect.w=Math.max(rect.w,y+.013);
+      }
+    }
+    fx.uniforms.inverseProjection.value.copy(camera.projectionMatrixInverse);fx.uniforms.cameraWorld.value.copy(camera.matrixWorld);fx.uniforms.eye.value.copy(camera.position);
     fx.uniforms.focus.value=focus;fx.uniforms.dof.value=inside?.72:0;fx.uniforms.crossing.value=ripple;
     fx.uniforms.nearFar.value.set(camera.near,camera.far);
     if(shaftTarget){

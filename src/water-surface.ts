@@ -1,7 +1,7 @@
 export const surfaceGLSL=`
 uniform sampler2D surfaceMirror;
 uniform mat4 surfaceMatrix;
-uniform float mirrorPixel,algae;
+uniform float mirrorPixel,algae,tankPower,moonPower,roomDark;
 #ifdef MIRROR_HISTORY
 uniform sampler2D priorSurfaceMirror;
 uniform mat4 priorSurfaceMatrix;
@@ -9,16 +9,21 @@ uniform float mixSurfaceMirror;
 #endif
 vec3 projected(sampler2D image,mat4 m,vec3 point,vec2 offset){
   vec4 clip=m*vec4(point,1.);vec2 coords=clip.xy/clip.w;
-  return textureLod(image,clamp(coords+offset,.001,.999),0.).rgb;
+  vec2 distances=min(coords,1.-coords);
+  float edge=smoothstep(.005,.045,min(distances.x,distances.y));
+  vec2 p=coords+offset*edge;
+  vec3 fallback=mix(vec3(.121,.117,.105),vec3(.017,.026,.049),roomDark);
+  if(clip.w<.001||edge<.001)return fallback;
+  return mix(fallback,textureLod(image,clamp(p,.003,.997),0.).rgb,edge);
 }
 vec3 ceilingLight(vec3 p,vec3 air){
   vec2 led=p.xz+air.xz*((50.74-p.y)/max(.045,air.y));
-  vec3 ceiling=mix(vec3(.226,.218,.191),vec3(.023,.036,.065),night);
+  vec3 ceiling=mix(vec3(.226,.218,.191),vec3(.023,.036,.065),roomDark);
   ceiling*=.82+.23*max(air.y,0.)+.11*smoothstep(-.6,.8,-air.x+air.z*.3);
   float across=abs(led.y+1.7),ends=1.-smoothstep(42.4,43.1,abs(led.x));
   float facet=wavesAt(p.xz).z;float diffusion=.29+.71*smoothstep(-.52,.44,cos(led.x*1.87+facet*12.)*.58+facet*2.1);
   float strip=(1.-smoothstep(.32,.86,across))*ends*diffusion;
-  return ceiling+mix(vec3(1.9,2.02,1.91),vec3(.075,.17,.45),night)*(strip+.078*ends*exp(-across*.60));
+  return ceiling+(vec3(1.9,2.02,1.91)*tankPower+vec3(.075,.17,.45)*moonPower)*(strip+.078*ends*exp(-across*.60));
 }
 vec3 interfaceTop(vec3 src,vec2 uv,vec3 ray,float stop,out float topHit){
   topHit=-1.;if(abs(ray.y)<.009)return src;
@@ -40,17 +45,10 @@ vec3 interfaceTop(vec3 src,vec2 uv,vec3 ray,float stop,out float topHit){
   vec3 bounce=reflect(ray,n);
   bool wetEye=abs(eye.x)<44.4&&abs(eye.z)<21.89&&eye.y<43.;
   if(below){
-    vec4 mirrorClip=surfaceMatrix*vec4(p,1.);
-    vec2 projectedUV=mirrorClip.xy/mirrorClip.w+bend;
-    vec2 reflectedUV=clamp(projectedUV,.003,.997);
-    vec3 reflection=texture2D(surfaceMirror,reflectedUV).rgb;
-    if(wetEye){
-      vec2 overflow=abs(projectedUV-.5)-.498;
-      reflection=mix(reflection,vec3(.145,.140,.125),smoothstep(-.002,.019,max(overflow.x,overflow.y)));
-    }
+    vec3 reflection=projected(surfaceMirror,surfaceMatrix,p,bend);
     if(!wetEye){
       vec2 spread=vec2(mirrorPixel*1.25,0.);
-      reflection=(reflection*2.+texture2D(surfaceMirror,reflectedUV+spread).rgb+texture2D(surfaceMirror,reflectedUV-spread).rgb)*.25;
+      reflection=(reflection*2.+projected(surfaceMirror,surfaceMatrix,p,bend+spread)+projected(surfaceMirror,surfaceMatrix,p,bend-spread))*.25;
     }
     #ifdef MIRROR_HISTORY
     if(mixSurfaceMirror<1.)reflection=mix(projected(priorSurfaceMirror,priorSurfaceMatrix,p,bend),reflection,mixSurfaceMirror);
@@ -70,7 +68,7 @@ vec3 interfaceTop(vec3 src,vec2 uv,vec3 ray,float stop,out float topHit){
     vec3 through=texture2D(source,clamp(uv+vec2(field.y,-field.z)*.012,.001,.999)).rgb;
     src=mix(through,ceilingLight(p,bounce),f);
     float glint=pow(max(0.,dot(bounce,normalize(vec3(-.12,.97,-.19)))),116.);
-    src+=vec3(.33,.37,.28)*glint*(1.-.84*night);
+    src+=vec3(.33,.37,.28)*glint*(tankPower+.11*moonPower);
   }
   float corners=smoothstep(34.,44.,abs(p.x))*smoothstep(13.,21.9,abs(p.z));
   float film=algae*.12*corners*smoothstep(-.12,.13,field.x*.54+.08*sin(p.x*.76+p.z*1.12));
