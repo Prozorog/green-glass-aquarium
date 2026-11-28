@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {cityWindow} from './city';
-import {bay,glslNumber as number,ground,lampPosition,roomFurniture} from './apartment-plan';
+import {bay,glslNumber as number,ground,lampPosition,lampShade,roomFurniture} from './apartment-plan';
 import {RoomLight,roomUniforms,roomLightGLSL} from './room-materials';
 import {clamp,random,vec} from './shared';
 import type {GpuTimers} from './gpu-timers';
@@ -9,6 +9,33 @@ import type {GpuTimers} from './gpu-timers';
 const mapWidth=512;
 const bias=new T.Matrix4().set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1);
 const initialRay=vec(.80,-.19,.56).normalize();
+
+function bakeLampShadows(renderer:T.WebGLRenderer,furniture:T.Group,transmit:T.Material[]){
+  const world=new T.Scene();world.background=new T.Color(0xffffff);
+  const target=new T.WebGLCubeRenderTarget(256,{minFilter:T.LinearFilter,magFilter:T.LinearFilter});
+  const camera=new T.CubeCamera(.5,lampShade.shadowRange,target);
+  const depth=new T.ShaderMaterial({side:T.DoubleSide,toneMapped:false,uniforms:{source:{value:lampPosition}},
+    vertexShader:`varying vec3 worldPoint;
+      void main(){vec4 p=modelMatrix*vec4(position,1.);worldPoint=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}`,
+    fragmentShader:`varying vec3 worldPoint;uniform vec3 source;
+      void main(){
+        float distance01=min(.9999,length(worldPoint-source)/${number(lampShade.shadowRange)});
+        vec2 bits=fract(distance01*vec2(1.,255.));bits.x-=bits.y/255.;
+        gl_FragColor=vec4(bits,0.,1.);
+      }`
+  });
+  furniture.updateWorldMatrix(true,true);
+  furniture.traverse(part=>{
+    if(!(part instanceof T.Mesh)||Array.isArray(part.material)||part.userData.moving||transmit.includes(part.material))return;
+    const caster=new T.Mesh(part.geometry,depth);
+    caster.matrix.copy(part.matrixWorld);caster.matrixAutoUpdate=false;world.add(caster);
+  });
+  const cabinet=new T.Mesh(new T.BoxGeometry(90,70.4,46),depth);
+  cabinet.position.y=ground+35.2;world.add(cabinet);
+  camera.position.copy(lampPosition);camera.update(renderer,world);
+  roomUniforms.lampShadow.value=target.texture;
+  cabinet.geometry.dispose();depth.dispose();
+}
 
 function sunShadows(renderer:T.WebGLRenderer,timers:GpuTimers){
   const world=new T.Scene(),camera=new T.OrthographicCamera(-204,204,164,-164,1,1000);
@@ -143,10 +170,10 @@ function sunDust(parent:T.Object3D){
   return clouds;
 }
 
-export function roomLight(renderer:T.WebGLRenderer,group:T.Group,timers:GpuTimers){
+export function roomLight(renderer:T.WebGLRenderer,group:T.Group,timers:GpuTimers,furniture:T.Group,transmit:T.Material[]){
   const city=cityWindow(group),shadows=sunShadows(renderer,timers),environment=reflectRoom(),dust=sunDust(group);
   return {
-    prepare:shadows.prepare,
+    async prepare(){await shadows.prepare();bakeLampShadows(renderer,furniture,transmit);},
     visible(camera:T.PerspectiveCamera){city.visible(camera);dust.visible=city.group.visible&&roomUniforms.sunStrength.value>.004;},
     update(state:RoomLight,seconds:number,dt:number,snap=false){
       const u=roomUniforms;

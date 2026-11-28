@@ -36,7 +36,9 @@ async function run(){
   const {renderer,gpu,lite}=createRenderer(canvas);const scene=new T.Scene();scene.background=new T.Color(0x86867d);
   const timers=gpuTimers(renderer);
   const environment=studioEnvironment(renderer,scene),camera=new T.PerspectiveCamera(24,innerWidth/innerHeight,.095,6200);
-  const lights=lighting(scene,lite),house=housing(scene),apartment=roomLight(renderer,house.group,timers);
+  const lights=lighting(scene,lite),house=housing(scene);
+  const {staticRoom,shade,cane,curtain}=house.room;
+  const apartment=roomLight(renderer,house.group,timers,staticRoom,[shade,cane,curtain]);
   const [data,skins]=await assets,scape=addScape(scene,data,lite,query.get('debug')==='plants'),life=new AquariumLife(scene,data,scape,skins,lite),rig=new Cameras(camera,life,capture);
   const shadows=lite?undefined:motionShadows(renderer,lights.led,[...scape.moving,...life.batches.flatMap(({low,high})=>[low.mesh,high.mesh])]);
   const pipeline=optics(renderer,scene,house,lite,capture,timers,shadows);

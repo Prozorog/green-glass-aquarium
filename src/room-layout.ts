@@ -3,7 +3,7 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {random,vec} from './shared';
 import {grainMaterial,roomUniforms} from './room-materials';
-import {bay,bookcase,ground,lampPosition,pendantPosition,room,table} from './apartment-plan';
+import {bay,bookcase,ground,lampPosition,lampShade,pendantPosition,room,sofaAngle,sofaPosition,sofaWidthScale,table} from './apartment-plan';
 
 export const rounded=(w:number,h:number,d:number,r:number)=>new RoundedBoxGeometry(w,h,d,r<1.7?1:2,r);
 
@@ -76,11 +76,12 @@ function seam(parent:T.Object3D,material:T.Material,x:number,y:number,z:number,w
 }
 
 function houseLeaf(parent:T.Object3D,mat:T.Material,start:T.Vector3,bearing:number,lean:number,length:number,width:number){
-  const shape=new T.PlaneGeometry(1,1,4,9),p=shape.attributes.position,uv=shape.attributes.uv;
+  const shape=new T.PlaneGeometry(1,1,6,12),p=shape.attributes.position,uv=shape.attributes.uv;
   for(let i=0;i<p.count;i++){
     const t=uv.getY(i),across=uv.getX(i)*2-1;
-    const span=width*Math.pow(Math.max(0,Math.sin(Math.PI*t)),.72)*(1.12-.34*t);
-    p.setXYZ(i,across*span,length*t,length*(.24*t*t+.071*across*across*Math.sin(Math.PI*t)));
+    const span=width*Math.pow(Math.max(0,Math.sin(Math.PI*t)),.64)*(1.17-.39*t);
+    p.setXYZ(i,across*span+.37*Math.sin(t*3.14159),length*t,
+      length*(.21*t*t+.10*across*across*Math.sin(Math.PI*t)+across*.018*Math.sin(t*12)));
   }
   shape.computeVertexNormals();
   const leaf=object(parent,shape,mat,start.x,start.y,start.z);
@@ -160,10 +161,10 @@ function framedPrint(parent:T.Object3D,oak:T.Material){
 
 export function furnish(group:T.Group){
   const staticRoom=new T.Group();group.add(staticRoom);
-  const oak=grainMaterial(0xa9825d,true,true),uprightOak=grainMaterial(0x9a6b46,false,true);
+  const oak=grainMaterial(0x947357,true,true),uprightOak=grainMaterial(0x876448,false,true);
   const walnut=grainMaterial(0x574031,false,true),dark=standard(0x27282b,.54);
-  const sofaFabric=cloth(0x5c5b48),seatFabric=cloth(0x666450),binding=cloth(0x524e3f);
-  const cushionFabric=cloth(0x817661),accentCushion=cloth(0x48493e),throwFabric=cloth(0x966244);
+  const sofaFabric=cloth(0x66634d),seatFabric=cloth(0x6a6753),binding=cloth(0x55513f);
+  const cushionFabric=cloth(0x827960),accentCushion=cloth(0x555247),throwFabric=cloth(0x775139);
   const rug=cloth(0x94816b),rugEdge=cloth(0x82705e);
   const offWhite=standard(0xbeb29b,.44),sageCeramic=standard(0x777a60,.45),tableStone=standard(0xb19778,.74);
   const steel=standard(0x62635e,.36);
@@ -180,12 +181,12 @@ export function furnish(group:T.Group){
     const m=object(contacts,new T.PlaneGeometry(w,d),contactMaterial,x,y,z);m.rotation.x=-Math.PI/2;
   }
 
-  soft(staticRoom,rug,-9,ground+.31,199,273,.63,226,.30);
-  for(const x of [-143,125])soft(staticRoom,rugEdge,x,ground+.65,199,1.2,.23,221,.11);
-  for(const z of [88,310])soft(staticRoom,rugEdge,-9,ground+.65,z,268,.23,1.3,.11);
+  soft(staticRoom,rug,3,ground+.31,179,273,.63,231,.30);
+  for(const x of [-131,137])soft(staticRoom,rugEdge,x,ground+.65,179,1.2,.23,226,.11);
+  for(const z of [65,293])soft(staticRoom,rugEdge,3,ground+.65,z,268,.23,1.3,.11);
 
-  const sofa=new T.Group();sofa.position.set(-131,0,204);sofa.rotation.y=-.21;staticRoom.add(sofa);
-  contact(-126,ground+.74,204,159,115);
+  const sofa=new T.Group();sofa.position.copy(sofaPosition);sofa.scale.x=sofaWidthScale;sofa.rotation.y=sofaAngle;staticRoom.add(sofa);
+  contact(sofaPosition.x-2,ground+.74,sofaPosition.z,112,156);
   for(const x of [-62,62])for(const z of [-39,39]){
     const m=object(sofa,new T.CylinderGeometry(2.9,2.15,9,14),walnut,x,ground+4.5,z);
     m.rotation.z=(x>0?-1:1)*.09;
@@ -193,32 +194,33 @@ export function furnish(group:T.Group){
   soft(sofa,sofaFabric,0,-51,0,147,23,95,6.8);
   object(sofa,cushion(143,53,23,.77),sofaFabric,0,-20.5,38).rotation.x=-.13;
   for(const x of [-63,63]){
-    const arm=object(sofa,cushion(23,41,88,.68),sofaFabric,x,-31,0);
+    const h=x<0?41:25,y=x<0?-31:-41;
+    const arm=object(sofa,cushion(23,h,88,.68),sofaFabric,x,y,0);
     arm.rotation.z=x>0?-.034:.034;
-    seam(sofa,binding,x,-15.4,0,18.8,81);
+    seam(sofa,binding,x,y+h*.39,0,18.8,81);
   }
   for(const x of [-28.8,28.8]){
     object(sofa,cushion(57,12,57,.66),seatFabric,x,-37.5,-7);
     seam(sofa,binding,x,-38.7,-7,55,54);
     object(sofa,cushion(60,42,17,.87),seatFabric,x,-16.8,25).rotation.x=-.18;
   }
-  for(const [x,angle,mat] of [[-38,-.21,accentCushion],[29,.22,cushionFabric]] as const){
-    const pad=new T.Group();pad.position.set(x,-15,19);pad.rotation.set(-.23,.19,angle);sofa.add(pad);
+  for(const [x,z,angle,mat] of [[-33,14,-.21,accentCushion],[18,-3,.39,cushionFabric]] as const){
+    const pad=new T.Group();pad.position.set(x,-12,z);pad.rotation.set(-.48,.18,angle);sofa.add(pad);
     object(pad,cushion(40,38,16,1.0),mat,0,0,0);
-    const hem=new T.Group();hem.rotation.x=Math.PI/2;pad.add(hem);seam(hem,binding,0,0,0,39,37);
   }
 
-  const cover=new T.PlaneGeometry(1,1,49,36),coverPoints=cover.attributes.position,coverUV=cover.attributes.uv;
-  const crossArm=new T.CatmullRomCurve3([
-    vec(22,-30.2,0),vec(40,-26,0),vec(48,-17,0),vec(53,-8.2,0),vec(60,-6.7,0),
-    vec(68,-6.9,0),vec(74,-10,0),vec(77.7,-17.7,0),vec(78.2,-35,0),vec(77.3,-53,0)
+  const cover=new T.PlaneGeometry(1,1,64,43),coverPoints=cover.attributes.position,coverUV=cover.attributes.uv;
+  const drape=new T.CatmullRomCurve3([
+    vec(0,-30.,10),vec(0,-29.8,-10),vec(0,-29.3,-23),vec(0,-30.1,-31),vec(0,-32.,-37.5),
+    vec(0,-37.,-43),vec(0,-45.,-48.9),vec(0,-51.,-49.8),vec(0,-62.,-47.9)
   ]);
   const foldAt=(u:number,v:number,out:T.Vector3)=>{
-    crossArm.getPoint(v,out);
-    const ridges=Math.sin(u*26+v*2.4)*.77+Math.sin(u*72-v*3.14)*.25;
-    out.x+=ridges*(.42+.17*v);
-    out.y+=ridges*(1.02-.30*v);
-    out.z=-43+u*50+2.1*Math.sin(v*3.1+u*5)+.69*Math.sin(u*24);
+    drape.getPoint(v,out);
+    const phi=u*27.4+v*3.4+Math.sin(v*4.5)*.72;
+    const ridges=Math.sin(phi)*1.02+Math.sin(u*56.3-v*4.1)*.39;
+    out.x=-35+u*87+1.5*Math.sin(v*3.7+u*8.1);
+    out.y+=ridges*(.70-.39*v)+1.05+v*1.8*Math.sin(u*7.2);
+    out.z+=ridges*(.30-.96*v)-v*.73;
     return out;
   };
   const foldPoint=vec();
@@ -228,10 +230,14 @@ export function furnish(group:T.Group){
   }
   cover.computeVertexNormals();throwFabric.side=T.DoubleSide;
   object(sofa,cover,throwFabric,0,0,0);
-  for(let i=0;i<31;i++){
-    const a=foldAt(i/30,1,vec()),b=a.clone().add(vec(.46,-1.6,.47*Math.sin(i*3.1)));
-    const c=b.clone().add(vec(-.1,-.6-rand()*1.35,.24));
-    line(sofa,throwFabric,[a,b,c],.105);
+  for(let i=0;i<55;i++){
+    const a=foldAt(i/54,1,vec()),b=a.clone().add(vec(.39*Math.sin(i*3.1),-1.5,-.37));
+    const c=b.clone().add(vec(.26,-.6-rand()*2.1,-.11));
+    line(sofa,throwFabric,[a,b,c],.095);
+  }
+  for(const u of [0,1]){
+    const hem=Array.from({length:27},(_,i)=>foldAt(u,i/26,vec()));
+    line(sofa,throwFabric,hem,.21);
   }
 
   contact(table.x,ground+.74,table.z,45,45);
@@ -252,7 +258,7 @@ export function furnish(group:T.Group){
   ],28);
   saucer.name='Mug coaster';
   openBook(staticRoom,table.x+5.1,table.top+.035,table.z-8.8,walnut);
-  const steamPoints=new Float32Array(27*3);
+  const steamPoints=new Float32Array(58*3);
   for(let i=0;i<steamPoints.length;i++)steamPoints[i]=rand();
   const steamGeometry=new T.BufferGeometry();
   steamGeometry.setAttribute('position',new T.BufferAttribute(steamPoints,3));
@@ -263,14 +269,14 @@ export function furnish(group:T.Group){
       varying float haze;
       void main(){
         float age=fract(position.x+roomSeconds*(.16+.06*position.y));
-        vec3 p=vec3(sin(age*7.+position.y*4.+roomSeconds*.3)*(age*2.2+.34),age*15.,
-          cos(age*5.+position.z*4.)*(age*1.3+.38));
+        vec3 p=vec3(sin(age*7.4-roomSeconds*.71)*(age*3.8+.31)+(position.y-.5)*age*3.0,age*15.7,
+          cos(age*4.8+position.z*2.2)*(age*1.4+.38));
         vec4 v=modelViewMatrix*vec4(p,1.);
         gl_Position=projectionMatrix*v;
-        gl_PointSize=clamp((590.+age*2730.)/max(29.,-v.z),2.,20.);
+        gl_PointSize=clamp((720.+age*3120.)/max(29.,-v.z),3.,25.);
         haze=smoothstep(.01,.23,age)*(1.-smoothstep(.47,1.,age));
       }`,
-    fragmentShader:`varying float haze;void main(){vec2 p=gl_PointCoord*2.-1.;float a=exp(-dot(p,p)*5.)*haze*.084;gl_FragColor=vec4(.42,.37,.31,a);}`
+    fragmentShader:`varying float haze;void main(){vec2 p=gl_PointCoord*2.-1.;float a=exp(-dot(p,p)*4.9)*haze*.104;gl_FragColor=vec4(.53,.48,.42,a);}`
   });
   const steam=new T.Points(steamGeometry,steamMaterial);
   steam.position.set(cupX,table.top+8,cupZ);steam.frustumCulled=false;steam.renderOrder=7;group.add(steam);
@@ -313,12 +319,13 @@ export function furnish(group:T.Group){
       soft(shelf,paper,x,y+3.24+i*2.65,z+7.8-i*.46,20.7-i*1.8,1.45,.26,.09);
     }
   }
-  pottedPlant(shelf,-29,209.9,7,8.2,sageCeramic,greens,true);
+  pottedPlant(shelf,-49,209.9,7,8.2,sageCeramic,greens,true);
   pottedPlant(shelf,50,128.0,4,5.7,offWhite,greens);
-  const vaseX=-12,vaseY=89.9,vaseZ=7;
-  turn(shelf,standard(0x77614a,.47),vaseX,vaseY,vaseZ,[
-    [.05,0],[10,0],[12.9,2.9],[14.5,8.3],[13,15.4],[8.2,19.3],[5.12,21.3],[5.25,22.2],[4.4,22.2],[4.15,20],[6,18]
-  ],38);
+  const vaseX=-26,vaseY=89.9,vaseZ=7,vaseFinish=standard(0x756252,.46);
+  turn(shelf,vaseFinish,vaseX,vaseY,vaseZ,[
+    [.05,0],[9.2,0],[10.7,.39],[12.64,1.7],[14.06,3.8],[14.57,6.4],[14.3,9.3],[13.2,12.7],
+    [11.3,15.2],[8.1,17.6],[5.75,19.4],[5.05,20.8],[5.06,22.02],[4.23,22.17],[4.11,21.81],[4.24,20.22],[6,18.1]
+  ],52);
   const twigs=standard(0x867458,.75);
   for(let i=0;i<14;i++){
     const e=vec(vaseX-17+rand()*35,vaseY+26+rand()*11,vaseZ+rand()*7-3);
@@ -336,15 +343,15 @@ export function furnish(group:T.Group){
   const updateClock=roomClock(staticRoom,oak,dark);framedPrint(staticRoom,oak);
 
   const shade=cloth(0xc8a479);
-  const shadeBottom=-18,shadeHeight=84;
-  const lampRadius=(t:number)=>2.4+18.9*Math.pow(Math.max(0,Math.sin(t*Math.PI)),.53)*(1-.054*(t-.5));
+  const {bottom:shadeBottom,height:shadeHeight}=lampShade;
+  const lampRadius=(t:number)=>2.9+17.6*Math.pow(Math.max(0,Math.sin(t*Math.PI)),.39)*(1-.094*(t-.5));
   const shadeShape=Array.from({length:45},(_,i)=>{
     const t=i/44;return [lampRadius(t),shadeHeight*t];
   });
   turn(staticRoom,shade,lampPosition.x,shadeBottom,lampPosition.z,shadeShape,64);
   const cane=standard(0x886548,.76);
-  for(let i=1;i<22;i++){
-    const t=i/22,m=object(staticRoom,new T.TorusGeometry(lampRadius(t)+.05,.114,5,52),cane,
+  for(let i=1;i<25;i++){
+    const t=i/25,m=object(staticRoom,new T.TorusGeometry(lampRadius(t)+.027,.069,5,52),cane,
       lampPosition.x,shadeBottom+shadeHeight*t,lampPosition.z);
     m.rotation.x=Math.PI/2;
   }
@@ -353,7 +360,7 @@ export function furnish(group:T.Group){
     line(staticRoom,dark,[
       vec(lampPosition.x+dx*17.8,ground+.33,lampPosition.z+dz*17.8),
       vec(lampPosition.x+dx*9,-43,lampPosition.z+dz*9),
-      vec(lampPosition.x+dx*3.1,-11,lampPosition.z+dz*3.1)
+      vec(lampPosition.x+dx*3.1,shadeBottom+4,lampPosition.z+dz*3.1)
     ],.51);
     contact(lampPosition.x+dx*17.8,ground+.027,lampPosition.z+dz*17.8,8,7);
   }
@@ -381,33 +388,33 @@ export function furnish(group:T.Group){
   soft(staticRoom,tableStone,(left+right)*.5,sill-2.7,back+4,right-left+8,3.6,14.4,.82);
   soft(staticRoom,tableStone,left+4,sill-2.7,(back+returnEnd)*.5,14.4,3.6,returnEnd-back+8,.82);
 
-  const curtain=cloth(0xc4ad92);curtain.side=T.DoubleSide;
+  const curtain=cloth(0xb6a18a);curtain.side=T.DoubleSide;
   const linen=new T.PlaneGeometry(1,1,72,38),curtainP=linen.attributes.position,curtainUV=linen.attributes.uv;
   for(let i=0;i<curtainP.count;i++){
     const u=curtainUV.getX(i),v=curtainUV.getY(i);
-    const fold=Math.sin(u*11.1*Math.PI+v*.39)*3.8+Math.sin(u*23.7*Math.PI-v*.61)*.72;
-    const z=-32+fold*(1.05-.21*v)+1.6*Math.sin(v*5.2+u*2)+u*4.2;
-    const x=left-4+u*(46+2.6*Math.sin(v*4.45))+1.45*Math.sin(v*2.5+u*3.0);
+    const fold=Math.sin(u*10.6*Math.PI+v*.57+.47*Math.sin(u*13.3))*3.35+Math.sin(u*24.4*Math.PI-v*.82)*.63;
+    const z=50+fold*(1.04-.32*v)+1.6*Math.sin(v*5.2+u*2)+u*2.8;
+    const x=left-6+u*(51+2.6*Math.sin(v*4.45))+1.28*Math.sin(v*2.5+u*3.0);
     const y=ground+1.35+v*(head+17-ground)+Math.sin(u*41.29)*.79*(1-v);
     curtainP.setXYZ(i,x,y,z);
   }
   linen.computeVertexNormals();object(staticRoom,linen,curtain,0,0,0);
-  soft(staticRoom,dark,left+20,head+17,-31,52,2.2,2.8,.83);
+  soft(staticRoom,dark,left+22,head+17,50,52,2.2,2.8,.83);
 
   function foregroundPlant(){
-    const x=-151,z=121,size=15.0;
+    const x=-171,z=125,size=15.0;
     turn(staticRoom,walnut,x,ground,z,[
       [.05,0],[10.9,0],[12.7,1.2],[size,17.5],[15.3,18.8],[14.2,18.9],[13.8,17.3]
     ],30);
     object(staticRoom,new T.CircleGeometry(13.1,24),walnut,x,ground+16.9,z).rotation.x=-Math.PI/2;
     for(let stem=0;stem<4;stem++){
-      const end=vec(x-7+stem*3.3,ground+118+stem*7,z+8-rand()*14);
+      const end=vec(x-12+stem*4.6,ground+120+stem*7,z+6-rand()*16);
       const start=vec(x+rand()*6-3,ground+16,z+rand()*6-3);
       const path=new T.CatmullRomCurve3([start,vec(x-2,ground+54,z+7),end]);
       line(staticRoom,greens[0],path.getPoints(8),.35);
       for(let i=2;i<9;i++){
-        const p=path.getPoint(.16+i*.092);
-        houseLeaf(staticRoom,greens[(i+stem)%3],p,i*2.36+stem*.93,1.2+(i%3)*.24,11+rand()*8,3.1+rand()*2.1);
+        const p=path.getPoint(.14+i*.099);
+        houseLeaf(staticRoom,greens[(i+stem)%3],p,i*2.36+stem*.93,.89+(i%4)*.29,8+rand()*7,3.7+rand()*2.2);
       }
     }
   }
@@ -429,5 +436,6 @@ export function furnish(group:T.Group){
   line(tankTools,dark,[vec(-44.87,.13,21),vec(-44.86,.17,12),vec(-45.7,.3,5.9)],.10);
   const net=object(tankTools,new T.TorusGeometry(1.19,.10,7,22),steel,-45.7,.28,4.7);net.rotation.x=-Math.PI/2;net.scale.x=.66;
   for(let i=0;i<5;i++)line(tankTools,dark,[vec(-46.45,.27,4.36+i*.17),vec(-45.7,.04,4.36+i*.17),vec(-44.95,.27,4.36+i*.17)],.022);
-  return {staticRoom,contacts,tankTools,shade,curtain,tableStone,rug,updateClock};
+  const ceramics=[waxedCup,vaseFinish,offWhite,sageCeramic];
+  return {staticRoom,contacts,tankTools,shade,cane,curtain,tableStone,rug,greens,ceramics,updateClock};
 }
