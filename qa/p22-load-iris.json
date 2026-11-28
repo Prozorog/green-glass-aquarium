@@ -1,0 +1,76 @@
+{
+  "task": "load-iris",
+  "errors": [],
+  "failed": [],
+  "warnings": [
+    "THREE.WebGLProgram: Program Info Log: (210,91-147): warning X4122: sum of 0.996094 and -2.98545e-017 cannot be represented accurately in double precision\n(209,41-69): warning X4122: sum of 1 and -1.49272e-017 cannot be represented accurately in double precision\n(210,92-120): warning X4122: sum of 1 and -1.49272e-017 cannot be represented accurately in double precision\n(209,41-69): warning X4122: sum of 1 and -1.66644e-018 cannot be represented accurately in double precision\n(210,92-120): warning X4122: sum of 1 and -1.66644e-018 cannot be represented accurately in double precision",
+    "THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed.",
+    "THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed.",
+    "THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed.",
+    "THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed.",
+    "THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed.",
+    "THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed.",
+    "THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed.",
+    "THREE.WebGLProgram: Program Info Log: (643,1): warning X4000: use of potentially uninitialized variable (f_timberPattern)",
+    "THREE.WebGLProgram: Program Info Log: (238,1): warning X4000: use of potentially uninitialized variable (f_ceilingLight)\n(385,1): warning X4000: use of potentially uninitialized variable (f_reflectedPane)",
+    "THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed.",
+    "THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed.",
+    "THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed.",
+    "THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed.",
+    "THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed.",
+    "THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed."
+  ],
+  "visits": [
+    {
+      "visit": "first",
+      "wallMs": 4382,
+      "firstFrameMs": 4362,
+      "storedMB": 14,
+      "marks": {
+        "skins": 1692,
+        "assets": 1692,
+        "scenery bake fetch": 52,
+        "scenery bake unpack": 69,
+        "scenery maps": 507,
+        "built": 2597,
+        "compiled": 4102,
+        "warmed": 4287,
+        "drawn": 4357,
+        "redrawn": 4362
+      }
+    },
+    {
+      "visit": "return",
+      "wallMs": 2268,
+      "firstFrameMs": 2252,
+      "storedMB": 14,
+      "marks": {
+        "skins": 1545,
+        "assets": 1545,
+        "scenery cache read": 79,
+        "built": 1873,
+        "compiled": 2026,
+        "warmed": 2183,
+        "drawn": 2250,
+        "redrawn": 2252
+      }
+    },
+    {
+      "visit": "return",
+      "wallMs": 2696,
+      "firstFrameMs": 2678,
+      "storedMB": 14,
+      "marks": {
+        "skins": 1745,
+        "assets": 1746,
+        "scenery cache read": 102,
+        "built": 2216,
+        "compiled": 2407,
+        "warmed": 2590,
+        "drawn": 2673,
+        "redrawn": 2678
+      }
+    }
+  ],
+  "gpu": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x000046A6) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+}

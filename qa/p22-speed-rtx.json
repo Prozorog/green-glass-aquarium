@@ -1,0 +1,368 @@
+{
+  "task": "speed-rtx",
+  "errors": [],
+  "failed": [],
+  "warnings": [
+    "THREE.WebGLProgram: Program Info Log: (210,91-147): warning X4122: sum of 0.996094 and -2.98545e-017 cannot be represented accurately in double precision\n(209,41-69): warning X4122: sum of 1 and -1.49272e-017 cannot be represented accurately in double precision\n(210,92-120): warning X4122: sum of 1 and -1.49272e-017 cannot be represented accurately in double precision\n(209,41-69): warning X4122: sum of 1 and -1.66644e-018 cannot be represented accurately in double precision\n(210,92-120): warning X4122: sum of 1 and -1.66644e-018 cannot be represented accurately in double precision",
+    "THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed.",
+    "THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed.",
+    "THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed.",
+    "THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed.",
+    "THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed.",
+    "THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed.",
+    "THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed.",
+    "THREE.WebGLProgram: Program Info Log: (643,1): warning X4000: use of potentially uninitialized variable (f_timberPattern)",
+    "THREE.WebGLProgram: Program Info Log: (234,1): warning X4000: use of potentially uninitialized variable (f_ceilingLight)\n(368,1): warning X4000: use of potentially uninitialized variable (f_reflectedPane)"
+  ],
+  "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Laptop GPU (0x00002860) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "firstFrameMs": 4445,
+  "adapterMatches": true,
+  "display": {
+    "viewport": [
+      1920,
+      1080
+    ],
+    "dpr": 1.5,
+    "drawingBuffer": [
+      2880,
+      1620
+    ],
+    "lite": false
+  },
+  "tankSweepYaw": [
+    221.44396474093037,
+    35.32438166022455,
+    284.72844322457365
+  ],
+  "Tank": {
+    "frames": 1614,
+    "seconds": 14.739,
+    "medianFps": 142.86,
+    "p95Ms": 14,
+    "worstAfter5Ms": 76.3,
+    "cpuP95Ms": 7.1,
+    "cpuWorstMs": 44.9,
+    "long": [
+      {
+        "at": 5.96,
+        "ms": 48.6,
+        "cpu": 4
+      },
+      {
+        "at": 14.69,
+        "ms": 76.3,
+        "cpu": 6.1
+      }
+    ],
+    "drawCalls": 257,
+    "triangles": 16452016,
+    "gpu": {
+      "available": true,
+      "invalid": 0,
+      "unresolved": 7,
+      "passes": {
+        "wave field": {
+          "samples": 539,
+          "medianMs": 0.079,
+          "p95Ms": 0.099
+        },
+        "moving shadows": {
+          "samples": 539,
+          "medianMs": 0.211,
+          "p95Ms": 0.225
+        },
+        "scene and corner": {
+          "samples": 539,
+          "medianMs": 5.195,
+          "p95Ms": 6.177
+        },
+        "tank mirrors": {
+          "samples": 539,
+          "medianMs": 2.942,
+          "p95Ms": 4.892
+        },
+        "air capture": {
+          "samples": 1,
+          "medianMs": 0.001,
+          "p95Ms": 0.001
+        },
+        "suspended particles": {
+          "samples": 539,
+          "medianMs": 0.037,
+          "p95Ms": 0.049
+        },
+        "light shafts": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        },
+        "water and display": {
+          "samples": 539,
+          "medianMs": 0.229,
+          "p95Ms": 0.293
+        },
+        "Calm dissolve": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        }
+      }
+    }
+  },
+  "Glide": {
+    "frames": 1544,
+    "seconds": 15.046,
+    "medianFps": 142.86,
+    "p95Ms": 14,
+    "worstAfter5Ms": 14.2,
+    "cpuP95Ms": 7.2,
+    "cpuWorstMs": 9.8,
+    "long": [],
+    "drawCalls": 202,
+    "triangles": 13824900,
+    "gpu": {
+      "available": true,
+      "invalid": 0,
+      "unresolved": 12,
+      "passes": {
+        "wave field": {
+          "samples": 515,
+          "medianMs": 0.079,
+          "p95Ms": 0.1
+        },
+        "moving shadows": {
+          "samples": 515,
+          "medianMs": 0.4,
+          "p95Ms": 0.424
+        },
+        "scene and corner": {
+          "samples": 514,
+          "medianMs": 5.804,
+          "p95Ms": 6.622
+        },
+        "tank mirrors": {
+          "samples": 514,
+          "medianMs": 2.609,
+          "p95Ms": 3.846
+        },
+        "air capture": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        },
+        "suspended particles": {
+          "samples": 514,
+          "medianMs": 0.035,
+          "p95Ms": 0.046
+        },
+        "light shafts": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        },
+        "water and display": {
+          "samples": 514,
+          "medianMs": 0.471,
+          "p95Ms": 0.508
+        },
+        "Calm dissolve": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        }
+      }
+    }
+  },
+  "Follow": {
+    "frames": 1987,
+    "seconds": 15.044,
+    "medianFps": 142.86,
+    "p95Ms": 13.9,
+    "worstAfter5Ms": 27.7,
+    "cpuP95Ms": 6.9,
+    "cpuWorstMs": 15.2,
+    "long": [],
+    "drawCalls": 216,
+    "triangles": 13618846,
+    "gpu": {
+      "available": true,
+      "invalid": 0,
+      "unresolved": 12,
+      "passes": {
+        "wave field": {
+          "samples": 663,
+          "medianMs": 0.079,
+          "p95Ms": 0.101
+        },
+        "moving shadows": {
+          "samples": 663,
+          "medianMs": 0.432,
+          "p95Ms": 1.136
+        },
+        "scene and corner": {
+          "samples": 662,
+          "medianMs": 4.071,
+          "p95Ms": 6.112
+        },
+        "tank mirrors": {
+          "samples": 662,
+          "medianMs": 1.801,
+          "p95Ms": 2.807
+        },
+        "air capture": {
+          "samples": 4,
+          "medianMs": 0.001,
+          "p95Ms": 0.001
+        },
+        "suspended particles": {
+          "samples": 662,
+          "medianMs": 0.035,
+          "p95Ms": 0.048
+        },
+        "light shafts": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        },
+        "water and display": {
+          "samples": 662,
+          "medianMs": 0.51,
+          "p95Ms": 0.575
+        },
+        "Calm dissolve": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        }
+      }
+    }
+  },
+  "Wide": {
+    "frames": 1894,
+    "seconds": 15.04,
+    "medianFps": 142.86,
+    "p95Ms": 13.9,
+    "worstAfter5Ms": 34.7,
+    "cpuP95Ms": 7.4,
+    "cpuWorstMs": 11.5,
+    "long": [],
+    "drawCalls": 186,
+    "triangles": 10848660,
+    "gpu": {
+      "available": true,
+      "invalid": 0,
+      "unresolved": 12,
+      "passes": {
+        "wave field": {
+          "samples": 632,
+          "medianMs": 0.079,
+          "p95Ms": 0.098
+        },
+        "moving shadows": {
+          "samples": 632,
+          "medianMs": 0.211,
+          "p95Ms": 0.223
+        },
+        "scene and corner": {
+          "samples": 631,
+          "medianMs": 4.504,
+          "p95Ms": 5.779
+        },
+        "tank mirrors": {
+          "samples": 631,
+          "medianMs": 2.521,
+          "p95Ms": 2.986
+        },
+        "air capture": {
+          "samples": 1,
+          "medianMs": 0.001,
+          "p95Ms": 0.001
+        },
+        "suspended particles": {
+          "samples": 631,
+          "medianMs": 0.036,
+          "p95Ms": 0.049
+        },
+        "light shafts": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        },
+        "water and display": {
+          "samples": 631,
+          "medianMs": 0.175,
+          "p95Ms": 0.201
+        },
+        "Calm dissolve": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        }
+      }
+    }
+  },
+  "Day-lapse": {
+    "frames": 1490,
+    "seconds": 15.068,
+    "medianFps": 142.86,
+    "p95Ms": 14,
+    "worstAfter5Ms": 27.8,
+    "cpuP95Ms": 10.8,
+    "cpuWorstMs": 22.9,
+    "long": [],
+    "drawCalls": 196,
+    "triangles": 11488152,
+    "gpu": {
+      "available": true,
+      "invalid": 0,
+      "unresolved": 12,
+      "passes": {
+        "wave field": {
+          "samples": 498,
+          "medianMs": 0.079,
+          "p95Ms": 0.099
+        },
+        "moving shadows": {
+          "samples": 498,
+          "medianMs": 0.217,
+          "p95Ms": 0.449
+        },
+        "scene and corner": {
+          "samples": 497,
+          "medianMs": 5.957,
+          "p95Ms": 7.969
+        },
+        "tank mirrors": {
+          "samples": 497,
+          "medianMs": 2.506,
+          "p95Ms": 4.377
+        },
+        "air capture": {
+          "samples": 214,
+          "medianMs": 0.196,
+          "p95Ms": 0.221
+        },
+        "suspended particles": {
+          "samples": 497,
+          "medianMs": 0.037,
+          "p95Ms": 0.049
+        },
+        "light shafts": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        },
+        "water and display": {
+          "samples": 497,
+          "medianMs": 0.255,
+          "p95Ms": 0.298
+        },
+        "Calm dissolve": {
+          "samples": 0,
+          "medianMs": null,
+          "p95Ms": null
+        }
+      }
+    }
+  }
+}

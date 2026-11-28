@@ -1,5 +1,107 @@
 # Green Glass
 
+## 2.2
+
+**Done with gaps.** The root is now one gnarled piece: five branches rise through the surface into a knotted mass above the rim, with a tapering, splintered arm, moss cushions and hanging strands, and a small bonsai on top. A moss hill sits at the front right. Wide frames the tank large, the fish have finer materials, the scape is placed at build time, and the interface was redesigned. Three gaps remain: Glide and Follow on the Iris Xe (36 fps, target 48), front-wide plant saturation (0.760 against 0.75) and the wall's corner-to-peak ratio in the new framing. [2.1 against 2.2](qa/before-after-22.png) · [Reference beside Wide](qa/compare-backdrop.png)
+
+### What changed
+
+- **Clarity.**
+  - Underwater leaves are shaded inside and underneath, saturated when backlit, and darker and bluer with distance.
+  - The band under the surface mirrors the scene. It measures 0.79 against 0.81 for the open water below.
+  - Algae specks on the surface film appear only from Algae 70.
+  - The side panes reflect the wall, so they read as clear glass instead of grey panels.
+- **Root.**
+  - Limbs 6–10 rise through the surface at x 18–38 and merge into a mass at y 51–63. The arm tapers from 4.5 cm to 1.05 cm, carries three side twigs and ends in a splintered tip.
+  - The wood has knots, hollows, deeper cracks above the water and three broken snags.
+  - Moss grows as 3D cushions: a dark, rounded core sunk into the wood under fronds that follow its dome, with a few dry brown bits.
+  - Grass tufts, small ferns and six hanging strands grow on the mass and the arm.
+- **Tree.**
+  - The trunk is 18 cm along its twist, on five exposed roots.
+  - Branches fork over three levels into seven pads, carrying 11,485 leaves of 6–12 mm. The pads are darker inside and fresher outside.
+  - The crown is about 53 cm wide by 12 cm tall.
+  - It was lowered toward the trunk base so that the emersed part stands about 0.8 times the tank's height, as in the reference.
+- **Lush scape.**
+  - Moss cushions cover the upper faces of the underwater roots, and ferns grow in the forks.
+  - Rock moss sits in noise crevices.
+  - The moss hill is a 12 cm dome over a stone, with 6,800 fronds.
+  - The stems near the root base were thinned and moved back.
+  - The stones use triplanar texturing, which removes the banding and the pinch.
+  - The sand path is a lens about 1.2 cm deep in section.
+  - Ripples bend around all five crossings.
+- **Framing.**
+  - Wide fills about 56 % of a 16:9 frame with the glass. The pendant is above the frame and the table top is in the lower third. The tank's bottom edge is at 87 % of the frame height, clear of the dock.
+  - The hoses drop down behind the right rear leg.
+  - The diffuser glows in a soft gradient.
+- **Fish.**
+  - Gourami and panda have fine scale micro-normals, an angle-dependent sheen, clear fins with brighter edges, and per-fish colour variation.
+  - The rummy-nose head glows in a gradient from the snout, and its tail bars are bolder.
+  - The harlequin's wedge is soft-edged, follows the belly line and keeps the body's sheen over copper-pink and silver.
+  - Otocinclus rest on the side panes, the wood and broad leaves, with at most one on the front glass.
+  - [Studio sheets](qa/fish/) · [Crops](qa/crops/p22-06-studio.png)
+- **Speed and loading.**
+  - `npm run build` first runs `tools/bake.mjs`. It runs the same generator in Node, with a Skia canvas for the leaf masks and the full plant audit, and writes a quantised, byte-planed and gzipped binary of 4.1 MB, which Vite hashes into `dist/assets`.
+  - The worker inflates the binary with `DecompressionStream`, checks the source hash and paints only the textures. IndexedDB remains as the second layer.
+  - Shader programs are compiled in parallel, and the startup warm-up now draws into the scene target instead of the canvas. The canvas warm-up had compiled a second, never-used set of shaders: 4.7 s on the Iris.
+  - The above-water capture is redrawn only when the light changes.
+  - Lite adapts the scene's render scale (72–100 %) to the frame time.
+  - The dock label reads "8 species · 93".
+- **Interface.**
+  - The dock is frosted glass in three groups: views, actions, then Calm and a species chip. The active state is deep sage.
+  - The hint sits above the dock and fades after 4 s.
+  - The clock and the info button share one pill.
+  - On a phone the labels drop and the icons stay.
+  - [Interface](qa/crops/p22-09-interface.png)
+
+### Checks
+
+| Check | Result | Target |
+|---|---|---|
+| Typecheck and build | Pass | — |
+| Live run, 60 s, all views, presets, weather, feed, Calm | 0 errors, 0 failed requests | 0 |
+| Clarity, front wide | pastel 0.0261, per plant 0.0743, saturation **0.760**, value 0.329, hue 100.5° → FAIL (saturation) | pastel ≤ 0.035, per plant ≤ 0.09, saturation 0.45–0.75, hue 86–110° |
+| Clarity, three-quarter left | pastel 0.0201, per plant 0.0651, saturation 0.724, value 0.345, hue 99.8° → PASS | same |
+| Emersed coverage, Wide (`tools/coverage22.py`) | 0.39 (2.1: 0.03 by the same measure) | 0.35–0.55 |
+| Tank width share, Wide | 0.544 for the water box, about 0.56 for the outer glass | 0.55–0.70 |
+| Tree leaves | 11,485 | ≥ 3,000 |
+| `plantAudit()` | complete; 118,742 leaves; 0 intersections, pane crossings, detached leaves, unrooted stems or overlaps | all 0 |
+| `waterProof()` ΔE76 by depth | 1.19, 2.02, 2.08, 3.55 (rising) | rising |
+| Wall: peak V, beside ÷ peak, corner ÷ peak | 0.926, 0.767, **0.775** | 0.80–0.97, 0.55–0.80, 0.30–0.55 |
+| Wall hue and saturation (peak, beside, corner) | 207.3°, 209.0°, 209.0° · 0.051, 0.162, 0.157 | 195–220° · 0.05–0.20 |
+| First visit, Iris Xe | 4.38 s (2.1: 15.8–21.4 s) | ≤ 8 s |
+| Return visits, Iris Xe | 2.27 s, 2.70 s | ≤ 4 s |
+
+The wall peak is now sampled at y 88–97 because the pendant pool is above the new frame. [Wall regions](qa/.work/wall/regions.json)
+
+| GPU | View | Median fps | P95 |
+|---|---|---:|---:|
+| RTX 4070 Laptop | Tank, Glide, Follow, Wide, Day-lapse | 142.86 each | 13.9–14.0 ms |
+| Iris Xe | Tank | 48.08 | 34.8 ms |
+| Iris Xe | Glide | 36.10 | 41.9 ms |
+| Iris Xe | Follow | 36.10 | 41.7 ms |
+| Iris Xe | Wide | 48.08 | 34.7 ms |
+| Iris Xe | Day-lapse | 36.10 | 41.6 ms |
+
+The Iris panel refreshes at 144 Hz, so frames snap to multiples of 6.94 ms. Reaching 48 fps needs the whole frame within three refreshes (20.8 ms). The scene pass measured 10–17 ms on the Iris, and the same view moved by up to 4 ms between runs minutes apart. Some of the cost lies outside the timed passes. [Iris data](qa/p22-speed-iris.json) · [RTX data](qa/p22-speed-rtx.json) · [Load data](qa/p22-load-iris.json)
+
+### Eye check
+
+[Wide](qa/crops/p22-01-wide.png) · [Root mass and tree](qa/crops/p22-02-root-mass.png) · [Moss hill](qa/crops/p22-03-moss-hill.png) · [Waterline and Snell's window](qa/crops/p22-04-waterline.png) · [Clarity stills](qa/crops/p22-05-clarity.png) · [Studio](qa/crops/p22-06-studio.png) · [Schools](qa/crops/p22-07-schools.png) · [Otocinclus](qa/crops/p22-08-oto.png) · [Interface](qa/crops/p22-09-interface.png)
+
+Every still was recaptured at 1920 × 1080 with Algae 35, at 13:00 clear unless its name sets another hour or weather. New stills: `root-mass`, `moss-hill`, `tree-rise`. Four composites were not rebuilt and remain from 2.1: `water-off`, `water-on`, `algae-0-35-100` and `daylapse-strip`. The 2.1 stills are kept in `qa/p21-stills/`.
+
+### Doubtful spots
+
+1. **Front-wide saturation.** It reads 0.760 against 0.75. The bright moss hill is the likely cause. The three tuning rounds were used before the scape changed, so this was logged, not tuned.
+2. **Crown height.** The crown was lowered to fit the reference's proportion and a large Wide. The trunk's straight rise is about 13 cm, although its twisted length is 18 cm.
+3. **Wide width share.** It sits at the low end: 0.544 for the water, about 0.56 for the glass. A larger tank would push the crown or the table out of a 16:9 frame.
+4. **Corner ÷ peak.** It is 0.775. The tighter frame brings the corner closer to the light pool. The 2.1 target assumed the old framing.
+5. **Inside-up.** The mass reads as a dark silhouette through Snell's window, but only part of the crown falls inside the window from that shot.
+6. **Iris Glide and Follow.** They run at 36 fps. The adaptive render scale and the static air capture help, but results vary by up to 12 fps between runs.
+7. **Hanging strands.** The strands under the arm are thin and regular; the reference has fewer and thicker ones.
+8. **Arm specks.** Some cushion fronds on the near-vertical sides of the arm read as scattered green specks rather than moss.
+9. **Correction.** Commit 24f8c81 states a 4.4 s Iris first visit. That run had used the RTX. The Iris figure in this section was measured with the Iris selected.
+
 ## 2.1
 
 **Done with gaps.** The scene now follows the gallery reference: a pale plaster corner with a soft pool of light under a slim pendant, a dark reclaimed table, and the tank, whose root rises out of the water and carries a small tree. The fish were rebuilt, and rummy-nose tetras and otocinclus joined them. Return visits open in under 3 s. The gaps are speed on Iris Xe (only Wide reaches 50 fps) and the first visit on Iris Xe (15.8–21.4 s against a target of 8 s). [Reference beside Wide](qa/compare-backdrop.png) · [Phase 2 against 2.1](qa/before-after-21.png)
