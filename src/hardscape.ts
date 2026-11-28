@@ -18,20 +18,21 @@ const limbs:Limb[]=[
 
 function growWood() {
   const data=new MeshData(), caps:Capsule[]=[], anchors:Anchor[]=[], rng=random(8149);
-  function limb(path:P3[],base:number,end:number,level:number) {
+  function limb(path:P3[],base:number,end:number,attached:boolean) {
     const curve=new T.CatmullRomCurve3(path.map(p=>vec(...p)));
-    const length=curve.getLength(), slices=Math.max(7,Math.ceil(length*2.4)), sides=level?16:64;
+    const length=curve.getLength(), slices=Math.max(7,Math.ceil(length*2.4)), sides=64;
     const frames=curve.computeFrenetFrames(slices,false);
-    const seed=rng()*80, ridges=level?6:12+Math.floor(rng()*6);
+    const seed=rng()*80, ridges=12+Math.floor(rng()*6);
     const start=data.p.length/3;
     let last=curve.getPointAt(0),lastR=base;
-    const ring=(t:number)=>mix(base,end,t**.82)*(1+.28*Math.exp(-t*7.)+.12*Math.sin(t*12+seed)+.074*Math.sin(t*25+seed));
+    const ring=(t:number)=>mix(base,end,t**.82)*(1+.28*Math.exp(-t*7.)+.12*Math.sin(t*12+seed)+.074*Math.sin(t*25+seed))
+      *(attached?mix(.56,1,T.MathUtils.smoothstep(t,0,.15)):1);
     for(let j=0;j<=slices;j++){
       const t=j/slices,center=curve.getPointAt(t),rad=ring(t);
       if(j>0 && (j%4===0||j===slices)){
         caps.push({a:array3(last),b:array3(center),r:lastR*1.11,end:rad*1.11});last=center;lastR=rad;
       }
-      if(level===0 && j%5===2 && t<.86 && center.y<30 && rng()>.09)
+      if(j%5===2 && t<.86 && center.y<30 && rng()>.09)
         anchors.push({p:[center.x,center.y+rad*.85,center.z],r:rad*mix(.67,1.16,rng()),tag:'wood'});
       for(let k=0;k<=sides;k++){
         const a=k/sides*TAU, q=a+Math.sin(t*6+seed)*.24+t*.46+.08*Math.sin(t*11+a*2.4);
@@ -47,15 +48,20 @@ function growWood() {
         if(j&&k){const id=start+j*(sides+1)+k;data.quad(id-sides-2,id-sides-1,id,id-1);}
       }
     }
-    const tip=curve.getPointAt(1),normal=curve.getTangentAt(1);
-    const ci=data.vertex(tip,normal,.5,.5,new T.Color(.9,.72,.56));
-    for(let k=0;k<sides;k++)data.ix.push(ci,start+slices*(sides+1)+k,start+slices*(sides+1)+k+1);
-    const baseCenter=curve.getPointAt(0),baseNormal=curve.getTangentAt(0).negate();
-    const cap=data.vertex(baseCenter,baseNormal,.5,seed,.55);
-    for(let k=0;k<sides;k++)data.ix.push(cap,start+k+1,start+k);
+    for(const j of [0,slices]){
+      const tip=j===slices,center=curve.getPointAt(j/slices),normal=curve.getTangentAt(j/slices).multiplyScalar(tip?1:-1);
+      const ci=data.vertex(center,normal,.5,seed,tip?new T.Color(.9,.72,.56):.53),row=start+j*(sides+1);
+      for(let k=0;k<=sides;k++){
+        const p=vec().fromArray(data.p,(row+k)*3),offset=p.clone().sub(center);
+        const u=.5+offset.dot(frames.normals[j])*.22,v=seed+offset.dot(frames.binormals[j])*.22;
+        const n=normal.clone().addScaledVector(offset,.07).normalize(),shade=(tip?.86:.55)+.13*noise(u*2,v*4);
+        const id=data.vertex(p,n,u,v,shade);
+        if(k)data.ix.push(ci,tip?id-1:id,tip?id:id-1);
+      }
+    }
 
   }
-  limbs.forEach(([p,r,e])=>limb(p,r,e,0));return {wood:data.pack(),caps,anchors};
+  limbs.forEach(([p,r,e],i)=>limb(p,r,e,i!==0&&i!==5));return {wood:data.pack(),caps,anchors};
 }
 
 function growRocks(anchors:Anchor[]){

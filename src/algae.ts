@@ -35,15 +35,16 @@ export function glassPatina(group:T.Group){
         float chance=mix(.12+.39*low+.30*corner,.003+low*.072+corner*.16,front);
         float dotMask=(1.-smoothstep(radius-aa,radius+aa,dilation))*step(seed,chance*algae)*step(p.y,42.9);
         vec2 patchP=p*vec2(.21,.28)+vec2(4.,9.);
-        float patch=patinaNoise(patchP)*.64+.36*patinaNoise(patchP*3.1);
+        float mottling=patinaNoise(patchP)*.64+.36*patinaNoise(patchP*3.1);
         float grazing=1.-abs(dot(normalize(cameraPosition-location),normalWorld));
-        float film=smoothstep(.41,.84,patch)*mix(.027+.37*low+.13*edge,.022*corner,front)*step(p.y,42.97);
+        float film=smoothstep(.41,.84,mottling)*mix(.027+.37*low+.13*edge,.022*corner,front)*step(p.y,42.97);
         float ringY=43.33+(patinaNoise(vec2(p.x*1.1,3.))-.5)*.087;
         float crust=(1.-smoothstep(.026,.069,abs(p.y-ringY)))*(.46+.54*patinaNoise(vec2(p.x*19.,12.)));
         vec2 wipe=(p-vec2(-9.,24.))/vec2(25.,9.);
         float arcs=exp(-abs(length(wipe)-1.)*73.)*smoothstep(-.05,.4,wipe.y)*smoothstep(-.65,.15,wipe.x);
-        float smudge=exp(-dot(wipe-vec2(.60,-.53),wipe-vec2(.60,-.53))*14.)*patch;
-        float dirt=algae*film+dotMask*(.19+.36*algae);
+        float smudge=exp(-dot(wipe-vec2(.60,-.53),wipe-vec2(.60,-.53))*14.)*mottling;
+        float soil=6.55-.127*location.z;
+        float dirt=(algae*film+dotMask*(.19+.36*algae))*smoothstep(soil-.44,soil+.62,p.y);
         float limescale=algae*(crust*.72+front*pow(grazing,3.)*(arcs*.12+smudge*.19));
         float coverage=clamp(dirt+limescale,0.,.88);
         if(coverage<.002)discard;
@@ -76,7 +77,10 @@ function algaeStrands(scene:T.Scene,scape:ScapeView){
   for(const [x,z] of woodSites){
     const hit=scape.surface(x,z,41);if(hit?.object.name!=='wood')continue;
     const y=hit.point.y+.016;
-    for(let i=0;i<3;i++)strand(x+(r()-.5)*.09,y,z+(r()-.5)*.11,mix(1.2,4.4,r()),false,mix(-.9,1.2,r()));
+    for(let i=0;i<3;i++){
+      const xx=x+(r()-.5)*.13,zz=z+(r()-.5)*.17,start=scape.surface(xx,zz,y+.51);
+      if(start?.object.name==='wood')strand(xx,start.point.y+.017,zz,mix(1.35,4.3,r()),false,mix(-.9,1.2,r()));
+    }
   }
   for(const [x,z] of [...woodSites.slice(0,8),[35,-18.5]]){
     const hit=scape.surface(x+.08,z+.14,41),tube=x===35;
@@ -98,7 +102,7 @@ function algaeStrands(scene:T.Scene,scape:ScapeView){
       float t=uv.x*uv.x*(1.-.78*beard),ph=clock*.94+p.x*.31+p.z*.19;
       p.x+=t*.46*sin(ph);p.z+=t*.30*cos(ph*.83+p.y*.26);gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
     fragmentShader:`uniform float algae,night;varying vec2 strandUv;varying float dark;
-      void main(){float cover=pow(algae,.85)*(1.-smoothstep(.78,1.,strandUv.x));
+      void main(){float cover=pow(algae,.70)*(1.-smoothstep(.78,1.,strandUv.x));
         vec3 val=mix(vec3(.15,.22,.049),vec3(.031,.040,.022),dark)*(1.-.84*night);
         gl_FragColor=vec4(val,cover*mix(.67,1.2,dark));
         #include <tonemapping_fragment>
