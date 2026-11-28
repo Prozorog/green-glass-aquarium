@@ -1,7 +1,20 @@
 import {waveSample} from './waves';
 
-export const causticGLSL=waveSample+`
+// The tree crown and the long arm above the water shade the surface below them.
+const canopyGLSL=`
+#ifndef AQ_CANOPY
+#define AQ_CANOPY
+float canopy(vec2 xz){
+  vec2 c=(xz-vec2(19.,-12.))/vec2(17.,9.5);float crown=1.-smoothstep(.55,1.15,length(c));
+  vec2 a=vec2(31.,-15.),ba=vec2(-23.5,-9.6)-a,pa=xz-a;float h=clamp(dot(pa,ba)/dot(ba,ba),0.,1.);
+  float arm=1.-smoothstep(3.,6.,length(pa-ba*h));
+  return 1.-max(crown*.62,arm*.72);
+}
+#endif
+`;
+export const causticGLSL=waveSample+canopyGLSL+`
 uniform float waterEnabled;
+// Caustics: bright moving lines with slightly darker gaps, so they read at a glance from the Tank view.
 float waterLight(vec3 p,float time){
   if(waterEnabled<.5)return 0.;
   float depth=clamp(43.-p.y,0.,40.);
@@ -10,19 +23,13 @@ float waterLight(vec3 p,float time){
   vec2 uv=waveUV(at-lens.yz*depth*.155);
   vec2 spread=vec2(.0019,.0030)*depth/39.;
   float line=texture2D(waveMap,uv+spread).a*.60+texture2D(waveMap,uv-spread).a*.40;
-  return mix(.44,.43,smoothstep(24.,70.,distance(cameraPosition,p)))*smoothstep(.29,.91,line);
+  float lit=smoothstep(.36,.88,line);
+  return (mix(-.17,.95,lit)+.5*lit*lit)*canopy(p.xz);
 }
 float depthLight(float y){return mix(.60,1.,clamp((y-4.)/39.,0.,1.));}
 `;
 
-export const shaftGLSL=(lite:boolean)=>`
-// The tree crown and the long arm shade the surface below them.
-float canopy(vec2 xz){
-  vec2 c=(xz-vec2(19.,-12.))/vec2(17.,9.5);float crown=1.-smoothstep(.55,1.15,length(c));
-  vec2 a=vec2(31.,-15.),ba=vec2(-23.5,-9.6)-a,pa=xz-a;float h=clamp(dot(pa,ba)/dot(ba,ba),0.,1.);
-  float arm=1.-smoothstep(3.,6.,length(pa-ba*h));
-  return 1.-max(crown*.62,arm*.72);
-}
+export const shaftGLSL=(lite:boolean)=>canopyGLSL+`
 float shafts(vec3 r,vec2 interval){
   float lengthInWater=interval.y-interval.x;if(lengthInWater<.001||interval.x>96.)return 0.;
   vec3 start=eye+r*interval.x;float integrated=0.;

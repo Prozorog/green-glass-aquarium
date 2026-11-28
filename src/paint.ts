@@ -16,16 +16,16 @@ export function barkMap(){
     const flake=noise(x*.065+warp*4,y*.028+13),fracture=noise(x*.19,y*.056);
     const knot=noise(x*.036+8,y*.052)*noise(x*.081+(b*2),y*.043+4);
     const val=22+knot*45+36*vein+14*thin+43*worn*flake-29*vein**7+18*(r()-.5)+10*Math.cos(a*3+b)+18*fracture;
-    const i=(y*512+x)*4;im.data[i]=val*1.08;im.data[i+1]=val*.99;im.data[i+2]=val*.90;im.data[i+3]=255;
+    const i=(y*512+x)*4;im.data[i]=val*1.26;im.data[i+1]=val*.97;im.data[i+2]=val*.70;im.data[i+3]=255;
   }
   ctx.putImageData(im,0,0);
   for(let i=0;i<520;i++){
     const x=r()*512,y=r()*640,len=4+r()**2*96,width=.45+r()**2*2.9,bend=(r()-.5)*3.6;
     for(const dy of [0,-640]){
       const yy=y+dy;
-      ctx.lineWidth=width;ctx.strokeStyle=r()>.29?'rgba(21,20,17,.68)':'rgba(165,154,131,.48)';
+      ctx.lineWidth=width;ctx.strokeStyle=r()>.29?'rgba(24,13,7,.72)':'rgba(181,139,98,.46)';
       ctx.beginPath();ctx.moveTo(x,yy);ctx.bezierCurveTo(x+bend*1.1,yy+len*.25,x-bend*.3,yy+len*.62,x+bend,yy+len);ctx.stroke();
-      if(width>1.7){ctx.lineWidth=.63;ctx.strokeStyle='rgba(182,166,145,.54)';ctx.beginPath();ctx.moveTo(x+width*.65,yy+len*.11);ctx.quadraticCurveTo(x+bend+width*.5,yy+len*.57,x+bend+.6,yy+len*.83);ctx.stroke();}
+      if(width>1.7){ctx.lineWidth=.63;ctx.strokeStyle='rgba(194,152,110,.50)';ctx.beginPath();ctx.moveTo(x+width*.65,yy+len*.11);ctx.quadraticCurveTo(x+bend+width*.5,yy+len*.57,x+bend+.6,yy+len*.83);ctx.stroke();}
     }
   }
   return canvas.transferToImageBitmap();
@@ -46,14 +46,23 @@ export function soilMap(){
   }
   return canvas.transferToImageBitmap();
 }
+// River stone texture: soft mottling, fine speckle and faint layering, no cleavage seams. It tiles in both
+// directions, because the stones wrap it around their whole circumference.
 export function slateMap(){
-  const {canvas,ctx}=surface(384,384),im=ctx.createImageData(384,384),r=random(472);
-  for(let y=0;y<384;y++)for(let x=0;x<384;x++){
-    const cloud=noise(x*.020+4,y*.020+6),grain=noise(x*.15,y*.15),fracture=noise(x*.048+cloud,y*.055);
-    const slip=y*.047+x*.009+noise(x*.013,y*.01)*2.2+fracture*.33;
-    const seam=Math.max(0,1-Math.abs((slip%1)-.5)*17)*Math.max(0,cloud-.37);
-    const v=61+30*cloud+12*grain+12*fracture+27*seam+(r()-.5)*19;
-    const i=(y*384+x)*4;im.data[i]=v*.91;im.data[i+1]=v*.97;im.data[i+2]=v*1.015;im.data[i+3]=255;
+  const size=384,{canvas,ctx}=surface(size,size),im=ctx.createImageData(size,size),r=random(472);
+  const field=(x:number,y:number)=>{
+    const cloud=noise(x*.018+4,y*.018+6),grain=noise(x*.21,y*.21),warp=noise(x*.012,y*.01);
+    return [cloud,grain,warp];
+  };
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    const u=x/size,v=y/size,sum=[0,0,0];
+    for(const [dx,dy,w] of [[0,0,(1-u)*(1-v)],[size,0,u*(1-v)],[0,size,(1-u)*v],[size,size,u*v]] as const){
+      const f=field(x-dx,y-dy);for(let k=0;k<3;k++)sum[k]+=f[k]*w;
+    }
+    const [cloud,grain,warp]=sum,speck=r();
+    const layer=.5+.5*Math.sin(y*TAU*6/size+warp*4.2);
+    const val=88+34*cloud+10*grain+9*layer**3-(speck>.94?26:0)+(speck<.03?22:0)+(r()-.5)*9;
+    const i=(y*size+x)*4;im.data[i]=val;im.data[i+1]=val*.98;im.data[i+2]=val*.94;im.data[i+3]=255;
   }
   ctx.putImageData(im,0,0);return canvas.transferToImageBitmap();
 }

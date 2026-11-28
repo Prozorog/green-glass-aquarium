@@ -5,6 +5,7 @@ import {waveTexture,waterSwitch,resting} from './waves';
 import {bitmapTexture,causticFunction,clock,evening,night,wet} from './lighting';
 import {motionGLSL,motionUniforms,shadowClock} from './motion-shadows';
 import {airSwayX,airSwayZ,isAir,leafSurface,swayX,swayZ} from './leaf-shape';
+import {sandPathGLSL} from './shared';
 import {algae,patinaNoise} from './algae';
 
 const leafWorld=`
@@ -101,10 +102,53 @@ function leafMaterial(tex:T.Texture,kind:LeafKind,lite:boolean){
       fine?'val*=1.-.075*resolved;':!moss&&!carpet?'val*=1.+.098*sky;':'',
       kind==='crypt'?'if(!gl_FrontFacing)val*=vec3(1.29,.79,.58);':'',
       'if(wear>0.){vec3 senescent=val*mix(vec3(1.91,1.31,.46),vec3(1.35,.69,.28),min(1.,dryEdge*2.7));val=mix(val,senescent,wear);}',
-      air?'val+=col*vec3(.62,.70,.22)*back*(.30+.70*sun)'+(kind==='leaf'?'*1.6':'')+';val=mix(val,val*vec3(1.12,.79,.55),evening);':'val+=col*vec3(.42,.45,.10)*back*(.24+.76*sun);val=mix(val,vec3(dot(val,vec3(.24,.67,.09))),.030);if(n.y>.02)val*=1.+waterLight(w,clock)*smoothstep(.0,.74,n.y)*(1.-night)*(.3+.7*sun);val=mix(val,val*vec3(1.12,.79,.55),evening);',
+      air?'val+=col*vec3(.62,.70,.22)*back*(.30+.70*sun)'+(kind==='leaf'?'*1.6':'')+';val=mix(val,val*vec3(1.12,.79,.55),evening);':'val+=col*vec3(.42,.45,.10)*back*(.24+.76*sun);val=mix(val,vec3(dot(val,vec3(.24,.67,.09))),.030);if(abs(n.y)>.02)val*=1.+waterLight(w,clock)*smoothstep(.0,.74,abs(n.y))*(1.-night)*(.3+.7*sun);val=mix(val,val*vec3(1.12,.79,.55),evening);',
       'val=mix(val,dot(val,vec3(.22,.70,.08))*vec3(.082,.16,.32)+vec3(.0013,.0027,.0054),night);if(col.r<0.)val=vec3(1.,.006,.005);gl_FragColor=vec4(val,a);',
       '#include <tonemapping_fragment>','#include <colorspace_fragment>','}'].join('\n')
   });
+}
+// The soil's top carries the pale sand path; its faces at the glass show the bed in section:
+// 2–4 mm brown-black grains, a few larger pebbles, fine root hairs and the sand layer where the path arrives.
+function soilFinish(mat:T.MeshStandardMaterial){
+  const base=mat.onBeforeCompile;
+  mat.onBeforeCompile=(shader,renderer)=>{
+    base.call(mat,shader,renderer);
+    shader.fragmentShader=shader.fragmentShader.replace('void main() {',sandPathGLSL+`
+float soilHash(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+vec4 soilCells(vec2 p,float density){
+  vec2 cell=floor(p),f=fract(p);float best=9.,id=0.;
+  for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
+    vec2 o=vec2(float(i),float(j)),h=vec2(soilHash(cell+o),soilHash(cell+o+17.3));
+    float d=length(o+.15+.7*h-f)/(.62+.38*soilHash(cell+o+5.1));
+    if(d<best&&soilHash(cell+o+9.7)<density){best=d;id=soilHash(cell+o+3.3);}
+  }
+  return vec4(best,id,0.,0.);
+}
+void main() {`);
+    shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+      float sand=sandPath(aqWorld.xz);
+      if(aqUp<.35){
+        // Section through the bed, seen through the glass.
+        vec2 s=vec2(abs(aqWorld.z)>21.?aqWorld.x:aqWorld.z,aqWorld.y);
+        vec4 g=soilCells(s*3.3,1.);float grain=1.-smoothstep(.55,.95,g.x);
+        vec3 soil=mix(vec3(.014,.0090,.0058),vec3(.064,.044,.029),g.y)*(.32+.68*grain)*(.8+.4*soilHash(floor(s*14.)));
+        vec4 big=soilCells(s*.62+3.1,.16);float pebble=1.-smoothstep(.36,.46,big.x);
+        float dome=sqrt(max(0.,1.-big.x/.46));
+        soil=mix(soil,mix(vec3(.055,.048,.040),vec3(.15,.13,.105),big.y)*(.45+.65*dome)*(.85+.3*soilHash(floor(s*20.))),pebble);
+        float hair=exp(-pow((fract(s.x*.21+sin(s.y*1.7+s.x*.3)*.45)-.5)*90.,2.))*smoothstep(.52,.7,soilHash(floor(vec2(s.x*.21,s.y*.5))));
+        soil=mix(soil,vec3(.13,.105,.075),hair*.7*(1.-pebble));
+        float depth=(.85+.32*sin(s.x*1.9)+.18*sin(s.x*5.3+1.))*smoothstep(.1,.8,sand);
+        float layer=step(.01,sand)*smoothstep(-depth-.12,-depth+.12,aqWorld.y-(8.5-.159*aqWorld.z));
+        vec4 fine=soilCells(s*9.,1.);
+        soil=mix(soil,vec3(.36,.30,.22)*(.7+.3*fine.y)*(.75+.25*smoothstep(.9,.4,fine.x)),layer);
+        diffuseColor.rgb=soil;
+      }else if(sand>.002){
+        vec4 fine=soilCells(aqWorld.xz*9.,1.);
+        vec3 grit=vec3(.40,.34,.25)*(.78+.32*fine.y)*(.8+.2*smoothstep(.9,.35,fine.x));
+        diffuseColor.rgb=mix(diffuseColor.rgb,grit,sand);
+      }`);
+  };
+  mat.customProgramCacheKey=()=>'soil-finish';
 }
 // Objects above the water are also drawn into the capture seen through Snell's window.
 export const airLayer=1;
@@ -114,6 +158,7 @@ export function addScape(scene:T.Scene,data:WorldData,lite:boolean,showFaults=fa
   for(const key of ['soil','rock','wood'] as const){
     const tex=bitmapTexture(data.maps[key]);
     const mat=wet(new T.MeshStandardMaterial({map:tex,bumpMap:tex,bumpScale:key==='wood'?.19:key==='rock'?.12:.055,vertexColors:true,side:T.DoubleSide,roughness:key==='wood'?.79:.87,metalness:key==='rock'?.055:0}),key==='soil'?undefined:key);
+    if(key==='soil')soilFinish(mat);
     if(key==='wood'){mat.normalMap=bitmapTexture(data.maps.barkNormal);mat.normalMap.colorSpace=T.NoColorSpace;mat.normalScale.set(.82,.82);mat.bumpMap=null;}
     const geo=geometry(data.hard[key]),mesh=new T.Mesh(geo,mat);
     computeBoundsTree.call(geo);mesh.raycast=acceleratedRaycast;mesh.castShadow=true;mesh.receiveShadow=true;mesh.name=key;

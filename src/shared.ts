@@ -24,8 +24,24 @@ export function noise(x: number, y: number) {
 }
 export const vec = (x=0,y=0,z=0) => new T.Vector3(x,y,z);
 export type P3 = [number,number,number];
-export const floorY = (x: number,z: number) => 3.85 + 5.6 * Math.pow(clamp((22-z)/44,0,1),1.4)
+// The soil is about 5 cm deep at the front glass and rises to about 12 cm at the back.
+export const floorY = (x: number,z: number) => 5.0 + 7.0 * Math.pow(clamp((22-z)/44,0,1),1.15)
   + (noise(x*.077+12,z*.1)-.5)*1.0 + (noise(x*.22,z*.2+40)-.5)*.34;
+// A pale sand path from the front glass back into the valley between the islands.
+// The same formula runs in the soil shader, so it uses only sines.
+export function sandPath(x:number,z:number){
+  const t=clamp((22-z)/32,0,1),center=-1.2-4.2*smooth(0,1,(10-z)/20)+.9*Math.sin(z*.31+1);
+  const width=mix(5.4,2.4,t),wobble=.35*Math.sin(x*1.3+z*.7)+.25*Math.sin(z*1.9-x*.6);
+  const edge=Math.abs(x-center)-width*.5+wobble;
+  return (1-smooth(-.5,.6,edge))*(1-smooth(.78,1,t));
+}
+export const sandPathGLSL=`
+float sandPath(vec2 xz){
+  float t=clamp((22.-xz.y)/32.,0.,1.),center=-1.2-4.2*smoothstep(0.,1.,(10.-xz.y)/20.)+.9*sin(xz.y*.31+1.);
+  float width=mix(5.4,2.4,t),wobble=.35*sin(xz.x*1.3+xz.y*.7)+.25*sin(xz.y*1.9-xz.x*.6);
+  float edge=abs(xz.x-center)-width*.5+wobble;
+  return (1.-smoothstep(-.5,.6,edge))*(1.-smoothstep(.78,1.,t));
+}`;
 export interface Surface { p: Float32Array; n: Float32Array; uv: Float32Array; c: Float32Array; ix: Uint32Array }
 export class MeshData {
   p:number[]=[]; n:number[]=[]; uv:number[]=[]; c:number[]=[]; ix:number[]=[];

@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {Anchor,Batch,Hardscape,LeafKind,MeshData,PlantAudit,PlantSet,TAU,clamp,floorY,mix,noise,packBatch,random,thinStem,vec} from './shared';
+import {Anchor,Batch,Hardscape,LeafKind,MeshData,PlantAudit,PlantSet,TAU,clamp,floorY,mix,noise,packBatch,random,thinStem,vec,sandPath} from './shared';
 import {isGroundCover,isRosette,leafAxis,leafWidth} from './leaf-shape';
 import {overlap,plantChecks,plantContacts,plantKinds,LeafMask} from './plant-audit';
 
@@ -309,7 +309,7 @@ export function plantLayout(hard:Hardscape,masks:Record<LeafKind,LeafMask>):Plan
   plant++;
   for(let i=0;i<10550;i++){
     const x=mix(-44,44,r()),z=mix(-6,21.7,r()),patch=noise(x*.16+27,z*.18)+noise(x*.38,z*.34)*.23;
-    if(patch<.39+(Math.max(0,z)/22)*.17 || r()<.06)continue;
+    if(patch<.39+(Math.max(0,z)/22)*.17 || r()<.06 || r()<sandPath(x,z)*4)continue;
     const h=mix(.70,1.33,r()),c=shade(0x6a963a,0xa3cc5e,clamp(patch*.50+r()*.53,0,1));
     const gap=Math.max(Math.exp(-((x+21.8)**2/8+(z-17.1)**2/3.8)),Math.exp(-((x-8.1)**2/9+(z-14.5)**2/5.0)),Math.exp(-((x-32.1)**2/4+(z-19.2)**2/3.0)));
     place('carpet',vec(x,floorY(x,z)+.055,z),r()*TAU,(r()-.5)*.22,(r()-.5)*.18,h,h,c,.65+.33*r(),gap>.52?-gap:r()<.14?mix(.48,.86,r()):0);
@@ -319,8 +319,22 @@ export function plantLayout(hard:Hardscape,masks:Record<LeafKind,LeafMask>):Plan
     let x=mix(-44.32,44.32,r()),z=mix(-21.8,21.8,r()),y=floorY(x,z);
     if(i<3100){z=21.90+(r()-.42)*.10;y=r()*floorY(x,z);}else if(i<4400){x=(i%2?1:-1)*44.42;y=r()*floorY(x,z);}
     else if(i<5400){z=-21.90+(r()-.52)*.10;y=r()*floorY(x,z);}
-    const len=mix(.105,.197,r());q.setFromEuler(e.set(r()*2,r()*4,r()*2));mat.compose(vec(x,y,z),q,vec(len,len*mix(.64,.99,r()),len*mix(.71,1.01,r())));
-    gm.push(...mat.elements);const c=shade(0x1c1b19,0x37332d,r());gc.push(c.r,c.g,c.b);
+    const top=floorY(x,z),sandy=sandPath(x,z)>.45&&(i>=5400||y>top-1.1);
+    const len=sandy?mix(.05,.09,r()):mix(.105,.197,r());q.setFromEuler(e.set(r()*2,r()*4,r()*2));mat.compose(vec(x,y,z),q,vec(len,len*mix(.64,.99,r()),len*mix(.71,1.01,r())));
+    gm.push(...mat.elements);const c=sandy?shade(0x9c8a6c,0xd8c9a8,r()):r()<.1?shade(0x3a2c21,0x5c4a3a,r()):shade(0x1d1610,0x3b2e22,r());gc.push(c.r,c.g,c.b);
+  }
+  // A few small pebbles along the sand path, and larger ones pressed against the front glass.
+  for(let i=0,placed=0;i<400&&placed<46;i++){
+    const z=mix(-6,21.2,r()),x=mix(-9,4,r()),w=sandPath(x,z);
+    if(w<.08||w>.85&&r()<.7)continue;
+    const size=mix(.16,.46,r()**1.6),y=floorY(x,z)+size*.25;placed++;
+    q.setFromEuler(e.set((r()-.5)*.4,r()*TAU,(r()-.5)*.4));mat.compose(vec(x,y,z),q,vec(size*mix(1,1.5,r()),size*mix(.55,.8,r()),size));
+    gm.push(...mat.elements);const c=shade(0x5b5046,0xa59680,r());gc.push(c.r,c.g,c.b);
+  }
+  for(let i=0;i<34;i++){
+    const x=mix(-43.6,43.6,r()),size=mix(.32,.75,r()),y=mix(size*.6,floorY(x,21.9)-size*.8,r());
+    q.setFromEuler(e.set(r(),r()*TAU,r()));mat.compose(vec(x,y,21.9-size*.82),q,vec(size*mix(1,1.4,r()),size*mix(.7,.95,r()),size));
+    gm.push(...mat.elements);const c=shade(0x3c342c,0x8a7d6c,r());gc.push(c.r,c.g,c.b);
   }
   const batches={} as Record<LeafKind,Batch>,offenders=new Map<LeafKind,Set<number>>();
   function flag(kind:LeafKind,index:number){if(!offenders.has(kind))offenders.set(kind,new Set());offenders.get(kind)!.add(index);}

@@ -42,6 +42,14 @@ function elastic(value:number,limit:number,give:number){
   const start=limit-give,magnitude=Math.abs(value);
   return magnitude<=start?value:Math.sign(value)*(start+2*give*Math.tanh((magnitude-start)/(2*give)));
 }
+// Fixed outside shots: eye, aim and vertical field of view.
+const outsideShots:Record<string,{eye:number[];aim:number[];fov:number}>={
+  'waterline':{eye:[-7,43.02,61],aim:[1,43.02,-12],fov:40},
+  'tree-close':{eye:[-6,71,92],aim:[13,77,-12],fov:33},
+  'tree-rise':{eye:[-24,40,182],aim:[9,86,-12],fov:30},
+  'soil-front':{eye:[-3,7.5,40],aim:[-1.5,4.2,21.9],fov:30},
+  'stones-close':{eye:[3,19,62],aim:[9,10.5,7],fov:22}
+};
 export class Cameras{
   mode:View='Tank';follow:Creature|null=null;glide=false;glideTime=0;speed=5.2;keys=new Set<string>();touchMove=0;
   yaw=-.045;pitch=.030;zoom=1;lookYaw=0;lookPitch=-.04;idle=0;focusDistance=25;ripple=0;
@@ -165,8 +173,8 @@ export class Cameras{
     if(this.still==='algae-close-glass'){
       c.fov=44;c.updateProjectionMatrix();c.position.set(58.6,14.0,-41.7);this.look.set(43.2,12.0,-20.3);c.lookAt(this.look);return;
     }
-    if(this.still==='waterline'||this.still==='tree-close'||this.still==='tree-rise'){
-      const shot=this.still==='waterline'?{eye:[-7,43.02,61],aim:[1,43.02,-12],fov:40}:this.still==='tree-close'?{eye:[-6,71,92],aim:[13,77,-12],fov:33}:{eye:[-24,40,182],aim:[9,86,-12],fov:30};
+    const shot=this.still?outsideShots[this.still]:undefined;
+    if(shot){
       if(c.fov!==shot.fov){c.fov=shot.fov;c.updateProjectionMatrix();}
       c.position.fromArray(shot.eye);this.look.fromArray(shot.aim);c.lookAt(this.look);this.focusDistance=c.position.distanceTo(this.look);return;
     }
@@ -205,7 +213,8 @@ export class Cameras{
     let cfov=this.mode==='Follow'?38:61;
     if(this.still==='carpet-close')cfov=33;
     if(this.still==='school-inside')cfov=56;
-    if(this.still==='surface-under'||this.still==='snell-up')cfov=77;
+    if(this.still==='surface-under'||this.still==='inside-up')cfov=77;
+    if(this.still==='dappled')cfov=64;
     if(this.still==='rays-motes')cfov=65;
     if(this.still?.startsWith('sweep-inside-'))cfov=58;
     if(this.still==='algae-close-wood')cfov=52;
@@ -229,7 +238,9 @@ export class Cameras{
       if(this.still==='school-inside'){this.life.school(0,this.life.time,target);to.copy(target).add(vec(-10.4,.8,10.4));}
       else if(this.still==='surface-under'){to.set(-6.2,31.4,12.6);target.set(.2,41.4,-1.4);}
       // Looking up through Snell's window at the emersed root and the tree.
-      else if(this.still==='snell-up'){to.set(8,26,9);target.set(22,43,-9);}
+      else if(this.still==='inside-up'){to.set(8,26,9);target.set(22,43,-9);}
+      // Under the crown: its shade and the caustics on the moss, the carpet and the sand path.
+      else if(this.still==='dappled'){to.set(-4,24,13);target.set(14,8,-10);}
       else if(this.still==='rays-motes'){to.set(1.8,16.0,13.3);target.set(-21.,17.6,-.3);}
       else if(this.still==='pearling-close'){to.set(-1.5,14.8,17);target.set(-13.1,14.1,1.8);}
       else if(this.still==='fish-sleep'){
@@ -273,7 +284,7 @@ export class Cameras{
     }else if(name in orbits){
       const [yaw,pitch,zoom]=orbits[name];this.yaw=deg(yaw);this.pitch=deg(pitch);this.zoom=zoom;this.sinceDrag=9;
       this.panTo.set(0,0,0);this.enterOrbit(true);
-    }else if(name==='waterline'||name==='tree-close'||name==='tree-rise'||name==='algae-close-glass'){
+    }else if(name in outsideShots||name==='algae-close-glass'){
       this.enterOrbit(true);this.still=name;this.update(0,true);
     }else if(name==='follow-rasbora'||name==='moss-shrimp')this.followFish(this.life.groups[name==='moss-shrimp'?5:1][0],true);
     else if(name==='glide'){this.swim(true);this.setGlide(true);this.update(0,true);}

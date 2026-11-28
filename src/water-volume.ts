@@ -11,11 +11,11 @@ vec3 surfacePosition(vec2 uv,float d){
 }
 vec2 waterBox(vec3 o,vec3 r,float hit){
   vec3 inv=sign(r+vec3(1.e-12))/max(abs(r),vec3(1.e-7));
-  vec3 a=(vec3(-44.4,3.45,-21.89)-o)*inv,b=(vec3(44.4,43.,21.89)-o)*inv;
+  vec3 a=(vec3(-44.4,4.2,-21.89)-o)*inv,b=(vec3(44.4,43.,21.89)-o)*inv;
   vec3 lo=min(a,b),hi=max(a,b);
   float enter=max(0.,max(lo.x,max(lo.y,lo.z))),leave=min(hit,min(hi.x,min(hi.y,hi.z)));
   // Clip the lower face against the soil slope. The depth buffer supplies local relief.
-  float h=o.y+.127*o.z-6.50,dh=r.y+.127*r.z;
+  float h=o.y+.159*o.z-8.20,dh=r.y+.159*r.z;
   if(abs(dh)>1.e-6){float ground=-h/dh;if(dh>0.)enter=max(enter,ground);else leave=min(leave,ground);}
   return vec2(enter,max(enter,leave));
 }

@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {Anchor,Capsule,Hardscape,MeshData,P3,P3Plane,Stone,TAU,array3,clamp,floorY,mix,noise,random,vec} from './shared';
+import {Anchor,Capsule,Hardscape,MeshData,P3,P3Plane,Stone,TAU,array3,clamp,floorY,mix,noise,random,smooth,vec} from './shared';
 
 type Limb=[P3[],number,number];
 // Major snags and roots follow the grain of two separate root plates.
@@ -123,58 +123,61 @@ function growWood() {
   return {wood:data.pack(),caps,anchors,crossing,twigs};
 }
 
+// Rounded, weathered river stones: a soft superellipsoid with low lumps and fine layered ridges,
+// smooth normals and a flattened base sunk into the soil.
 function growRocks(anchors:Anchor[]){
   const data=new MeshData(),stones:Stone[]=[],rng=random(5320);
-  const specs=[ [11,6.8,13.4,10,9],[-17,7,9,7.7,6.3],[28,2,8,6.5,6],[-5,8,5.3,4.4,3.3],[-31,8,4.8,4.9,4.5],[2,12,3.8,4.4,2.6] ];
+  const specs=[[11,6.8,13.4,10,9],[-17,7,9,7.7,6.3],[28,2,8,6.5,6],[-10,10.5,5.3,4.4,3.3],[-31,8,4.8,4.9,4.5],[6.5,15.5,3.8,4.4,2.6],
+    [-24,14,2.6,2.3,1.8],[19.5,15.5,2.3,2.0,1.5],[-37,16,3.0,2.6,2.0]];
+  const lon=72,lat=36,directions:T.Vector3[]=[];
+  for(const x of [-1,0,1])for(const y of [-1,0,1])for(const z of [-1,0,1])if(x||y||z)directions.push(vec(x,y,z).normalize());
   for(const [x,z,w,d,h] of specs){
-    const center=vec(x,floorY(x,z)+h*.30,z), planes:P3Plane[]=[];
-    // Intersect a set of oblique half-spaces. Each surviving face is a real cleavage plane.
-    const planesLocal:{n:T.Vector3;d:number}[]=[];
-    const add=(n:T.Vector3,d:number)=>planesLocal.push({n:n.normalize(),d});
-    add(vec(-.26,1,.18),.89);add(vec(.12,-1,-.15),.78);
-    for(let k=0;k<8;k++){
-      const a=(k+rng()*.55)*TAU/8;
-      add(vec(Math.cos(a),mix(-.27,.38,rng()),Math.sin(a)),mix(.72,1.04,rng()));
-      add(vec(Math.cos(a+.26),mix(.55,1.2,rng()),Math.sin(a+.26)),mix(.80,1.03,rng()));
+    const seed=rng()*100,turn=rng()*TAU,cos=Math.cos(turn),sin=Math.sin(turn);
+    const size=vec(w*.54,h*.56,d*.54),center=vec(x,floorY(x,z)+h*.22,z),lean=vec((rng()-.5)*.35,0,(rng()-.5)*.35);
+    const shape=(u:number,v:number)=>{
+      const th=u*TAU,ph=(v-.5)*Math.PI,cp=Math.cos(ph);
+      const dir=vec(cp*Math.cos(th),Math.sin(ph),cp*Math.sin(th));
+      // A soft cushion: a little squarer than an ellipsoid, flatter on top, with broad low lumps and a lean.
+      const square=1+.10*(dir.x**4+dir.z**4)-.06*Math.max(0,dir.y)**3;
+      const p=dir.clone().multiplyScalar(square*(1+(noise(dir.x*1.2+seed,dir.z*1.2+dir.y*.9)-.5)*.2+(noise(dir.x*2.9+dir.y*1.7,dir.z*3.1+seed)-.5)*.06)).multiply(size);
+      p.addScaledVector(lean,Math.max(0,p.y));
+      const strata=p.y*2.3+noise(p.x*.28+seed,p.z*.28)*1.6;
+      p.addScaledVector(dir,(Math.sin(strata*5.4)*.5+.5)**3*-.07*Math.min(1,size.y/2.2));
+      if(p.y<-size.y*.42)p.y=-size.y*.42+(p.y+size.y*.42)*.4;
+      return vec(p.x*cos-p.z*sin,p.y,p.x*sin+p.z*cos).add(center);
+    };
+    const grid:T.Vector3[][]=[],normals:T.Vector3[][]=[];
+    for(let j=0;j<=lat;j++){grid[j]=[];normals[j]=[];for(let i=0;i<=lon;i++){grid[j][i]=j===0||j===lat?shape(0,j/lat):shape(i%lon/lon,j/lat);normals[j][i]=vec();}}
+    for(let j=0;j<lat;j++)for(let i=0;i<lon;i++){
+      const a=grid[j][i],b=grid[j][i+1],c=grid[j+1][i+1],dd=grid[j+1][i];
+      const n=c.clone().sub(a).cross(dd.clone().sub(b));
+      for(const [jj,ii] of [[j,i],[j,i+1],[j+1,i+1],[j+1,i]])normals[jj][ii].add(n);
     }
-    const size=vec(w*.61,h*.65,d*.62);
-    const world=(p:T.Vector3)=>p.clone().multiply(size).add(center);
-    planesLocal.forEach(face=>{
-      const n=face.n, s=vec(0,0,1).cross(n).normalize(),v=n.clone().cross(s);
-      const orig=n.clone().multiplyScalar(face.d);
-      let polygon=[[-4,-4],[4,-4],[4,4],[-4,4]].map(([a,b])=>orig.clone().addScaledVector(s,a).addScaledVector(v,b));
-      for(const cut of planesLocal){
-        if(cut===face)continue;
-        const next:T.Vector3[]=[];
-        polygon.forEach((p,j)=>{const q=polygon[(j+1)%polygon.length],a=cut.n.dot(p)-cut.d,b=cut.n.dot(q)-cut.d;
-          if(a<=0)next.push(p);if((a<0)!==(b<0))next.push(p.clone().lerp(q,a/(a-b)));});
-        polygon=next;
-      }
-      const wn=n.clone().divide(size).normalize(),wp=world(orig);
-      planes.push([wn.x,wn.y,wn.z,-wn.dot(wp)]);
-      if(polygon.length<3)return;
-      const shade=mix(.67,1.10,rng()),divisions=6;
-      const chip=(p:T.Vector3)=>{
-        const q=world(p),stratum=q.y*1.3+q.x*.23+noise(q.x*.27,q.z*.23)*.64;
-        const shift=(noise(q.x*.80+q.y*.36,q.z*.68)-.5)*.32+(noise(q.x*2.2,q.y*1.9+q.z)-.5)*.15+Math.sin(stratum*5.6)*.042;
-        return q.addScaledVector(q.clone().sub(center).normalize(),shift);
-      };
-      for(let fan=1;fan<polygon.length-1;fan++){
-        const pa=polygon[0],pb=polygon[fan],pc=polygon[fan+1],ab=pb.clone().sub(pa),ac=pc.clone().sub(pa);
-        const ids:number[][]=[];
-        for(let j=0;j<=divisions;j++){ids[j]=[];for(let i=0;i<=divisions-j;i++){
-          const p=pa.clone().addScaledVector(ab,i/divisions).addScaledVector(ac,j/divisions),q=chip(p);
-          const micro=chip(p.clone().addScaledVector(s,.022)).sub(q).cross(chip(p.clone().addScaledVector(v,.022)).sub(q)).normalize().lerp(wn,.50).normalize();
-          let edge=10;for(const other of planesLocal)if(other!==face)edge=Math.min(edge,other.d-p.dot(other.n));
-          const worn=1+.18*Math.exp(-Math.max(0,edge)*38),mottle=.91+.14*noise(q.x*.57+q.y*.44,q.z*.61);
-          ids[j][i]=data.vertex(q,micro,q.dot(s)*.27,q.dot(v)*.27,worn*mottle*shade*(.77+.23*(p.y+1)/2));
-          if(j&&i)data.ix.push(ids[j-1][i],ids[j][i],ids[j][i-1]);
-          if(j)data.ix.push(ids[j-1][i],ids[j-1][i+1],ids[j][i]);
-        }}
-      }
+    for(let j=0;j<=lat;j++){
+      const seam=normals[j][0].clone().add(normals[j][lon]);normals[j][0].copy(seam);normals[j][lon].copy(seam);
+      if(j===0||j===lat){const pole=vec();for(const n of normals[j])pole.add(n);for(const n of normals[j])n.copy(pole);}
+      for(let i=0;i<=lon;i++){const n=normals[j][i].normalize();if(n.dot(grid[j][i].clone().sub(center))<0)n.negate();}
+    }
+    const wraps=Math.max(1,Math.round((size.x+size.z)*Math.PI*.24)),tall=size.y*2*.24,start=data.p.length/3,shade=mix(.82,1.08,rng());
+    for(let j=0;j<=lat;j++)for(let i=0;i<=lon;i++){
+      const p=grid[j][i],n=normals[j][i],rise=(p.y-center.y)/size.y;
+      const mottle=.84+.26*noise(p.x*.45+seed,p.z*.45+p.y*.4),buried=smooth(-.55,-.15,rise);
+      const strata=(p.y-center.y)*2.3+(p.x-center.x)*.0+noise((p.x-center.x)*.28+seed,(p.z-center.z)*.28)*1.6;
+      const groove=(Math.sin(strata*5.4)*.5+.5)**3,moss=smooth(.3,.7,groove)*smooth(.15,.55,n.y)*smooth(.45,.7,noise(p.x*.7+seed,p.z*.7));
+      const tone=shade*mottle*(.62+.38*buried)*(1+.12*Math.max(0,n.y));
+      data.vertex(p,n,i/lon*wraps,j/lat*tall*Math.PI,new T.Color(tone,tone*.985,tone*.95).lerp(new T.Color(.36,.55,.20),moss*.85));
+    }
+    for(let j=0;j<lat;j++)for(let i=0;i<lon;i++){
+      const a=start+j*(lon+1)+i;data.ix.push(a,a+lon+2,a+1,a,a+lon+1,a+lon+2);
+    }
+    const planes:P3Plane[]=directions.map(n=>{
+      let most=-1e9;for(const row of grid)for(const p of row)most=Math.max(most,n.dot(p));
+      return [n.x,n.y,n.z,-most] as P3Plane;
     });
     stones.push({center:array3(center),planes,radius:Math.max(w,h,d)});
-    for(const [offset,depth] of [[-.26,.26],[-.18,.18],[.16,-.22]])anchors.push({p:[x+w*offset,center.y+h*.25,z+d*depth],r:w*.15,tag:'rock'});
+    for(const [u,v] of [[.1,.78],[.45,.82],[.8,.76]]){
+      const p=shape(u,v);anchors.push({p:[p.x,p.y,p.z],r:Math.min(w,d)*.13,tag:'rock'});
+    }
   }
   return {rock:data.pack(),stones};
 }

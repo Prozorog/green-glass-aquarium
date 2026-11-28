@@ -23,7 +23,7 @@ export function wet<TM extends T.MeshStandardMaterial>(mat:TM,patina?:'wood'|'ro
         'diffuseColor.rgb*=mix(1.,.56,aqBand);diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(2.05,1.88,1.62)+vec3(.024,.020,.015),aqDry*(.5+.5*smoothstep(.1,.85,aqUp)));'+
         // A blanket of emersed moss on the faces that look up, thinning toward the sides and the fine tree limbs.
         'vec2 aqMg=aqWorld.xz*.42+vec2(aqWorld.y*.31,-aqWorld.y*.17);float aqMn=patinaNoise(aqMg)*.6+patinaNoise(aqMg*3.3)*.4;'+
-        'float aqMoss=aqDry*smoothstep(.12,.46,aqUp+(aqMn-.5)*.7)*(1.-smoothstep(72.5,75.,aqWorld.y));'+
+        'float aqMoss=(aqDry*smoothstep(.12,.46,aqUp+(aqMn-.5)*.7)+(1.-aqAbove)*smoothstep(.60,.74,aqMn)*smoothstep(.32,.7,aqUp)*.9)*(1.-smoothstep(72.5,75.,aqWorld.y));'+
         'vec3 aqMossColor=mix(vec3(.040,.085,.012),vec3(.15,.25,.040),smoothstep(.25,.85,patinaNoise(aqMg*8.7)*.7+aqUp*.3));'+
         'diffuseColor.rgb=mix(diffuseColor.rgb,aqMossColor,aqMoss);');
       shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.42,aqBand);roughnessFactor=mix(roughnessFactor,.93,aqDry);roughnessFactor=mix(roughnessFactor,1.,aqMoss);');
@@ -36,7 +36,7 @@ export function wet<TM extends T.MeshStandardMaterial>(mat:TM,patina?:'wood'|'ro
         'if(algae>.001){vec2 grain=aqWorld.xz*.34+vec2(aqWorld.y*.24,-aqWorld.y*.33);float mottling=smoothstep(.40,.79,patinaNoise(grain)*.75+.25*patinaNoise(grain*4.1));'+color+'}');
     }
     shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',
-      'if(aqUp>.02&&aqWorld.y<43.&&aqWorld.y+.127*aqWorld.z>6.01)outgoingLight+=(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse*.76)*waterLight(aqWorld,aqClock)*smoothstep(.02,.72,aqUp)*(1.-aqNight);outgoingLight+=reflectedLight.directDiffuse*(movingShade(aqWorld)-1.);outgoingLight*=mix(1.,depthLight(aqWorld.y),waterEnabled);\n#include <opaque_fragment>');
+      'if(aqUp>.02&&aqWorld.y<43.&&aqWorld.y+.159*aqWorld.z>7.50)outgoingLight+=(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse*.76)*waterLight(aqWorld,aqClock)*smoothstep(.02,.72,aqUp)*(1.-aqNight);outgoingLight+=reflectedLight.directDiffuse*(movingShade(aqWorld)-1.);outgoingLight*=mix(1.,depthLight(aqWorld.y),waterEnabled);\n#include <opaque_fragment>');
   };
   if(patina)mat.customProgramCacheKey=()=>patina+'-wet-patina';
   return mat;

@@ -43,7 +43,7 @@ export function glassPatina(group:T.Group){
         vec2 wipe=(p-vec2(-9.,24.))/vec2(25.,9.);
         float arcs=exp(-abs(length(wipe)-1.)*73.)*smoothstep(-.05,.4,wipe.y)*smoothstep(-.65,.15,wipe.x);
         float smudge=exp(-dot(wipe-vec2(.60,-.53),wipe-vec2(.60,-.53))*14.)*mottling;
-        float soil=6.55-.127*location.z;
+        float soil=8.25-.159*location.z;
         float dirt=(algae*film+dotMask*(.19+.36*algae))*smoothstep(soil-.44,soil+.62,p.y);
         float limescale=algae*(crust*.72+front*pow(grazing,3.)*(arcs*.12+smudge*.19));
         float coverage=clamp(dirt+limescale,0.,.88);

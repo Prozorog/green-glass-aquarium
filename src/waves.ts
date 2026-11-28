@@ -26,7 +26,7 @@ export function fullTriangle(material:T.Material){
   const mesh=new T.Mesh(geometry,material);mesh.frustumCulled=false;return mesh;
 }
 export function waveField(renderer:T.WebGLRenderer,lite:boolean){
-  const target=new T.WebGLRenderTarget(lite?256:384,lite?128:192,{type:T.HalfFloatType,depthBuffer:false});
+  const target=new T.WebGLRenderTarget(lite?320:512,lite?160:256,{type:T.HalfFloatType,depthBuffer:false});
   waveTexture.value=target.texture;inAquarium.value=1;
   const material=new T.ShaderMaterial({uniforms:{t:waveClock,drops:{value:drops},wakes:{value:bubbleWakes},rootCrossing},toneMapped:false,depthTest:false,depthWrite:false,vertexShader:fullVertex,fragmentShader:`
     uniform float t;uniform vec4 drops[8],wakes[6];uniform vec3 rootCrossing;varying vec2 q;
@@ -38,6 +38,24 @@ export function waveField(renderer:T.WebGLRenderer,lite:boolean){
       if(age<0.||age>3.5)return;vec2 rad=p-center;float k=2.85,d=length(rad),delta=d-age*5.2;
       float env=exp(-delta*delta*.30-age*.95)*amplitude;
       float s=sin(delta*k),c=cos(delta*k);f+=vec4(s,rad/max(.09,d)*(k*c-.60*delta*s),-k*k*s)*env;
+    }
+    // A moving network of bright caustic lines: the edges of slowly drifting cells about 5 cm across,
+    // with a finer second network, warped by the real wave slopes.
+    vec2 cellHash(vec2 p){p=vec2(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3)));return fract(sin(p)*43758.5453);}
+    float cells(vec2 x,float time){
+      vec2 n=floor(x),f=fract(x);float f1=8.,f2=8.;
+      for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
+        vec2 g=vec2(float(i),float(j)),o=cellHash(n+g);
+        o=.5+.42*sin(time*(.35+.25*o.yx)+6.2831*o);
+        float d=length(g+o-f);
+        if(d<f1){f2=f1;f1=d;}else if(d<f2)f2=d;
+      }
+      return 1.-smoothstep(0.,.17,f2-f1);
+    }
+    float network(vec2 at,float time){
+      vec2 warp=vec2(sin(at.y*.21+time*.3),cos(at.x*.19-time*.27))*1.1;
+      float a=cells((at+warp)/5.2,time*.8),b=cells((at-warp*.7)*vec2(.7,-.7)/3.4+11.3,time*.65);
+      return clamp(a*.92+b*.38+a*b*.4,0.,1.);
     }
     void main(){
       vec2 p=(q-.5)*vec2(89.,44.);vec4 f=vec4(0.);
@@ -53,7 +71,8 @@ export function waveField(renderer:T.WebGLRenderer,lite:boolean){
       float u=d*2.03-t*6.;f+=vec4(sin(u),from/max(d,.08)*2.03*cos(u),-4.12*sin(u))*.17*envelope;
       for(int i=0;i<8;i++)ring(f,p,drops[i].xy,t-drops[i].z,drops[i].w);
       for(int i=0;i<6;i++)ring(f,p,wakes[i].xy,t-wakes[i].z,wakes[i].w);
-      gl_FragColor=vec4(f.xyz,smoothstep(.035,.275,-f.w));
+      float focus=smoothstep(.035,.275,-f.w),lines=network(p+f.yz*2.4,t);
+      gl_FragColor=vec4(f.xyz,clamp(max(focus*.55,lines)+focus*lines*.5,0.,1.));
     }`});
   const scene=new T.Scene(),camera=new T.Camera();scene.add(fullTriangle(material));
   function draw(){renderer.setRenderTarget(target);renderer.render(scene,camera);}

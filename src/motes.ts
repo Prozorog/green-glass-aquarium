@@ -35,7 +35,7 @@ export function suspendedMatter(renderer:T.WebGLRenderer,sceneDepth:T.DepthTextu
         brightness=enabled*(.078+.74*sky)*beam*coverage*(1.-.72*night);
         if(lite>.5&&k>57.&&debris<.5)brightness*=1.-smoothstep(16.,36.,-eye.z);
         if(debris>.5)brightness*=algae*1.6;
-        if(p.y<6.6-.127*p.z||p.y>42.85)brightness=0.;
+        if(p.y<8.3-.159*p.z||p.y>42.85)brightness=0.;
       }`,fragmentShader:`
       uniform sampler2D sceneDepth;uniform vec2 resolution;varying float brightness,debris;void main(){
         if(gl_FragCoord.z>texture2D(sceneDepth,gl_FragCoord.xy/resolution).r+.000002)discard;
