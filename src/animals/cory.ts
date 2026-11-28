@@ -12,6 +12,6 @@ export const cory:Species={
     p.add(0x8b7e65,(.5+.5*wave)**7*.085*band(u,.28,.81,.055)*band(y,-.63,.73,.19));
     const a=Math.floor(u*91),b=Math.floor((y+1)*22),hash=Math.sin(a*41.39+b*73.23)*173.3;
     const jitter=hash-Math.floor(hash),dx=(u*91-a)-(.22+.53*jitter),dy=((y+1)*22-b)-(.25+.45*((jitter*5.7)%1));
-    p.add(0x766851,(1.-smooth(.012,.105,dx*dx+dy*dy))*(.13+.32*jitter)*(.52+.48*smooth(-.30,.75,y)));p.ir=0.;
+    p.add(0x766851,(1.-smooth(.012,.105,dx*dx+dy*dy))*(.10+.31*jitter)*smooth(.23,.64,jitter)*(.52+.48*smooth(-.30,.75,y)));p.ir=0.;
   }
 };

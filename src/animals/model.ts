@@ -11,12 +11,12 @@ class AnimalMesh extends MeshData{
 export interface Skin {skin:ImageBitmap;ir:ImageBitmap}
 const tone=(hex:number)=>new T.Color(hex);
 const signedPower=(n:number,p:number)=>Math.sign(n)*Math.abs(n)**p;
-function sidePoint(s:Species,u:number,a:number) {
+function sidePoint(s:Species,u:number,a:number,hero=false) {
   const top=contour(s.profile,u,1),bottom=contour(s.profile,u,2),wid=contour(s.profile,u,3);
   const exponent=s.id==='corydoras'?.83:.94;
   const taper=1-.28*smooth(.965,1,u);
   const pos=vec(axial(s,u),(top+bottom)*.5+(top-bottom)*.5*signedPower(Math.sin(a),exponent)*taper,wid*signedPower(Math.cos(a),exponent)*taper);
-  if(s.id==='corydoras'&&u>.25&&u<.85){const h=Math.sin(a),row=h<0?.46:0;pos.z*=1.+.009*Math.cos((u*18+row+.24*Math.abs(h))*TAU)*(1.-Math.abs(h));}
+  if(s.id==='corydoras'&&u>.25&&u<.85){const h=Math.sin(a),row=h<0?.46:0;pos.z*=1.+(hero?.0012:.009)*Math.cos((u*18+row+.24*Math.abs(h))*TAU)*(1.-Math.abs(h));}
   return pos;
 }
 function ellipsoid(d:AnimalMesh,center:T.Vector3,r:T.Vector3,col:number,part:number,seg:number){
@@ -31,8 +31,16 @@ function filament(d:AnimalMesh,list:T.Vector3[],width:number,col:number,part:num
   const c=new T.CatmullRomCurve3(list),frames=c.computeFrenetFrames(seg,false),first=d.p.length/3,color=tone(col),sides=5;d.part=part;
   for(let i=0;i<=seg;i++)for(let j=0;j<=sides;j++){
     const t=i/seg,a=j/sides*TAU,n=frames.normals[i].clone().multiplyScalar(Math.cos(a)).addScaledVector(frames.binormals[i],Math.sin(a));
-    const radius=width*(1-t*.81);d.vertex(c.getPointAt(t).addScaledVector(n,radius),n,t,part===12?radius:j/sides,color);
+    const radius=width*(1-t*.81);d.vertex(c.getPointAt(t).addScaledVector(n,radius),n,t,j/sides,color);
     if(i&&j){const k=first+i*(sides+1)+j;d.quad(k-sides-2,k-sides-1,k,k-1);}
+  }
+}
+function antenna(d:AnimalMesh,points:T.Vector3[],radius:number,segments:number){
+  const curve=new T.CatmullRomCurve3(points),first=d.p.length/3,color=tone(0xaeb59c);d.part=12;
+  for(let j=0;j<=segments;j++){
+    const t=j/segments,p=curve.getPointAt(t),tangent=curve.getTangentAt(t);
+    for(const side of [-1,1])d.vertex(p,tangent,t,side*radius*(1.-t*.81),color);
+    const k=first+2*j;if(j)d.quad(k-2,k-1,k+1,k);
   }
 }
 function membrane(d:AnimalMesh,root:(s:number)=>T.Vector3,tip:(s:number)=>T.Vector3,part:number,tint:number,hi:boolean,arch=.012){
@@ -110,7 +118,7 @@ function shrimpLimbs(d:AnimalMesh,s:Species,hi:boolean){
       membrane(d,t=>p.clone().add(vec(-t*.019,0,0)),curvePoints([p.clone(),p.clone().add(vec(-.043,-.059,side*.035)),p.clone().add(vec(-.070,-.077,side*.028)),p.clone().add(vec(-.025,-.019,0))]),3,0xb1baa1,hi);}
     for(let i=0;i<2;i++){
       const p=vec(.463,.028,side*.026),len=i?.27:.69;
-      filament(d,[p,p.clone().add(vec(len*.26,.055,side*.043)),p.clone().add(vec(len*.67,.091,side*len*.24)),p.clone().add(vec(len,.055-i*.12,side*len*.48))],i?.0047:.0036,0xaeb59c,12,hi?21:10);
+      antenna(d,[p,p.clone().add(vec(len*.26,.055,side*.043)),p.clone().add(vec(len*.67,.091,side*len*.24)),p.clone().add(vec(len,.055-i*.12,side*len*.48))],i?.0047:.0036,hi?24:12);
     }
   }
   for(let i=-2;i<=2;i++){
@@ -121,11 +129,11 @@ function shrimpLimbs(d:AnimalMesh,s:Species,hi:boolean){
 export function animalGeometry(s:Species,hi:boolean){
   const d=new AnimalMesh();
   if(s.id==='amano-shrimp'){
-    ellipsoid(d,vec(.264,.038,0),vec(.088,.045,.037),0x878671,7,hi?15:8);
+    ellipsoid(d,vec(.264,.038,0),vec(.088,.045,.037),0xa19c86,13,hi?19:10);
     filament(d,[vec(.27,.045,0),vec(.09,.079,0),vec(-.12,.067,0),vec(-.31,-.024,0)],.006,0xaeab8d,7,hi?17:8);
   }
   if(s.id==='glass-catfish'){
-    ellipsoid(d,vec(.337,-.002,0),vec(.069,.033,.028),0xa6a598,7,hi?28:14);
+    ellipsoid(d,vec(.337,-.002,0),vec(.069,.033,.028),0xa6a598,13,hi?28:14);
     filament(d,[vec(.39,.018,0),vec(.24,.028,0),vec(-.02,.022,0),vec(s.bodyEnd,0,0)],.009,0xebe8d9,7,hi?25:12);
     for(let i=0;i<(hi?16:9);i++){const u=.26+i*(hi?.040:.072),x=axial(s,u);
       for(const side of [-1,1])filament(d,[vec(x,.025,0),vec(x-.012,.002,side*.020),vec(x-.027,contour(s.profile,u,2)*.68,side*.011)],.0027,0xc5c8b9,7,3);
@@ -133,8 +141,8 @@ export function animalGeometry(s:Species,hi:boolean){
   }
   const first=d.p.length/3,rings=hi?53:22,sides=hi?36:18;d.part=0;
   for(let i=0;i<=rings;i++)for(let k=0;k<=sides;k++){
-    const u=i/rings,a=k/sides*TAU,p=sidePoint(s,u,a),around=sidePoint(s,u,a+.003).sub(sidePoint(s,u,a-.003));
-    const along=sidePoint(s,Math.min(1,u+.001),a).sub(sidePoint(s,Math.max(0,u-.001),a)),n=around.cross(along).normalize();
+    const u=i/rings,a=k/sides*TAU,p=sidePoint(s,u,a,hi),around=sidePoint(s,u,a+.003,hi).sub(sidePoint(s,u,a-.003,hi));
+    const along=sidePoint(s,Math.min(1,u+.001),a,hi).sub(sidePoint(s,Math.max(0,u-.001),a,hi)),n=around.cross(along).normalize();
     if(s.id==='amano-shrimp'&&u>.42){const shell=1+.035*Math.sin((u-.42)*TAU*10.2);p.z*=shell;p.y*=shell;}
     d.vertex(p,n,u,k/sides);
     if(i&&k){const id=first+i*(sides+1)+k;d.quad(id-sides-2,id-sides-1,id,id-1);}
@@ -176,11 +184,11 @@ export function fishMaterial(s:Species,index:number,skin:Skin){
       'float waveScale=speciesNo>4.5?.22:1.;transformed.z+=sizeCm*wave(longitudinal)*waveScale;',
       'if(part>.5&&part<3.5){float f=uv.y;if(part<1.5)transformed.z+=sizeCm*sin(gait.x-6.4)*f*.035;else if(part>2.5){transformed.z+=sizeCm*cos(gait.x*1.48+sign(position.z))*f*.018;transformed.x+=sizeCm*sin(gait.x*1.48)*f*.020;}else transformed.z+=sizeCm*sin(gait.x-longitudinal*6.)*f*.010;}',
       'if(part>7.5&&part<9.5){float reach=part<8.5?clamp(-position.y/sizeCm*6.,0.,1.):uv.x;transformed.y+=sizeCm*reach*.012*sin(gait.x*1.3+position.x*2.);transformed.z+=sizeCm*reach*.012*cos(gait.x+position.x);}',
-      'if(part>11.5){vec4 viewPoint=modelViewMatrix*instanceMatrix*vec4(transformed,1.);float perspective=abs(projectionMatrix[2][3]);float pixel=2.*mix(1.,-viewPoint.z,perspective)/max(1.,viewportRows*projectionMatrix[1][1]);float radius=uv.y*sizeCm;float covered=max(radius,.69*pixel);transformed+=normal*(covered-radius);filamentCoverage=min(1.,radius/covered);transformed.y+=sizeCm*uv.x*.009*sin(gait.x*.76+uv.x*2.);}',
+      'if(abs(part-12.)<.4)transformed.y+=sizeCm*uv.x*.009*sin(gait.x*.76+uv.x*2.);',
       'if(part<.5&&longitudinal<.14&&position.y<.015*sizeCm)transformed.y-=traits.y*.021*sizeCm*(1.-smoothstep(0.,.14,longitudinal));'
     ].join('\n'));
     sh.vertexShader=sh.vertexShader.replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\nfloat ax=.5-position.x/sizeCm;objectNormal.x+=objectNormal.z*(wave(ax+.006)-wave(ax-.006))/.012*(speciesNo>4.5?.22:1.);');
-    sh.vertexShader=sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nanimalWorld=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;');
+    sh.vertexShader=sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nanimalWorld=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz; if(abs(part-12.)<.4){float perspective=abs(projectionMatrix[2][3]);vec3 axis=mat3(modelViewMatrix*instanceMatrix)*normal;vec2 dir=axis.xy-perspective*mvPosition.xy*axis.z/min(-.001,mvPosition.z);vec2 edge=normalize(vec2(-dir.y,dir.x)+vec2(.000001));float truePixels=abs(uv.y)*sizeCm*viewportRows*projectionMatrix[1][1]*.5/mix(1.,max(.01,-mvPosition.z),perspective);float width=max(1.12,truePixels);gl_Position.xy+=edge*sign(uv.y)*width*(2./viewportRows)*vec2(projectionMatrix[0][0]/projectionMatrix[1][1],1.)*gl_Position.w;filamentCoverage=clamp(truePixels/width,0.,1.);}');
     sh.fragmentShader='varying float kind;varying float tint;varying vec2 trait;varying vec2 aqUV;varying vec3 animalWorld;varying float filamentCoverage;uniform float inAquarium;uniform float speciesNo;uniform float aqClock;uniform float night;\n'+causticFunction+'\n'+sh.fragmentShader;
     sh.fragmentShader=sh.fragmentShader.replace('#include <map_fragment>',[
       'if(kind<.5){if((abs(speciesNo-2.)<.1||speciesNo>4.5)&&!gl_FrontFacing)discard;vec4 skin=texture2D(map,aqUV);diffuseColor*=skin;',
@@ -190,11 +198,11 @@ export function fishMaterial(s:Species,index:number,skin:Skin){
       'diffuseColor.a=(.28+(fan?.075:.19)*ray+.07*(1.-aqUV.y))*(.72+.28*smoothstep(0.,.18,aqUV.y));diffuseColor.rgb*=.81+(fan?.13:.32)*ray;if(abs(speciesNo-4.)<.1){diffuseColor.a+=.15*ray+.11;diffuseColor.rgb*=.94+.18*ray;}',
       'if(kind<1.5&&speciesNo<1.5){vec3 rootHue=speciesNo<.5?vec3(.51,.023,.024):vec3(.58,.19,.074);diffuseColor.rgb=mix(diffuseColor.rgb,rootHue,(1.-smoothstep(.03,.32,aqUV.y))*.82);}',
       'if(speciesNo<.5&&kind>1.5&&kind<2.5)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.91,.92,.84),smoothstep(.68,.96,aqUV.y)*.65);',
-      '}else if(abs(kind-6.)<.4)diffuseColor.a=.052;else if(abs(kind-9.)<.4)diffuseColor.a=.78;else if(abs(kind-8.)<.4)diffuseColor.a=.54;else if(abs(kind-7.)<.4&&abs(speciesNo-2.)<.1)diffuseColor.a=.68;else if(kind>11.5)diffuseColor.a=.84*sqrt(filamentCoverage);',
+      '}else if(abs(kind-6.)<.4)diffuseColor.a=.052;else if(abs(kind-9.)<.4)diffuseColor.a=.78;else if(abs(kind-8.)<.4)diffuseColor.a=.54;else if(abs(kind-7.)<.4&&abs(speciesNo-2.)<.1)diffuseColor.a=.68;else if(abs(kind-12.)<.4)diffuseColor.a=.81*sqrt(filamentCoverage);else if(abs(kind-13.)<.4)diffuseColor.a=.26;',
       'diffuseColor.rgb*=tint;'
     ].join('\n'));
-    sh.fragmentShader=sh.fragmentShader.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nif(kind>3.5&&kind<6.5)roughnessFactor=.22;else if(kind<.5)roughnessFactor+=.08*smoothstep(.15,.95,sin(aqUV.y*6.283185));');
-    sh.fragmentShader=sh.fragmentShader.replace('#include <opaque_fragment>','outgoingLight+=reflectedLight.directDiffuse*waterLight(animalWorld,aqClock)*smoothstep(.0,.82,sin(aqUV.y*6.28318))*(1.-night);float rim=pow(1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.),3.);float belly=kind<.5?smoothstep(.05,.78,-sin(aqUV.y*6.28318)):0.;outgoingLight+=vec3(.068,.059,.040)*rim*(belly+float(kind>.5&&kind<3.5)*.76)*(1.-night);outgoingLight*=mix(1.,depthLight(animalWorld.y),inAquarium*waterEnabled);if(abs(kind-11.)<.4)outgoingLight+=vec3(.18);\n#include <opaque_fragment>');
+    sh.fragmentShader=sh.fragmentShader.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nif(kind>3.5&&kind<6.5)roughnessFactor=.22;else if(abs(kind-13.)<.4)roughnessFactor=.79;else if(kind<.5)roughnessFactor+=.08*smoothstep(.15,.95,sin(aqUV.y*6.283185));');
+    sh.fragmentShader=sh.fragmentShader.replace('#include <opaque_fragment>','outgoingLight+=reflectedLight.directDiffuse*waterLight(animalWorld,aqClock)*smoothstep(.0,.82,sin(aqUV.y*6.28318))*(1.-night);float rim=pow(1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.),3.);float belly=kind<.5?smoothstep(.05,.78,-sin(aqUV.y*6.28318)):0.;outgoingLight+=vec3(.068,.059,.040)*rim*(belly+float(kind>.5&&kind<3.5)*.76)*(1.-night);outgoingLight*=mix(1.,depthLight(animalWorld.y),inAquarium*waterEnabled);if(abs(kind-11.)<.4)outgoingLight+=vec3(.18);if(abs(kind-12.)<.4)outgoingLight=mix(vec3(.24,.25,.202),vec3(.046,.069,.089),night);\n#include <opaque_fragment>');
   };
   mat.customProgramCacheKey=()=> 'animal-v11';return mat;
 }

@@ -55,7 +55,7 @@ async function run(){
   const api={
     ready:true,gpu,lite,firstFrameMs:0,
     setTime,advance:(dt:number)=>setTime(life.time+dt),resume:()=>{fixed=false;last=performance.now();},freeze:()=>{fixed=true;},
-    ...(capture?{nonFinitePixels:pipeline.nonFinitePixels,waterProof:()=>{rig.photo('school-inside');draw(true);return pipeline.waterProof();}}:{}),
+    ...(capture?{nonFinitePixels:pipeline.nonFinitePixels,waterProof:()=>{reset();waterSwitch.value=1;chooseLight('Day',true);rig.photo('school-inside');setTime(4);return pipeline.waterProof();}}:{}),
     tankBox:()=>rig.tankBox(canvas.width,canvas.height),
     photo:(name:string)=>{waterSwitch.value=name==='water-off'?0:1;if(name==='water-on'||name==='water-off')name='school-inside';if(name==='night')chooseLight('Night',true);else chooseLight('Day',true);rig.photo(name);if(name==='feed-frenzy')fx.feed(4,6);ui.sync();draw(true);},
     light:(name:string,snap=false)=>{chooseLight(name,snap);ui.sync();draw(true);},
