@@ -76,5 +76,10 @@ export function optics(renderer:T.WebGLRenderer,scene:T.Scene,house:Housing,lite
       renderer.setRenderTarget(target);fx.uniforms.proof.value=1;fx.uniforms.enableVolume.value=on?1:0;renderer.render(post,cam);
     });}finally{fx.uniforms.proof.value=0;fx.uniforms.enableVolume.value=original;}
   }
-  return {draw,resize,waterProof};
+  function nonFinitePixels(){
+    const data=new Uint16Array(screen.x*screen.y*4);renderer.readRenderTargetPixels(main,0,0,screen.x,screen.y,data);
+    let bad=0;for(let i=0;i<data.length;i+=4){if((data[i]&0x7c00)===0x7c00||(data[i+1]&0x7c00)===0x7c00||(data[i+2]&0x7c00)===0x7c00)bad++;}
+    return bad;
+  }
+  return {draw,resize,waterProof,nonFinitePixels};
 }
