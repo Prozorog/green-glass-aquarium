@@ -36,7 +36,7 @@ interface DayState extends RoomLight {
 }
 
 export class ApartmentDay {
-  selection='Live';
+  selection='Day';
   tankMode:TankMode='Schedule';
   liveHour=0;
   date=new Date();
@@ -48,9 +48,9 @@ export class ApartmentDay {
   private clockAt=-Infinity;
   private overrideUntil=0;
   private manualTankAge=0;
-  private internalHour=13;
-  private targetHour=13;
-  private blendFrom=13;
+  private internalHour:number=presets.Day;
+  private targetHour:number=presets.Day;
+  private blendFrom:number=presets.Day;
   private blendAge=2;
   private solarManual=1;
   private lapseAge=0;
@@ -63,10 +63,7 @@ export class ApartmentDay {
   private wasBoosted=false;
   readonly state:DayState={hour:13,dark:0,warm:0,twilight:0,rain:0,clouds:0,sun:0,ray:vec(.8,-.19,.56).normalize(),tank:1,moon:0,awake:1,pearls:0};
 
-  constructor(capture:boolean){
-    this.readClock();
-    this.selection=capture?'Day':'Live';
-    this.internalHour=this.targetHour=capture?13:this.liveHour;
+  constructor(){
     this.update(0,true);
   }
 

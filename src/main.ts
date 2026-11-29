@@ -57,7 +57,7 @@ async function run(){
     if(fixed)draw();
   }
   const sound=new WaterSound(),fx=effects(scene,life,sound);
-  const day=new ApartmentDay(capture),weather=new WindowWeather();
+  const day=new ApartmentDay(),weather=new WindowWeather();
   if(capture)weather.set('clear');
   const startHour=readHour(query.get('time')??''),startWeather=query.get('weather') as WeatherMode|null;
   const startWide=['room','wide'].includes(query.get('view')?.toLowerCase()??'');

@@ -8,7 +8,6 @@ const strokes:Record<string,string>={
   Calm:'<path d="M3 8V4h4m10 0h4v4m0 8v4h-4M7 20H3v-4M8 12c1.6-2 3.1-2 4.5 0 1.4 2 2.9 2 4.5 0"/>',
   Wide:'<path d="M3.5 6.5h17v11h-17z"/><path d="M8 17.5v-4.5h8v4.5M12 13V9.5m0 0 2.4-1.6M12 9.5 9.8 8.4M7.5 4h9"/>',
   Time:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.1 1.8"/>',
-  mark:'<path d="M3 13c3-5 9-6 14-2l4-3-.8 4 .8 4-4-2c-4.7 3.2-10.3 3-14-1Z"/><path d="M9 9c1-2 2-3.2 4-4 .1 1.7-.4 3-1.1 4.1M7 13h.1"/>',
   Tank:'<path d="M3 6.5h18v12.7H3zM3 9h18M6 17l3.5-3 3 2 2.8-3.2 3.1 4.2"/>',
   Follow:'<path d="M3 8V4h4m10 0h4v4m0 8v4h-4M7 20H3v-4"/><path d="M5.5 12c3-3.9 6.8-4 10-.5l3-1.8v4.7l-3-1.6c-3 3-7 2.8-10-.8Z"/><path d="M9 11.9h.1"/>',
   'Swim in':'<path d="M2.4 15.1c1.8 0 2.2-1.5 4-1.5s2.3 1.5 4.1 1.5 2.2-1.5 4-1.5 2.4 1.5 4.2 1.5 2.2-1.4 3.1-1.4M3 19c1.7 0 2-1.2 3.6-1.2s2.2 1.2 4 1.2 2.3-1.2 4-1.2 2.3 1.2 4.1 1.2"/><path d="m5.1 10.7 4.8-4.8c.8-.8 1.6-.8 2.5 0l2.4 2.4"/><circle cx="17.4" cy="8.5" r="1.8"/>',
@@ -29,19 +28,21 @@ export const icon=(key:string,size=21)=>'<svg aria-hidden="true" width="'+size+'
 export function interfaceUI(root:HTMLElement,rig:Cameras,life:AquariumLife,sound:WaterSound,day:ApartmentDay,weather:WindowWeather,gpu:string,getAlgae:()=>number,setAlgae:(value:number)=>void,startCalm:()=>void){
   let panel='',armed=false,thumbs:string[]=[],chosen=0,lastFollow='';
   let fps=0,fpsOutput:HTMLOutputElement|null=null,hintTimer=0;
-  const actions=['Tank','Wide','Follow','Swim in','Feed','Time','Sound','Calm','Species'];
-  // Views on the left, things to do in the middle, then Calm and the inhabitants chip.
-  const groups=[['Tank','Wide','Follow','Swim in'],['Feed','Time','Sound'],['Calm','Species']];
+  const views=['Tank','Wide','Follow','Swim in'];
+  const tools=['Feed','Sound','Calm'];
+  const actions=[...views,...tools,'Species','Time','info'];
   const total=species.reduce((n,s)=>n+s.count,0);
-  const dockButton=(a:string)=>'<button type="button" data-action="'+a+'" aria-label="'+a+'" title="'+(a==='Species'?'Species drawer':a)+'"'+(a==='Species'?' class="species-chip"':'')+'>'+icon(a,20)+'<span>'+(a==='Species'?'<b>'+species.length+'</b> species · <b>'+total+'</b>':a)+'</span></button>';
-  root.innerHTML='<header class="app-header"><div class="identity"><span class="identity-mark">'+icon('mark',24)+'</span><div><h1>Planted aquarium</h1><p>Freshwater<b></b>90 × 45 × 45 cm<b></b><span>'+species.length+' species</span></p></div></div>'
-    +'<div class="status"><span class="live" title="Time in the aquarium"><i></i><span data-clock></span></span><span class="status-rule"></span><button class="round help" data-action="info" aria-label="Settings and controls" title="Settings and controls">'+icon('info',19)+'</button></div></header>'
-    +'<button class="sleep-chip" data-wake hidden>The tank is sleeping. Lights on for an hour?</button><div id="context"></div><aside id="panel" hidden></aside>'
-    +'<div class="bottom"><p class="hint" aria-live="polite"></p><nav class="dock" aria-label="Aquarium controls">'+groups.map(g=>'<div class="dock-group">'+g.map(dockButton).join('')+'</div>').join('<i class="divider"></i>')+'</nav></div>';
+  const dockButton=(a:string)=>'<button type="button" data-action="'+a+'" title="'+a+'">'+icon(a,19)+'<span>'+a+'</span></button>';
+  root.innerHTML='<div id="context"></div><aside id="panel" hidden></aside>'
+    +'<div class="bottom"><button type="button" class="sleep-chip" data-wake hidden>The tank is sleeping. Lights on for an hour?</button><p class="hint" aria-live="polite"></p>'
+    +'<nav class="dock" aria-label="Aquarium controls"><div class="dock-views">'+views.map(dockButton).join('')+'</div><div class="dock-tools">'+tools.map(dockButton).join('')
+    +'<button type="button" class="dock-species" data-action="Species" aria-label="Species" title="Species drawer">'+icon('Species',19)+'<span class="dock-species-count">'+species.length+' species · '+total+'</span><span class="dock-species-label">Species</span></button>'
+    +'<button type="button" class="dock-time" data-action="Time" aria-label="Time"><span class="dock-time-symbol">'+icon('Light',18)+icon('Night',18)+'</span><time data-clock></time></button>'
+    +'<button type="button" data-action="info" aria-label="Settings and controls" title="Settings and controls">'+icon('info',19)+'<span>Info</span></button></div></nav></div>';
   const drawer=root.querySelector<HTMLElement>('#panel')!,context=root.querySelector<HTMLElement>('#context')!,hint=root.querySelector<HTMLElement>('.hint')!;
-  const clock=root.querySelector<HTMLElement>('[data-clock]')!,wake=root.querySelector<HTMLButtonElement>('[data-wake]')!;
   const segmented=(attribute:string,labels:readonly string[],active:string)=>'<div class="segments">'+labels.map(s=>'<button data-'+attribute+'="'+s+'" aria-pressed="'+(active===s)+'">'+s+'</button>').join('')+'</div>';
   const button=(a:string)=>root.querySelector<HTMLButtonElement>('[data-action="'+a+'"]')!;
+  const timeButton=button('Time'),clock=timeButton.querySelector<HTMLTimeElement>('time')!,wake=root.querySelector<HTMLButtonElement>('[data-wake]')!;
   function close(){if(!panel)return false;const prior=panel;panel='';drawer.hidden=true;drawer.innerHTML='';button(prior)?.focus({preventScroll:true});sync();return true;}
   function renderPanel(){
     if(!panel){drawer.hidden=true;return;}
@@ -74,8 +75,7 @@ export function interfaceUI(root:HTMLElement,rig:Cameras,life:AquariumLife,sound
   function sync(){
     root.dataset.view=rig.mode;document.body.classList.toggle('feeding',armed);frame();
     for(const a of actions){const active=a===rig.mode||(a==='Feed'&&armed)||panel===a;button(a).classList.toggle('active',active);button(a).setAttribute('aria-pressed',String(active));}
-    button('info').classList.toggle('active',panel==='info');
-    const soundIcon=sound.muted?'muted':'Sound';if(button('Sound').dataset.icon!==soundIcon){button('Sound').innerHTML=icon(soundIcon,20)+'<span>Sound</span>';button('Sound').dataset.icon=soundIcon;}
+    const soundIcon=sound.muted?'muted':'Sound';if(button('Sound').dataset.icon!==soundIcon){button('Sound').innerHTML=icon(soundIcon,19)+'<span>Sound</span>';button('Sound').dataset.icon=soundIcon;}
     const key=(rig.follow?rig.follow.kind+'-'+rig.follow.index:rig.mode)+'-'+rig.glide;
     if(key!==lastFollow){
       lastFollow=key;context.innerHTML='';
@@ -92,7 +92,8 @@ export function interfaceUI(root:HTMLElement,rig:Cameras,life:AquariumLife,sound
   }
   function frame(){
     const label=timeLabel(day.displayHour),status=day.live?'Live · '+label:label;
-    if(clock.textContent!==status)clock.textContent=status;
+    if(clock.dateTime!==label){clock.dateTime=label;clock.textContent=label;}
+    if(timeButton.title!==status){timeButton.title=status;timeButton.setAttribute('aria-description',status);timeButton.toggleAttribute('data-clock-live',day.live);}
     const light=day.state.dark>.64?'Night':'Day';
     if(root.dataset.lighting!==light)root.dataset.lighting=light;
     if(panel!=='Time')return;
